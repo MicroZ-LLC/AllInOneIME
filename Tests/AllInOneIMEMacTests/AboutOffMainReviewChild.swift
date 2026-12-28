@@ -2,7 +2,6 @@ enum AboutOffMainReviewChild {
     static let ways = #"""
 
     extension P2 {
-        /// The input source's looks: each answers the next of `answers` (the last one again after that) at once.
         final class SourceLooks: @unchecked Sendable {
             private let answers: [Bool]
             private let started = Locked(initialState: 0)
@@ -22,7 +21,6 @@ enum AboutOffMainReviewChild {
             }
         }
 
-        /// The installed input method's status, looking through `looks`; found enabled, nothing of the move's record is done.
         static func sourceStatus(_ looks: SourceLooks) -> InputSourceStatus {
             let status = InputSourceStatus.shared
             status.isInstalled = true
@@ -31,12 +29,6 @@ enum AboutOffMainReviewChild {
             return status
         }
 
-        // MARK: Settings opened again before what the launch shows first is decided
-
-        /// The AllInOneIME Settings app opened the input method again (its reopen) at launch, before the first look at the
-        /// input source answered; then the launch decides what it shows first: right after the move (`moved`) with the
-        /// source not added, the step on General; else nothing. Which pages were asked for, and whether the window was up
-        /// before the decision.
         static func reopenBeforeFirstShown(moved: Bool) {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
@@ -55,7 +47,7 @@ enum AboutOffMainReviewChild {
             say("shownAtOnce", SettingsWindow.shared.isVisible)
             if moved {
                 updates.decideFirstShown(after: UpdateResult(from: "0.7.1", to: SystemIdentity.since, ok: true))
-                status.refresh(appActive: false)  // the launch's first look (`InputSourceStatus.start`)
+                status.refresh(appActive: false)
                 say("decided", pump(5) { updates.firstShown != nil })
             } else {
                 updates.decideFirstShown(after: nil)
@@ -67,7 +59,6 @@ enum AboutOffMainReviewChild {
             say("pages", pages.joined(separator: " "))
         }
 
-        /// Opened again once the launch decided it shows the step: shown at once, as any later reopen.
         static func reopenOnceDecided() {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
@@ -79,10 +70,6 @@ enum AboutOffMainReviewChild {
             say("shownAtOnce", SettingsWindow.shared.isVisible)
         }
 
-        // MARK: The source found added by a look the app's becoming active asked for
-
-        /// Not added at first; then added, and found by the look asked for when the app became active, which answers with
-        /// the app `active` (the user still there) or not (gone to another app meanwhile). How often `whenAdded` ran.
         static func addedWhenBack(active: Bool) {
             _ = NSApplication.shared
             let looks = SourceLooks([false, true])
@@ -99,7 +86,6 @@ enum AboutOffMainReviewChild {
             say("looks", looks.count)
         }
 
-        /// This suite's way `way`; false: none of that name.
         static func aboutReview(_ way: String) -> Bool {
             switch way {
             case "reopen-undecided-step": reopenBeforeFirstShown(moved: true)

@@ -159,10 +159,6 @@ enum Issue51Child {
 
 private enum Issue51Harness {
     static let swift = #"""
-
-// MARK: - Issue #51's child (in place of main.swift's dispatch)
-
-// Never the user's keychain: an in-memory one, and the window looks up no keys (as the self-test has it).
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
@@ -178,7 +174,6 @@ enum Issue51Child {
     }
 
     static func start() {
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             say("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -197,7 +192,6 @@ enum Issue51Child {
         NSApp.windows.filter(\.isVisible).flatMap { textFields(in: $0.contentView) }
     }
 
-    /// The editable field showing `before` (Words to hide), once the page is laid out.
     static func find(until deadline: Date) {
         for window in NSApp.windows where window.isVisible {
             if let field = textFields(in: window.contentView).first(where: { $0.isEditable && $0.isEnabled && $0.stringValue == before }) {
@@ -212,7 +206,6 @@ enum Issue51Child {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }
     }
 
-    /// Focused, all of it selected, and typed over a key at a time as the field editor takes keystrokes: no Return.
     static func type(into field: NSTextField, in window: NSWindow) {
         guard window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
             say("FAIL the field didn't take the focus")
@@ -230,7 +223,6 @@ enum Issue51Child {
         }
     }
 
-    /// Whether `field` is being edited (its field editor is the window's first responder).
     static func editing(_ field: NSTextField, in window: NSWindow) -> Bool {
         guard let editor = field.currentEditor() else { return false }
         return window.firstResponder === editor
@@ -239,7 +231,6 @@ enum Issue51Child {
     static func then(_ field: NSTextField, _ editor: NSTextView, in window: NSWindow) {
         switch mode {
         case "sigterm":
-            // Logging out, `make install`: SIGTERM to the process (here sent by itself, once typed in).
             kill(getpid(), SIGTERM)
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                 MainActor.assumeIsolated {
@@ -249,12 +240,10 @@ enum Issue51Child {
             }
         case "tab", "click":
             if mode == "tab" {
-                editor.insertTab(nil)  // Tab: the next control takes the focus
+                editor.insertTab(nil)
             } else {
-                _ = window.makeFirstResponder(nil)  // a click on no field: the window takes it
+                _ = window.makeFirstResponder(nil)
             }
-            // Settings stays open on the Privacy page; the input method reads config.json as it is a moment later (the
-            // next request), then ends without anything saving (no window closed, no termination).
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 MainActor.assumeIsolated {
                     say("LEFT \(!editing(field, in: window))")
@@ -268,7 +257,6 @@ enum Issue51Child {
     }
 }
 
-// As `runServer` does it: the app's delegate, the signals set up; no IMKServer, nothing else started.
 let issue51App = NSApplication.shared
 issue51App.setActivationPolicy(.accessory)
 issue51App.delegate = IMEAppDelegate.shared

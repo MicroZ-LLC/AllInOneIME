@@ -73,7 +73,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         static var panel: Bool { CandidatePanel.shared.isShowing }
         static let (slack, other): (pid_t, pid_t) = (101, 202)
 
-        /// What the log says of each kept draft dropped, in this run, oldest first: their reasons.
         static func drops() -> String {
             guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
                   let entries = try? store.getEntries(matching: NSPredicate(format: "subsystem == %@", "com.allinoneime.inputmethod.AllInOneIME"))
@@ -82,8 +81,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
             return said.isEmpty ? "none" : said.joined(separator: "; ")
         }
 
-        /// "@q" typed into Slack's field (element "A" of `kept`); another app's controller and field, Accessibility telling
-        /// `told` (element, process) once it is activated, after the first field's end is told or `before` it.
         static func away(kept: pid_t?, told: (String, pid_t?), before: Bool = false)
             -> (field: OffMainField, other: AllInOneIMEInputController, otherField: OffMainField) {
             KeptDrafts.make()
@@ -106,7 +103,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
             return (field, other, otherField)
         }
 
-        /// The other app left, and back in Slack's field (the same element, `kept`'s): what shows then.
         static func back(to field: OffMainField, kept: pid_t?, from other: AllInOneIMEInputController, _ otherField: OffMainField) {
             OffMain.say("otherComposing", other.composer.isComposing)
             OffMain.say("otherTyped", otherField.document)
@@ -161,8 +157,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
     """#
 
     static let pollHarness = #"""
-
-    /// The process the child tells is the frontmost app's (any thread).
     final class OtherAppFront: @unchecked Sendable {
         private let lock = NSLock()
         private var process: pid_t?
@@ -178,7 +172,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         static var controller: AllInOneIMEInputController { OffMain.controller }
         static var live: Bool { controller.composer.isComposing && CandidatePanel.shared.isShowing && !controller.session.keepsDraft }
 
-        /// "@q" live in Slack's field (element "A" of process 101, in front), its field watched a while.
         static func started() -> OffMainField {
             KeptDrafts.make()
             let keeper = DraftKeeper.shared
@@ -196,14 +189,12 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
             return field
         }
 
-        /// Another app in front with the draft live (a panel over Slack, an app switched to before Slack's field is told
-        /// it lost the focus), its own field told: how often Accessibility is asked meanwhile.
         static func away() {
             let field = started()
             OffMain.say("readsInFront", reads.get("identity"))
             front.set(other)
             KeptDrafts.element.set("B", process: other)
-            OffMain.pump(0.1)  // a read asked before another app was in front comes in
+            OffMain.pump(0.1)
             let before = reads.get("identity")
             OffMain.pump(0.8)
             OffMain.say("readsAway", reads.get("identity") - before)
@@ -211,7 +202,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
             OffMain.say("typed", field.document)
         }
 
-        /// Slack in front, another of its fields told: the draft ends.
         static func inFront() {
             let field = started()
             OffMain.say("liveBefore", live)

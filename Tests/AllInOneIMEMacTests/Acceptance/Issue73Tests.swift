@@ -143,10 +143,6 @@ enum Issue73Child {
 
 private enum Issue73Harness {
     static let swift = #"""
-
-// MARK: - Issue #73's child (in place of main.swift's dispatch)
-
-// Never the user's keychain: an in-memory one, and the window looks up no keys (as the self-test has it).
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
@@ -156,7 +152,6 @@ enum Issue73Child {
     static let azerty = arguments.count > 1 ? arguments[1] : ""
     static let abc = arguments.count > 2 ? arguments[2] : ""
     static let temperature = arguments.count > 3 ? Double(arguments[3]) ?? 0 : 0
-    /// The layouts' names, as the picker lists them.
     static var abcName = ""
     static var presses = 0
     static var pressAgain = Date.distantPast
@@ -171,11 +166,9 @@ enum Issue73Child {
         exit(3)
     }
 
-    /// A layout's id, from its name as the picker shows it.
     static func id(_ name: String?) -> String { KeyboardLayouts.latin.first { $0.name == name }?.id ?? name ?? "nothing" }
 
     static func start() {
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             fail("the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -184,15 +177,11 @@ enum Issue73Child {
             fail("this Mac lists no \(abc): \(KeyboardLayouts.latin.map(\.id))")
         }
         abcName = name
-        // SwiftUI builds the views' accessibility (their pop-up buttons) for an assistive app only, which says so with
-        // `AXEnhancedUserInterface` on the app: set on this process's own, as AssistantSelfTest does.
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         SettingsWindow.shared.show(page: .inputs)
         find(until: Date().addingTimeInterval(20))
     }
 
-    /// SwiftUI's accessibility nodes answer the accessibility methods without declaring the protocol: asked by name,
-    /// as AssistantSelfTest does.
     static func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
     static func children(_ node: NSObject) -> [NSObject] { (ax(node, "accessibilityChildren") as? [NSObject]) ?? [] }
     static func role(_ node: NSObject) -> String? { ax(node, "accessibilityRole") as? String }
@@ -202,7 +191,6 @@ enum Issue73Child {
         depth < 60 ? [node] + children(node).flatMap { nodes($0, depth: depth + 1) } : []
     }
 
-    /// French's Keyboard layout picker: the pop-up button after the "Keyboard layout" title, in the section under French.
     static func layoutPicker() -> NSObject? {
         for window in NSApp.windows where window.isVisible {
             for node in nodes(window) {
@@ -216,7 +204,6 @@ enum Issue73Child {
 
     static func shown() -> String { layoutPicker().flatMap(value).map { id($0) } ?? "nothing" }
 
-    /// French's row on Input languages, which opens French's page; Input languages has no Keyboard layout picker of its own.
     static func openFrench() {
         let rows = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.filter {
             role($0) == NSAccessibility.Role.button.rawValue && ax($0, "accessibilityLabel") as? String == "French"
@@ -227,7 +214,6 @@ enum Issue73Child {
         _ = row.perform(NSSelectorFromString("accessibilityPerformPress"))
     }
 
-    /// French's picker, once its page is open and laid out.
     static func find(until deadline: Date) {
         if let picker = layoutPicker() {
             pick(picker)
@@ -243,7 +229,6 @@ enum Issue73Child {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }
     }
 
-    /// The picker opened as a click (or VoiceOver's press) opens it, and ABC chosen from its menu; Settings stays open.
     static func pick(_ picker: NSObject) {
         say("BEFORE \(shown())")
         var picked = false
@@ -277,8 +262,6 @@ enum Issue73Child {
         case "pick":
             finish()
         case "rewritten":
-            // Something else rewrites config.json (another setting changed in it, as the Assistant's Apply, iCloud sync
-            // or a learned word do) and the window is told to read it again, as the Assistant tells it.
             do {
                 _ = try Config.change { $0.temperature = temperature }
                 say("REWROTE true")
@@ -292,8 +275,6 @@ enum Issue73Child {
         }
     }
 
-    /// What the picker shows, and the layout the input method types French with in the next field (the settings read as
-    /// it reads them: `LiveConfig`); then the child ends without anything saving (no window closed, no termination).
     static func finish() {
         say("SHOWN \(shown())")
         say("TYPES \(LiveConfig.current.keyboardLayout(for: .french) ?? "the system's")")

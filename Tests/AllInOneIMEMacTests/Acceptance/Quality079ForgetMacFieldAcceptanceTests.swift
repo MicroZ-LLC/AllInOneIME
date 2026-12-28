@@ -37,8 +37,6 @@ struct Quality079ForgetMacFieldAcceptanceTests {
     }
 
     static let ways = #"""
-
-    /// Answers held until the way gives them (`answer`), behind the on-device model's interface: nothing is sent.
     final class ForgetHeldModel: AppleModelBackend, @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: [AsyncThrowingStream<AppleModelSnapshot, Error>.Continuation] = []
@@ -82,7 +80,6 @@ struct Quality079ForgetMacFieldAcceptanceTests {
             "n": 45, "m": 46, " ": 49,
         ]
 
-        /// The controller as the app wires it (see the suite), in a field of its own that has the focus.
         static func make() -> OffMainField {
             F.writeConfig(remember: true)
             KeptDrafts.make()
@@ -105,7 +102,6 @@ struct Quality079ForgetMacFieldAcceptanceTests {
             for character in text { press(String(character), code: codes[character] ?? 0, into: field) }
         }
 
-        /// "@question " typed: the recent questions listed.
         static func questionList(in field: OffMainField) {
             KeptDrafts.press("@", code: 19, shift: true, on: controller, into: field)
             type("question", into: field)
@@ -113,13 +109,11 @@ struct Quality079ForgetMacFieldAcceptanceTests {
             OffMain.pump(0.1)
         }
 
-        /// Everything the panel would show, and the composer's list.
         static func listed(_ text: String) -> Bool {
             String(describing: controller.session.panelModel()).contains(text)
                 || controller.composer.questionMatches.contains { $0.question == text }
         }
 
-        /// Shown after the switch went off, then after ↓, then after 1 (a saved answer).
         static func sayListedAfter(in field: OffMainField) {
             F.say("listedAfter", listed(F.secret))
             let down = UnicodeScalar(UInt32(NSDownArrowFunctionKey)).map { String(Character($0)) } ?? ""

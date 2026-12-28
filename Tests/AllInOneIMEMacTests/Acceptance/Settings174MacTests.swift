@@ -212,8 +212,6 @@ private enum Settings174Child {
     }
 
     static let harness = #"""
-
-// MARK: - Settings174MacTests' child (in place of main.swift's dispatch)
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 MainActor.assumeIsolated {

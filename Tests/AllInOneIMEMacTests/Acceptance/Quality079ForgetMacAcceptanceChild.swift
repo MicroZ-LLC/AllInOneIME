@@ -136,13 +136,9 @@ enum Quality079ForgetMacChild {
     }
 
     static let base = #"""
-
-    // MARK: - Quality079ForgetMac: the base (in place of main.swift's dispatch)
-
     Platform.current.secrets = .inMemory()
     MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
-    /// Opened from any thread, waited for on another.
     final class ForgetGate: @unchecked Sendable {
         private let semaphore = DispatchSemaphore(value: 0)
         func open() { semaphore.signal() }
@@ -172,14 +168,12 @@ enum Quality079ForgetMacChild {
         static var home: URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? "/nonexistent") }
         static var drive: URL { home.appendingPathComponent("drive", isDirectory: true) }
         static var stateURL: URL { home.appendingPathComponent("sync-record/state.json") }
-        /// The forgotten mark (`ICloudSyncEngine.forgetQuestionsSeen`'s `forgottenURL`, internal to the core: its name).
         static var markURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten") }
         static var questionsURL: URL { QuestionHistoryStore.url }
         static var icloudQuestionsURL: URL {
             drive.appendingPathComponent(ICloudSync.folderName).appendingPathComponent(ICloudSync.questionsFile)
         }
 
-        /// The config, the recent questions and the sync record are in the child's home, or nothing is done.
         static func checkHome() -> Bool {
             let root = home.standardizedFileURL.path
             let places = [Config.defaultURL, QuestionHistory.defaultURL, QuestionHistoryStore.url, ICloudSync.State.defaultURL]
@@ -213,19 +207,17 @@ enum Quality079ForgetMacChild {
             return done()
         }
 
-        /// The config file: English only, nothing that reaches out, the canned model as the AI; Remember and sync as asked.
         static func writeConfig(remember: Bool = true, sync: Bool = false) {
             var config = Config.default
             config.setOrder([Language.english])
             config.autocomplete = false
             config.findRaycastScripts = false
-            config.ai = .provider(.apple)  // no CLI session: the canned model answers @question
+            config.ai = .provider(.apple)
             config.rememberQuestions = remember
             config.iCloudSync = ICloudSyncSettings(enabled: sync, learnedWords: false, recentQuestions: sync)
             must("the config") { try config.write(to: Config.defaultURL) }
         }
 
-        /// The questions file as it is on disk now (written directly: what the app kept before).
         static func seed(_ questions: [String]) {
             let entries = questions.enumerated().map { index, question in
                 QuestionHistory.Entry(question: question, answer: question == secret ? secretAnswer : "An answer",
@@ -240,7 +232,6 @@ enum Quality079ForgetMacChild {
         static func shown() -> [String] { QuestionHistoryStore.history.entries.map(\.question) }
         static func inICloud() -> String { (try? String(contentsOf: icloudQuestionsURL, encoding: .utf8)) ?? "" }
 
-        /// Settings' model on the config file, as the window has it.
         @discardableResult
         static func openSettings() -> SettingsModel {
             let model = SettingsModel(configURL: Config.defaultURL, persists: true)
@@ -248,17 +239,12 @@ enum Quality079ForgetMacChild {
             return model
         }
 
-        /// The switch turned off in Settings, as its binding does (`setRememberQuestions`); `saved`: and the switch's
-        /// `.onChange` save after it.
         static func turnOff(saved: Bool) {
             let model = settings ?? openSettings()
             model.setRememberQuestions(false)
             if saved { model.save() }
         }
 
-        /// The questions' file queue held until the gate opens (a write of the questions under way, a slow disk): what is
-        /// handed to it meanwhile (a clear, a question recorded) waits. Held in the `done` of a write of nothing, which
-        /// the queue runs after it let go of `QuestionHistory`'s file lock: a sync run's commit isn't held up.
         static func holdFileQueue() -> ForgetGate {
             let gate = ForgetGate(), holding = ForgetGate()
             let url = home.appendingPathComponent("hold/held.json")
@@ -267,7 +253,6 @@ enum Quality079ForgetMacChild {
             return gate
         }
 
-        /// Everything handed to the questions' file queue by now done, and what it hands back to the main thread.
         @discardableResult
         static func drainFileQueue() -> Bool {
             let done = ForgetFlag()
@@ -276,7 +261,6 @@ enum Quality079ForgetMacChild {
             return pump(20) { done.on }
         }
 
-        /// This Mac's sync (the app's controller) on a folder of the home as iCloud Drive; nothing of Rime or the keychain.
         static func useTemporaryICloud() {
             must("the drive") { try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true) }
             let sync = ICloudSyncController.shared
@@ -289,7 +273,6 @@ enum Quality079ForgetMacChild {
             sync.stopRime = { _ in }
         }
 
-        /// A run of this Mac's sync, waited for.
         static func syncRun() -> Bool {
             let sync = ICloudSyncController.shared
             sync.run()

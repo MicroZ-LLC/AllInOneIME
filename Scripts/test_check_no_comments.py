@@ -76,6 +76,55 @@ class Lexer(unittest.TestCase):
                 sys.stdout = stdout
 
 
+PROGRAM = '''enum Child {
+    static let source = """
+        // MARK: child
+        import AppKit
+
+        /// Doc.
+        struct S {
+            let a = "\\(1) // text" // gone
+            let u = "https://example.com" /* gone */
+            \(inserted) // gone
+            // swiftlint:disable:next force_cast
+            let x = y as! Z
+        }
+        """
+}
+'''
+PLAIN = '''enum Child {
+    static let source = """
+        import AppKit
+
+        struct S {
+            let a = "\\(1) // text"
+            let u = "https://example.com"
+            \(inserted)
+            // swiftlint:disable:next force_cast
+            let x = y as! Z
+        }
+        """
+}
+'''
+
+
+class Embedded(unittest.TestCase):
+    def test_a_programs_comments_go_and_the_rest_stays(self):
+        self.assertEqual(tool.strip_embedded(PROGRAM), PLAIN)
+        self.assertEqual(tool.strip_embedded(PLAIN), PLAIN)
+
+    def test_a_raw_literal(self):
+        src = 'let s = #"""\n    let a = "\\(b) // c" // \\#(d)\n    let r = "\\\\" // e\n    """#\n'
+        self.assertEqual(tool.strip_embedded(src), 'let s = #"""\n    let a = "\\(b) // c"\n    let r = "\\\\"\n    """#\n')
+
+    def test_what_is_no_comment(self):
+        for body in ("<https://fsf.org/>", "aws_session_token = IQoJb3\n    //////////wEXAMPLE", "case $1 in https://*) ;; esac", "it isn't closed: /* a",
+                     'let s = "a // b"',
+                     'say \\"a // b\\"'):
+            src = 'let s = """\n    %s\n    """\n' % body
+            self.assertEqual(tool.strip_embedded(src), src)
+
+
 class CommandLine(unittest.TestCase):
     def run_in(self, repo, *args):
         return subprocess.run([sys.executable, "-B", SCRIPT, *args], cwd=repo, capture_output=True, text=True)
@@ -104,6 +153,18 @@ class CommandLine(unittest.TestCase):
         result = self.run_in(repo, "--check")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Sources/A.swift:2: // x", result.stdout)
+
+    def test_a_program_in_a_literal_counts_in_tests_only(self):
+        repo = self.repo({"Sources/A.swift": PROGRAM, "Tests/T/Child.swift": PROGRAM,
+                          sorted(tool.EMBEDDED_DATA)[0]: PROGRAM})
+        result = self.run_in(repo, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual([line.split(" ")[0] for line in result.stdout.splitlines()],
+                         ["Tests/T/Child.swift:%d:" % line for line in (3, 6, 8, 9, 10)])
+        self.assertEqual(self.run_in(repo, "--fix").returncode, 0)
+        with open(os.path.join(repo, "Tests/T/Child.swift")) as f:
+            self.assertEqual(f.read(), PLAIN)
+        self.assertEqual(self.run_in(repo, "--check").returncode, 0)
 
     def test_check_ignores_untracked_files(self):
         repo = self.repo({"Sources/A.swift": "let a = 1\n"})

@@ -86,7 +86,6 @@ private enum PanelSteadyChild {
     import AppKit
     import Foundation
 
-    /// English mode's engine: every key of a command's text goes into the draft.
     final class EnglishMode: PinyinEngine {
         func processKey(_ keycode: Int32, mask: Int32) -> Bool { false }
         func takeCommit() -> String? { nil }
@@ -110,7 +109,6 @@ private enum PanelSteadyChild {
         static let enter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
         static let controlV = KeyEvent(keyCode: 0x09, characters: "\u{16}", charactersIgnoringModifiers: "v", modifiers: .control)
 
-        /// A composer in English mode with "@name " picked.
         static func picked(_ name: String) -> Composer {
             let c = Composer(engine: EnglishMode(), voiceEnabled: false, actionKey: .enter)
             c.remembersQuestions = false
@@ -128,7 +126,6 @@ private enum PanelSteadyChild {
             }
         }
 
-        /// The request `effects` started: its id.
         static func started(_ effects: [Composer.Effect]) -> Int? {
             for effect in effects {
                 switch effect {
@@ -139,7 +136,6 @@ private enum PanelSteadyChild {
             return nil
         }
 
-        /// "@question ", a question, ⏎: the composer waiting, and the request's id.
         static func question() -> (Composer, Int)? {
             let c = picked("question")
             type("what is a monad in functional programming", c)
@@ -152,7 +148,6 @@ private enum PanelSteadyChild {
             + "out of one step into the next and keeps the context. With them, code that would check for a missing value or a failure "
             + "after every step reads as a plain sequence of steps."
 
-        /// "@reply ", a message pasted with ⌃V, ⏎: the composer waiting, and the request's id.
         static func reply() -> (Composer, Int)? {
             let c = picked("reply")
             let asked = c.handleKeyDown(controlV).effects
@@ -168,8 +163,6 @@ private enum PanelSteadyChild {
                               "Sorry, I already have plans this Saturday. Could someone else take the morning shift?",
                               "Let me check my schedule and get back to you by tonight."]
 
-        /// The panel for `c` while waiting, then once `answer` is in for `id`, at one caret on one panel kept up: its width
-        /// and left edge the same; it may grow in height.
         static func check(_ scenario: String, _ language: String, _ c: Composer, id: Int, answer: ConversionResult) {
             let presenter = PanelPresenter(config: .default, language: language)
             let main = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -213,7 +206,6 @@ private enum PanelSteadyChild {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.prohibited)
-            // A conversation drawn as a chat, as the input method sets it up (SessionServices+Mac.swift).
             CandidateView.chatLook = ChatPanelLook()
             Steady.run(scenario)
             print("\(Steady.failures == 0 ? "STEADY PASS" : "STEADY FAIL") \(scenario): \(Steady.failures) failures")

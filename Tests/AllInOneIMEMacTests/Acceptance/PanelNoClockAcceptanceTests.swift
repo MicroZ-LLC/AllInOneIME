@@ -118,10 +118,6 @@ private enum NoClockPanelChild {
     }
 
     static let harness = #"""
-
-// MARK: - PanelNoClockAcceptanceTests' child (in place of main.swift's dispatch)
-
-/// "key<TAB>pass|fail<TAB>detail" for the test to read.
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     let said = detail().replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
     print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")
@@ -140,7 +136,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     return CGRect(x: screen.maxX - 260, y: screen.maxY, width: 22, height: 24)
 }
 
-/// Dropped down in an invisible, click-through window; it's "seen" while its window is ordered in.
 @MainActor func dropDown(_ panel: FloatingPanel) {
     panel.prepareWindow = { window in
         window.alphaValue = 0
@@ -161,15 +156,11 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     return false
 }
 
-/// Loaded, and the tasks' replies read: nothing more changes by itself.
 @MainActor func settled(_ panel: FloatingPanel) -> Bool {
     guard loaded(panel), case let .list(rows) = panel.tasks else { return false }
     return rows.allSatisfy { $0.reply != nil }
 }
 
-// MARK: What it keeps
-
-/// What `FloatingPanel` stores (its stored properties, as Swift's reflection sees them) named or typed as a clock.
 @MainActor func stored() {
     let panel = FloatingPanel(sources: standIns().sources)
     let clocks = Mirror(reflecting: panel).children.compactMap { child -> String? in
@@ -180,9 +171,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     result("stored.clock", clocks.isEmpty, "FloatingPanel keeps a clock: " + clocks.joined(separator: ", "))
 }
 
-// MARK: How wide
-
-/// The panel as wide as its grid of cards and the padding either side: the constant, and its window and view dropped down.
 @MainActor func width() {
     let width = FloatingPanel.width, grid = FloatingPanelView.gridWidth, padding = FloatingPanelView.padding
     let needed = grid + 2 * padding
@@ -200,11 +188,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     panel.closeDropDown()
 }
 
-// MARK: Its timers
-
-/// The main run loop's timers that are on, each once (one in the common modes is listed under each mode), by address:
-/// every how many seconds it repeats (0: it fires once). Core Foundation's description of the run loop is the one
-/// place they're all listed.
 @MainActor func runLoopTimers() -> [String: Double] {
     let text: String = CFCopyDescription(CFRunLoopGetMain()).map { $0 as String } ?? ""
     let pattern = "<CFRunLoopTimer (0x[0-9a-fA-F]+)[^>]*>\\{valid = Yes[^}]*?interval = ([0-9.]+)"
@@ -217,7 +200,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     return timers
 }
 
-/// The timers that came with the panel (on the run loop now, not before it dropped down): none on the minute.
 @MainActor func lookAtTimers(before: [String: Double], _ key: String) {
     let now = runLoopTimers()
     let came = now.filter { before[$0.key] == nil }.values.sorted()
@@ -233,7 +215,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
 
 @MainActor func timers() {
     let panel = FloatingPanel(sources: standIns().sources)
-    // Its own timers off the minute: a timer on the minute that comes with it can only be a clock's.
     panel.reminderInterval = 47
     panel.agentInterval = 13
     _ = spin(0.3)
@@ -253,9 +234,6 @@ func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
     panel.closeDropDown()
 }
 
-// MARK: Its cards
-
-// What VoiceOver finds in the panel's window: SwiftUI's accessibility nodes, asked by name.
 func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
 
 func nodes(_ node: NSObject, depth: Int = 0) -> [NSObject] {
@@ -268,14 +246,12 @@ func said(_ node: NSObject) -> String {
         .compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " ")
 }
 
-/// What each node in the panel's window says, each node once.
 @MainActor func spoken(_ panel: FloatingPanel) -> [String] {
     guard let window = panel.window else { return [] }
     var seen = Set<ObjectIdentifier>()
     return nodes(window).filter { seen.insert(ObjectIdentifier($0)).inserted }.map(said).filter { !$0.isEmpty }
 }
 
-/// Two background commands, one done and one running, as `--showcase` shows them: the Background commands card shows.
 @MainActor func backgroundRuns(_ stand: PanelStandIns, chinese: Bool) -> [ScriptTasks.Run] {
     func command(_ name: String, _ title: String) -> ScriptCommand {
         ScriptCommand(file: URL(fileURLWithPath: "/sample/\(name).sh"), name: name, title: title)
@@ -288,9 +264,6 @@ func said(_ node: NSObject) -> String {
     ]
 }
 
-/// The panel dropped down with the sample and two background commands: VoiceOver finds the six cards (each card's
-/// title; This Week's card is said by its row, "132 commands this week, …"), and nothing says today's date or the time
-/// now (the stand-ins' 17 October, 9:41).
 @MainActor func cards(chinese: Bool) {
     let name = chinese ? "darkChinese" : "sample"
     UIText.choice = chinese ? "zh" : "en"
@@ -310,7 +283,6 @@ func said(_ node: NSObject) -> String {
     let titles = chinese ? ["提醒事项", "笔记", "本周 132 次指令", "Claude 任务", "续写（Beta）", "后台命令"]
         : ["Reminders", "Notes", "132 commands this week", "Claude Tasks", "Autocomplete (Beta)", "Background Commands"]
     var wrong: [String] = []
-    // A card's title said on its own (This Week's row with what follows it).
     let missing = titles.filter { title in !texts.contains { $0.hasPrefix(title) } }
     if !missing.isEmpty { wrong.append("VoiceOver doesn't find the card(s) \(missing)") }
     if panel.scriptRuns.count != 2 { wrong.append("\(panel.scriptRuns.count) background commands listed, not the two samples") }
@@ -326,8 +298,7 @@ func said(_ node: NSObject) -> String {
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
-    FloatingPanelView.glass = false  // nothing behind its invisible window to blur
-    // As VoiceOver: SwiftUI's accessibility nodes are all there.
+    FloatingPanelView.glass = false
     _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
     stored()
     width()

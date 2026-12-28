@@ -150,20 +150,13 @@ enum Issue53Child {
 
 private enum Issue53Harness {
     static let swift = #"""
-
-// MARK: - Issue #53's child (in place of main.swift's dispatch)
-
-// Never the user's keychain: an in-memory one, and the window looks up no keys (as the self-test has it).
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
 @MainActor
 enum Issue53Child {
-    /// The command's description as config.json has it: what the editor's Description field shows when it opens.
     static let before = arguments.count > 0 ? arguments[0] : ""
     static let typed = arguments.count > 1 ? arguments[1] : ""
-    /// The AI command edited in Settings → Commands → AI commands (0.7.8: a prompt command), its editor under its row; "": the
-    /// command is on the Commands page, edited in its sheet.
     static let aiCommand = arguments.count > 2 ? arguments[2] : ""
 
     static func say(_ line: String) {
@@ -177,13 +170,10 @@ enum Issue53Child {
     }
 
     static func start() {
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             fail("the config file isn't in the test's home: \(Config.defaultURL.path)")
         }
-        // SwiftUI builds the views' accessibility (their buttons) for an assistive app only, which says so with
-        // `AXEnhancedUserInterface` on the app: set on this process's own, as AssistantSelfTest does.
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         guard aiCommand.isEmpty else {
             AICommandsList.openedForImage = aiCommand
@@ -202,7 +192,6 @@ enum Issue53Child {
         }
     }
 
-    /// Polls `find` on the main thread until it finds what it looks for, then hands it to `then`.
     static func waitFor<T>(_ what: String, until deadline: Date, _ find: @escaping () -> T?, then: @escaping (T) -> Void) {
         if let found = find() {
             then(found)
@@ -214,7 +203,6 @@ enum Issue53Child {
 
     static func visibleWindows() -> [NSWindow] { NSApp.windows.filter(\.isVisible) }
 
-    /// The editor's sheet (or any visible window, should it be shown otherwise).
     static func editorWindows() -> [NSWindow] {
         let sheets = NSApp.windows.compactMap(\.attachedSheet).filter(\.isVisible)
         return sheets.isEmpty ? NSApp.windows.filter { $0.isVisible && $0.isSheet } : sheets
@@ -229,15 +217,12 @@ enum Issue53Child {
         NSApp.windows.filter(\.isVisible).flatMap { views(NSTextField.self, in: $0.contentView) }
     }
 
-    /// The titles of the buttons on screen, AppKit's and those SwiftUI only shows to accessibility.
     static func buttonTitles() -> [String] {
         NSApp.windows.filter(\.isVisible).flatMap { window in
             views(NSButton.self, in: window.contentView).map(\.title) + accessibilityButtons(in: window).compactMap(label)
         }
     }
 
-    /// SwiftUI's accessibility nodes answer the accessibility methods without declaring the protocol: asked by name,
-    /// as AssistantSelfTest does.
     static func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
 
     static func children(_ node: NSObject) -> [NSObject] { (ax(node, "accessibilityChildren") as? [NSObject]) ?? [] }
@@ -252,7 +237,6 @@ enum Issue53Child {
         (ax(node, "accessibilityLabel") as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (ax(node, "accessibilityTitle") as? String)
     }
 
-    /// Clicks the button titled `title` in `windows`, as AppKit's control or as SwiftUI shows it to accessibility.
     static func openOwnCommand() -> Bool {
         let model = SettingsWindow.shared.settings
         guard let own = model.config.customCommands.first(where: { $0.summary == before }) else { return false }
@@ -281,7 +265,6 @@ enum Issue53Child {
         return nil
     }
 
-    /// The editor's Description field, showing the command's description.
     static func descriptionField(in windows: [NSWindow]? = nil) -> (NSTextField, NSWindow)? {
         for window in windows ?? editorWindows() {
             if let field = views(NSTextField.self, in: window.contentView).first(where: { $0.isEditable && $0.isEnabled && $0.stringValue == before }) {
@@ -291,7 +274,6 @@ enum Issue53Child {
         return nil
     }
 
-    /// Focused, all of it selected, and typed over a key at a time as the field editor takes keystrokes.
     static func type(into field: NSTextField, in window: NSWindow) {
         guard window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else { fail("the field didn't take the focus") }
         editor.selectAll(nil)
@@ -306,8 +288,6 @@ enum Issue53Child {
         }
     }
 
-    /// Save clicked; the editor closes once it has saved: the sheet, or the AI command's editor under its row (no field
-    /// showing what was typed any more).
     static func save(_ sheet: NSWindow) {
         guard press("Save", in: [sheet]) != nil else { fail("no Save button in the editor; buttons: \(buttonTitles())") }
         let deadline = Date().addingTimeInterval(5)
@@ -318,7 +298,6 @@ enum Issue53Child {
         func closed() {
             if gone() || Date() >= deadline {
                 say("CLOSED \(gone())")
-                // Read once Settings has written config.json; then the child ends without anything else saving.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { _exit(0) }
                 return
             }

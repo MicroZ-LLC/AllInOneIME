@@ -83,7 +83,6 @@ struct Quality079ForgetMacAcceptanceTests {
     enum ForgetStoreWays {
         typealias F = Forget
 
-        /// Another Mac syncing the questions through the same folder: its config (Remember on, sync on), its questions.
         static func otherMac(_ questions: [String]) -> ICloudSyncEngine {
             let dir = F.home.appendingPathComponent("other-mac", isDirectory: true)
             var config = Config.default
@@ -103,7 +102,6 @@ struct Quality079ForgetMacAcceptanceTests {
                                     machineID: { "q079-forget-other-mac" })
         }
 
-        /// This Mac synced with "A shared question from before", then asked the secret one (not synced yet).
         static func joinedWithSecret() {
             F.writeConfig(remember: true, sync: true)
             F.useTemporaryICloud()
@@ -189,8 +187,6 @@ struct Quality079ForgetMacAcceptanceTests {
             ICloudSyncController.shared.engine.beforeQuestionsCommit = { commit in
                 guard commit == target, !fired.on else { return }
                 fired.on = true
-                // On the run's queue, before the commit takes the file lock: the user turns it off now, the clear held in
-                // its queue until the run ended (in the app it waits for the commit's lock).
                 DispatchQueue.main.sync { MainActor.assumeIsolated { held.gate = F.holdFileQueue(); F.turnOff(saved: false) } }
             }
             _ = F.syncRun()

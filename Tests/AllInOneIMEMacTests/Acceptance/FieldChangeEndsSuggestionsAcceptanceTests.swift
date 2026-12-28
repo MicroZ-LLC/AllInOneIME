@@ -90,15 +90,11 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         static let keys: [String: (String, UInt16)] = ["return": ("\r", 36), "tab": ("\t", 48),
                                                        "down": ("\u{F701}", 125), "up": ("\u{F700}", 126)]
 
-        /// Python, as the core's test pack (Tests/…/Fixtures/Suggestions/packs/python.json in the core's checkout),
-        /// smaller.
         static let python = CodingLanguagePack(
             language: "python", title: "Python", version: "1.0.0", keywords: ["def", "class", "return", "import"],
             snippets: [CodingLanguagePack.Snippet(trigger: "def", body: "def ${1:name}(${2}):\n    $0", title: "function"),
                        CodingLanguagePack.Snippet(trigger: "print", body: "print($0)", title: "print")])
 
-        /// FieldDrop's controller (IMK's client the page, element "A" told, English first) with Code: Python its coding
-        /// language, the child's pack the one installed, suggestions on, the field no password field.
         static func make(for page: OffMainField) {
             FieldDrop.make(for: page, english: true)
             let made: AllInOneIMEInputController = controller
@@ -116,8 +112,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             made.applySettings()
         }
 
-        /// A key down as the app hands it over: whether the input method took it; one it didn't take, the app types (text
-        /// only: never Return's, Tab's or an arrow's).
         @discardableResult
         static func press(_ name: String, into page: OffMainField) -> Bool {
             let (characters, code) = keys[name] ?? (name, name.first.flatMap { codes[$0] } ?? 0)
@@ -135,8 +129,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             for letter in letters { press(String(letter), into: page) }
         }
 
-        /// The page's field (Chrome's: one client for A and B) activated in Code, Accessibility telling "A" has the
-        /// focus; a moment later `word` typed (held, its rows showing), and a while for the element to be told.
         static func word(_ word: String = "pr", row: String = "print") -> OffMainField {
             let page = OffMainField()
             page.app = "com.google.Chrome"
@@ -144,8 +136,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             KeptDrafts.element.set("A")
             controller.activateServer(page)
             composer.setInput(.code)
-            // Whether the field is a password field is asked as it takes the focus, the answer back a moment later (Code
-            // holds no word in a field not told yet): a person's first key comes after that.
             OffMain.pump(0.3)
             type(word, into: page)
             OffMain.pump(3) { panel && rows.split(separator: ",").contains { $0 == row } }
@@ -161,7 +151,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             return page
         }
 
-        /// What is left a moment after the focus moved (or not), before any key.
         static func afterAWhile(_ page: OffMainField) {
             FieldChange.personsPause()
             OffMain.say("composing", composer.isComposing)
@@ -172,7 +161,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             OffMain.say("typedBeforeKey", page.document)
         }
 
-        /// Return, and what it put in.
         static func pressReturn(_ page: OffMainField) {
             OffMain.say("returnHandled", press("return", into: page))
             OffMain.pump(0.3)
@@ -181,7 +169,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             OffMain.say("composingAfterKeys", composer.isComposing)
         }
 
-        /// The focus to B, told by nothing but Accessibility; what is left, then `key` in B, then Return.
         static func change(_ key: String) {
             let page = word()
             KeptDrafts.element.set("B")
@@ -194,7 +181,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             pressReturn(page)
         }
 
-        /// "de" in A, ↓ (its second row chosen), the focus to B, then Return.
         static func moved() {
             let page = word("de", row: "def")
             press("down", into: page)
@@ -205,7 +191,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             pressReturn(page)
         }
 
-        /// The focus still in A: what is there a while later, then Return.
         static func same() {
             let page = word()
             KeptDrafts.element.set("A")
@@ -213,7 +198,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             pressReturn(page)
         }
 
-        /// A real click (the global monitor's) with the word held in its own field, then Return.
         static func click() {
             let page = word()
             controller.pointerDown()
@@ -227,7 +211,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
             OffMain.say("typedAfterReturn", page.document)
         }
 
-        /// A's word and rows ended in B; "de" typed in B, its rows, then Return.
         static func newWord() {
             let page = word()
             KeptDrafts.element.set("B")

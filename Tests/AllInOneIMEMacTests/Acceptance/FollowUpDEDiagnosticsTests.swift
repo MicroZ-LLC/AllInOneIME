@@ -127,7 +127,6 @@ enum FollowUpDEHangLogChild {
     import Foundation
     import os
 
-    /// HangLog's log (the input method's is InputController.swift's): a subsystem of the test's.
     let log = Logger(subsystem: "com.example.allinoneime.followupde.hanglog", category: "hang")
 
     func say(_ key: String, _ value: Any) {
@@ -138,7 +137,6 @@ enum FollowUpDEHangLogChild {
     @main enum FollowUpDEHangLogMain {
         static func main() {
             let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
-            // Never the Mac's own: the child's home is the test's.
             guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], folder.path.hasPrefix(home + "/") else {
                 print("FAIL not the test's home: \(folder.path)")
                 exit(4)
@@ -160,7 +158,6 @@ enum FollowUpDEHangLogChild {
                     """
                 let file = folder.appendingPathComponent("AllInOneIME-\(names.string(from: crashed)).ips")
                 try (header + body).write(to: file, atomically: true, encoding: .utf8)
-                // Written by macOS before this launch: modified then.
                 try FileManager.default.setAttributes([.modificationDate: crashed], ofItemAtPath: file.path)
                 say("written", true)
             } catch {

@@ -1,8 +1,6 @@
 enum WeChatReselectHarness {
     static let stubs = #"""
 #include <stdint.h>
-// No Accessibility (nothing is read of the Mac's own apps, and `AXIsProcessTrusted` says no); secure input off; no key
-// ever posted; no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 0; }
 unsigned char IsSecureEventInputEnabled(void) { return 0; }
@@ -13,15 +11,9 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     static let swift = #"""
-
-// MARK: - WeChatReselectPathsAcceptanceTests' child (in place of main.swift's dispatch)
-
 signal(SIGTERM, SIG_DFL)
 Platform.current.secrets = .inMemory()
 
-/// The on-device model's stand-in (nothing sent anywhere): three versions of the selection improved, at once, as
-/// WeChatSelectionReplaceAcceptanceTests' stand-in gives them (0.7.8: in an AI command's `drafts` block). Only
-/// `wechat-click-ai` asks it; the rest run snippets.
 struct ReselectModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -37,12 +29,6 @@ struct ReselectModel: AppleModelBackend {
 }
 Platform.current.onDeviceModel = ReselectModel()
 
-/// A text field at the IMK level, its marked text part of its text. WeChat 4.2's message box (`honoursRanges` false):
-/// it honours a replacement range, `insertText`'s and `setMarkedText`'s alike, only where it is what the field has
-/// selected now; any other range is ignored and the text goes in place of the marked text, else of what is selected (at
-/// the caret, with nothing selected); it tells no length and, empty, no selection. Shift+← moves the selection's start
-/// back a character, its end staying. Slack's and TextEdit's fields honour every range. Every mark and insert is kept
-/// in `calls`, with what was selected then.
 final class ReselectField: NSObject, IMKTextInput {
     let app: String
     let honoursRanges: Bool
@@ -72,7 +58,6 @@ final class ReselectField: NSObject, IMKTextInput {
         fits(range) && (honoursRanges || range == selection) ? range : marked ?? selection
     }
 
-    /// What each call in `calls` put in or marked.
     private(set) var texts: [String] = []
 
     private func record(_ what: String, _ string: String, _ range: NSRange) {
@@ -159,16 +144,9 @@ enum Reselect {
     static let selected = "hello wrold", wrapped = "**hello wrold**", clipboard = "Hello, world.", signature = "Best wishes"
     static var controller: AllInOneIMEInputController!
     static var field: ReselectField!
-    /// What the controller asked of `selectBackwards`, and whether the field follows the Shift+← keys it stands for.
     static var backwards: [Int] = []
     static var fieldFollowsKeys = true
-    /// Each ⏎ pressed: whether the input method took it ("taken") or left it to the app ("passed"), and what the field
-    /// got while it was answered: text marked ("marked"), else text of two UTF-16 units or more inserted ("inserted"),
-    /// else nothing that keeps it from the page ("nothing"). A key the input method took reaches a Chromium app's page
-    /// unless something is marked during it, or text it inserts then tells the page the key was the input method's
-    /// (`InputController.apply`: `marksRow`, and a commit during the key); WeChat sends the message on such a ⏎.
     static var returns: [String] = []
-    /// The places in `field.calls` of the calls made while a key was being answered.
     static var duringKey = Set<Int>()
 
     static func say(_ key: String, _ value: Any) {
@@ -186,7 +164,6 @@ enum Reselect {
         return done()
     }
 
-    /// A key down as AppKit hands it over; one the input method leaves the app is typed by it (a printable one).
     static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
         let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                      windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
@@ -209,10 +186,6 @@ enum Reselect {
     static func trigger() { press("~", 0x32, .shift) }
     static func type(_ letters: String) { for ch in letters { press(String(ch), SelfTest.keyCodes[ch] ?? 0) } }
 
-    /// A controller of English only, the command trigger "~", three snippets (no AI: `bold` wraps the selection,
-    /// `cbquote` is the clipboard's text, read after the key, `mysig` a fixed text); nothing of the user's. `typeOut`:
-    /// results typed out. `accessibility` false: the Mac's own say whether keys posted reach the field
-    /// (`AXIsProcessTrusted`, stubbed off), and Shift+← posted never moves it. The field holds `text` with `selection`.
     static func make(app: String, text: String = selected, selection: NSRange? = nil, typeOut: Bool = false,
                      accessibility: Bool = true) {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -265,11 +238,8 @@ enum Reselect {
         (controller.canPasteInTerminal, controller.pasteInTerminal) = ({ false }, { _ in true })
         (controller.passPasteKey, controller.passCommandV, controller.setCapsLock) = ({}, {}, { _ in })
         controller.readClipboard = { .text(Reselect.clipboard) }
-        // Typed out quickly (each pause a couple of milliseconds, still after the run loop turns).
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
-        // WeChat (#193, #197) and Slack are told as Chromium apps, whatever this Mac has installed.
         controller.chromiumApp = { $0 == Reselect.weChat || $0 == Reselect.slack }
-        // Slack is Electron's: its tree woken as Slack's is, installed or not.
         controller.electronApp = { $0 == Reselect.slack }
         fieldFollowsKeys = accessibility
         controller.selectBackwards = { count in
@@ -277,7 +247,6 @@ enum Reselect {
             guard Reselect.fieldFollowsKeys else { return }
             Reselect.field.keysPosted(count, startingIn: 0.02)
         }
-        // Without Accessibility: the controller's own check (`keysReach`), not the test's say that keys reach the field.
         if !accessibility { controller.keysReachField = nil }
         controller.applySettings()
         field = ReselectField(app: app, honoursRanges: app != weChat)
@@ -297,7 +266,6 @@ enum Reselect {
         return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
     }
 
-    /// The trigger and `name`, as typed on screen; what the field got for the trigger and the rows shown then.
     static func command(_ name: String) {
         let before = field.calls.count
         trigger()
@@ -309,7 +277,6 @@ enum Reselect {
         say("rows", controller.panelModel().rows.map { "\($0.label)|\($0.text)|\($0.comment)" }.joined(separator: " ¦ "))
     }
 
-    /// A click on the row of `name` (else the first), through the panel's own handler, as its mouseDown calls it.
     static func click(_ name: String) {
         let rows = controller.panelModel().rows
         let index = rows.firstIndex { ($0.text + " " + $0.comment).lowercased().contains(name) } ?? 0
@@ -320,7 +287,6 @@ enum Reselect {
         pump(0.05)
     }
 
-    /// What the field got since `before`, once it holds `expected` with nothing marked (or 30 s), and a little after.
     static func settle(from before: Int, expecting expected: String) {
         say("settled", pump(30) { field.marked == nil && field.text == expected })
         pump(0.4)
@@ -334,7 +300,6 @@ enum Reselect {
         say("marked", field.markedText)
     }
 
-    /// `~bold` on the selection, then ⏎ or a click on its row.
     static func bold(clicking: Bool, expecting expected: String) {
         command("bold")
         let before = field.calls.count
@@ -355,8 +320,6 @@ enum Reselect {
             make(app: weChat, typeOut: true)
             bold(clicking: false, expecting: wrapped)
         case "wechat-click-ai":
-            // `~improve` ⏎ ⏎ on the selection, then a click on the version reading `clipboard`'s text: its row in the
-            // conversation (0.7.8), after the round's question.
             make(app: weChat)
             command("improve")
             press("\r", VirtualKey.returnKey)
@@ -385,8 +348,6 @@ enum Reselect {
             press("\r", VirtualKey.returnKey)
             settle(from: before, expecting: way == "wechat-async" ? clipboard : selected + clipboard)
         case "wechat-caret", "slack-caret":
-            // Nothing selected: "hi⏎there", the caret at the start of the second line, where the magic key opens the
-            // command list (owner, 2026-12-03: only at the start; after "hi " it is text).
             make(app: way == "wechat-caret" ? weChat : slack, text: "hi\nthere", selection: NSRange(location: 3, length: 0))
             command("mysig")
             let before = field.calls.count

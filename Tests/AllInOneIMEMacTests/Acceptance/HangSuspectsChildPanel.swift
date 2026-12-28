@@ -9,10 +9,8 @@ extension HangSuspectsChildSources {
             var closed = true
         }
 
-        /// A frame set on the watched window while it was on screen.
         struct HangFrameSet {
             var height: CGFloat
-            /// SwiftUI's update (SwiftUI's, SwiftUICore's or AttributeGraph's frames) on the stack that set it.
             var inSwiftUI: Bool
             var stack: String
         }
@@ -21,7 +19,6 @@ extension HangSuspectsChildSources {
         enum HangFrames {
             static weak var watched: NSWindow?
             static var set: [HangFrameSet] = []
-            /// The window's height each time it was ordered in or out, as it happened.
             static var orderings: [(visible: Bool, height: CGFloat)] = []
             static var observations: [NSKeyValueObservation] = []
 
@@ -66,7 +63,7 @@ extension HangSuspectsChildSources {
         enum HangSuspectsPanelWay {
             static func run() {
                 hangResult("r1.setup.swizzled", HangFrames.swizzle())
-                FloatingPanelView.glass = false  // nothing behind an invisible window to blur
+                FloatingPanelView.glass = false
                 let gate = HangGate()
                 let stand = PanelStandIns()
                 stand.sample(chinese: false)
@@ -102,8 +99,6 @@ extension HangSuspectsChildSources {
                 notFinite(panel)
                 smallDifferences(panel)
                 severalReports(panel)
-                // Opened again, the reminders and tasks held again: the height its view measures now, at once (the last
-                // one reported while it was shown was made up).
                 panel.closeDropDown()
                 gate.closed = true
                 hangSpin(0.2)
@@ -118,7 +113,6 @@ extension HangSuspectsChildSources {
                 return true
             }
 
-            /// Until its height has stayed the same for 0.6 s (at most 5 s).
             static func settle(_ panel: FloatingPanel) {
                 var last = panel.listHeight
                 var since = Date()
@@ -133,8 +127,6 @@ extension HangSuspectsChildSources {
                 }
             }
 
-            /// R1.4: dropped down, then looked at on every turn of the run loop for a second; nothing it reads arrives
-            /// meanwhile (the gate is closed), so its height is the one it was measured at.
             static func opening(_ panel: FloatingPanel, below anchor: CGRect, key: String) {
                 HangFrames.orderings = []
                 HangFrames.set = []
@@ -160,8 +152,6 @@ extension HangSuspectsChildSources {
                 hangResult("\(key).noWrongHeight", !looks.isEmpty && onScreen.allSatisfy { abs($0 - settled) <= 1 }, detail)
             }
 
-            /// R1: what it lists arrives while it's on screen and its view measures a new height: the window follows,
-            /// never from inside SwiftUI's update.
             static func viewReports(_ panel: FloatingPanel, _ gate: HangGate) {
                 guard let window = panel.window else { return hangResult("r1.view.follows", false, "no window") }
                 HangFrames.set = []
@@ -179,7 +169,6 @@ extension HangSuspectsChildSources {
                            "\(inside.count) of \(set.count) frames set from inside SwiftUI's update; the first: \(inside.first?.stack ?? "")")
             }
 
-            /// R1.1: NaN, +infinity, -infinity.
             static func notFinite(_ panel: FloatingPanel) {
                 guard let window = panel.window, window.isVisible else { return hangResult("r1.1.notFinite", false, "not shown") }
                 let (base, frame) = (panel.listHeight, window.frame)
@@ -199,13 +188,11 @@ extension HangSuspectsChildSources {
                 hangResult("r1.1.notFinite", wrong.isEmpty, "listHeight \(base), frame \(frame): " + wrong.joined(separator: "; "))
             }
 
-            /// R1.2: 0.5 pt or less from `listHeight`, either way.
             static func smallDifferences(_ panel: FloatingPanel) {
                 guard let window = panel.window, window.isVisible else { return hangResult("r1.2.small", false, "not shown") }
                 let (base, frame) = (panel.listHeight, window.frame)
                 HangFrames.set = []
                 var values = [base + 0.25, base - 0.45, base + 0.1]
-                // Exactly 0.5 away, where that is exact in floating point.
                 if (base + 0.5) - base == 0.5 { values.append(base + 0.5) }
                 if base - (base - 0.5) == 0.5 { values.append(base - 0.5) }
                 var wrong: [String] = []
@@ -223,8 +210,6 @@ extension HangSuspectsChildSources {
                 hangResult("r1.2.small", wrong.isEmpty, "listHeight \(base), reported \(values): " + wrong.joined(separator: "; "))
             }
 
-            /// R1.3: two heights reported one after the other while it's on screen: nothing changes inside either call;
-            /// on a later turn of the main queue the window and `listHeight` take the last one, never the first.
             static func severalReports(_ panel: FloatingPanel) {
                 guard let window = panel.window, window.isVisible else {
                     return ["r1.3.notInsideTheCall", "r1.3.later", "r1.3.lastWins"].forEach { hangResult($0, false, "not shown") }

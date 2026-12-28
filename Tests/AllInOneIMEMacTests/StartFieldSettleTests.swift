@@ -96,16 +96,12 @@ private enum SettleChild {
 
     typealias Settle = StartFieldSettle
 
-    /// `settled` with the field unchanged ("" throughout) unless `now` is given, nothing open, no sign: each case says
-    /// what it changes.
     @MainActor func settled(now: String = "", draftOpen: Bool = false, sinceChange: TimeInterval, sinceEscape: TimeInterval? = nil,
                             sinceDraftEnded: TimeInterval? = nil, elapsed: TimeInterval) -> Bool {
         Settle.settled(start: "", now: now, draftOpen: draftOpen, sinceChange: sinceChange, sinceEscape: sinceEscape,
                        sinceDraftEnded: sinceDraftEnded, elapsed: elapsed)
     }
 
-    /// A watch on a real field, its `then` timed from the watch: nil, never run within `seconds`. `during` is done once,
-    /// `after` seconds in.
     @MainActor final class Live {
         let editor = NSTextView()
         var open = false
@@ -119,7 +115,6 @@ private enum SettleChild {
             }
         }
 
-        /// The app's events and main queue served for `seconds`, `during` done `after` seconds in; the time it was done.
         @discardableResult
         func spin(_ seconds: TimeInterval, after: TimeInterval = 0, during: () -> Void = {}) -> TimeInterval {
             var doneAt: TimeInterval = -1
@@ -145,14 +140,12 @@ private enum SettleChild {
         if let event { NSApp.postEvent(event, atStart: false) } else { Check.expect(false, "no Escape key up made") }
     }
 
-    /// The wait ran `quiet` after `from`, not sooner, and well before the limit.
     @MainActor func ranQuietAfter(_ live: Live, _ from: TimeInterval, _ what: String) {
         guard let ran = live.ranAt else { return Check.expect(false, "\(what): never settled") }
         Check.expect(ran >= from + Settle.quiet - 0.001, "\(what): settled \(ran)s in, before \(from)s + quiet")
         Check.expect(ran < Settle.limit - 0.2, "\(what): settled only at \(ran)s, the limit")
     }
 
-    /// The wait ran at the limit, not sooner.
     @MainActor func ranAtLimit(_ live: Live, _ what: String) {
         guard let ran = live.ranAt else { return Check.expect(false, "\(what): never settled, the limit past") }
         Check.expect(ran >= Settle.limit, "\(what): settled \(ran)s in, before the limit")
@@ -162,11 +155,9 @@ private enum SettleChild {
         static var quiet: TimeInterval { Settle.quiet }
         static var limit: TimeInterval { Settle.limit }
 
-        /// One Escape's key up is enough (the key tap may have taken the other's), once the field is quiet.
         static func escape() {
             Check.expect(settled(sinceChange: 0.4, sinceEscape: quiet, elapsed: 0.4), "an Escape seen, then quiet")
             Check.expect(!settled(sinceChange: 0.4, sinceEscape: quiet - 0.01, elapsed: 0.4), "settled before quiet after the Escape")
-            // Quiet from the later of the Escape and the field's last change.
             Check.expect(!settled(now: "@", sinceChange: 0.05, sinceEscape: 0.5, elapsed: 0.6), "settled right after the field changed")
             let live = Live()
             live.watch()
@@ -174,7 +165,6 @@ private enum SettleChild {
             ranQuietAfter(live, at, "an Escape's key up")
         }
 
-        /// No sign at all: only the limit (an Escape the key tap took, the input method's state not telling).
         static func nothing() {
             Check.expect(!settled(sinceChange: limit - 0.01, elapsed: limit - 0.01), "settled before the limit with no sign")
             Check.expect(settled(sinceChange: limit, elapsed: limit), "not settled at the limit")
@@ -184,7 +174,6 @@ private enum SettleChild {
             ranAtLimit(live, "no sign")
         }
 
-        /// The text an Escape put in as typed came back: settled once it has stayed for `quiet`.
         static func changed() {
             Check.expect(settled(now: "@abc", sinceChange: quiet, elapsed: 0.3), "the field changed, then quiet")
             Check.expect(!settled(now: "@abc", sinceChange: quiet - 0.01, elapsed: 0.3), "settled before quiet after the change")
@@ -194,7 +183,6 @@ private enum SettleChild {
             ranQuietAfter(live, at, "the field changed")
         }
 
-        /// The input method's draft (or panel) open: never settled while it is, whatever else came; once it ends, quiet.
         static func draft() {
             Check.expect(!settled(draftOpen: true, sinceChange: 1, sinceEscape: 1, elapsed: 1), "settled with the draft open")
             Check.expect(!settled(now: "@", draftOpen: true, sinceChange: 1, elapsed: 1), "settled with the draft open")
@@ -214,7 +202,6 @@ private enum SettleChild {
             ranQuietAfter(ending, at, "the draft ended")
         }
 
-        /// Cancelled, or replaced by a newer watch: its `then` never runs, though the field changed (it would have settled).
         static func cancel() {
             let cancelled = Live()
             cancelled.watch()

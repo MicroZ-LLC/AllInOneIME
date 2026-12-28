@@ -224,10 +224,6 @@ enum ControllerOffMainChild {
     }
 
     static let harness = #"""
-
-    /// A text field that tells its text and caret `lag` seconds late (Chromium's), each change in the order made: what it
-    /// holds (`document`) at once, what it tells (`told`) later. Answering for its caret's line the first time runs the
-    /// run loop until `spun` (an app slow to answer over XPC), `spins` seconds at most. Counts what it is asked.
     final class OffMainField: NSObject, IMKTextInput {
         var document = ""
         private(set) var told = ""
@@ -289,7 +285,6 @@ enum ControllerOffMainChild {
         }
     }
 
-    /// Counted from any thread.
     final class OffMainCount: @unchecked Sendable {
         private let lock = NSLock()
         private var counts: [String: Int] = [:]
@@ -307,7 +302,6 @@ enum ControllerOffMainChild {
             fflush(stdout)
         }
 
-        /// The run loop run for `seconds` at most, until `done`.
         @discardableResult
         static func pump(_ seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
             let deadline = Date().addingTimeInterval(seconds)
@@ -318,7 +312,6 @@ enum ControllerOffMainChild {
             return done()
         }
 
-        /// A controller of English only (no pinyin engine), typing out with typos (one wherever one may be), 30 ms apart.
         static func make() {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
                 print("FAIL no input controller")
@@ -329,10 +322,6 @@ enum ControllerOffMainChild {
             config.setOrder([Language.english])
             config.typeOutMistakes = true
             config.autocomplete = false
-            // No Raycast scripts of the Mac's: Spotlight isn't asked (it finds the core's checkout's
-            // Examples/extensions' `@wordcount` in every copy of this repository there), nor are the folders an earlier
-            // child found read back (UserDefaults are every child's, CFFIXED_USER_HOME doesn't move them): a rebuild
-            // took them in, in time for an "@" or not.
             config.findRaycastScripts = false
             LiveExtensions.shownFound = []
             controller.services.loadSettings = { config }
@@ -340,11 +329,10 @@ enum ControllerOffMainChild {
             controller.applySettings()
             LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
             (GhostOverlay.invisible, CandidatePanel.invisible) = (true, true)
-            KeyGuard.shared.disabled = true  // no key tap, no pointer monitor: the child's keys are its own
+            KeyGuard.shared.disabled = true
             _ = NSApplication.shared
         }
 
-        /// A key down as the app hands it over; one the input method doesn't take, the app types (`characters`).
         static func press(_ characters: String, code: UInt16, into field: OffMainField) {
             let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                          windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
@@ -352,8 +340,6 @@ enum ControllerOffMainChild {
             if !controller.handle(event, client: field) { field.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0)) }
         }
 
-        /// `intended` typed out into `field`, until a typo is in it that the field doesn't tell yet: whether one came. A
-        /// step every 100 ms, the field 60 ms late: caught up at each step, so a typo may start (`TypeOut.Typist.step`).
         static func typeOutToATypo(_ field: OffMainField) -> Bool {
             controller.typeOutRandom = { 0.001 }
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 100_000_000) }
@@ -447,10 +433,8 @@ enum ControllerOffMainChild {
             say("onMain", count.get("main"))
             say("ofTheFieldsApp", count.get("app"))
             say("ofAnother", count.get("another"))
-            // Accessibility's own answer where the app can't be told: unknown, never "none".
             say("noApp", FocusedField.isSecure(in: nil).map { "\($0)" } ?? "unknown")
             say("notRunning", FocusedField.isSecure(in: "com.example.not-running").map { "\($0)" } ?? "unknown")
-            // Secure input on: nothing is asked of Accessibility.
             let asked = count.get("off") + count.get("main")
             let services = controller.services
             controller.services.secureInputActive = { true }
@@ -542,9 +526,6 @@ enum ControllerOffMainChild {
             AllInOneIMEInputController.anchorReaders = readers
             let field = OffMainField()
             field.rect = NSRect(x: 420, y: 560, width: 1, height: 18)
-            // The field answers for its line slowly the first time, running the run loop until the window's answer is in
-            // (kept for the placement still asking): it comes then. Read off the main thread, the answer waits for a
-            // thread first, on a loaded Mac past the 50 ms this once allowed it ("missed its moment"): 10 s at most.
             var during = false
             field.spins = 10
             field.spun = {
@@ -568,11 +549,11 @@ enum ControllerOffMainChild {
             readers.windowFrame = { _, _ in nil }
             readers.caret = { _, _, _ in
                 count.add("caret")
-                return nil  // as FocusedField.caret answers without Accessibility allowed
+                return nil
             }
             AllInOneIMEInputController.anchorReaders = readers
             let field = OffMainField()
-            field.rect = .zero  // a rect not to trust, as Chromium tells: Accessibility would be asked
+            field.rect = .zero
             CandidatePanel.shared.take(by: controller, .session({ _ in }))
             let before = controller.placements
             controller.show(.notice("a notice"), anchoredIn: field)
@@ -583,7 +564,6 @@ enum ControllerOffMainChild {
             say("placements", controller.placements - before)
         }
 
-        /// Clear History queued behind a slow read of the history's file, SIGTERM 50 ms later.
         static func terminate(_ path: String) {
             let url = URL(fileURLWithPath: path)
             let first = ClipboardHistoryStore(url: url)

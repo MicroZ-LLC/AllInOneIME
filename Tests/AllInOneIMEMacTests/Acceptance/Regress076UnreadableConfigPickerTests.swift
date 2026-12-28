@@ -32,9 +32,6 @@ enum Regress076Child {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let harness = #"""
-
-// MARK: - Regress076UnreadableConfigPickerTests' child (in place of main.swift's dispatch)
-
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 

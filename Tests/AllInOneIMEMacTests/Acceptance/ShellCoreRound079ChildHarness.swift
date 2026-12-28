@@ -1,9 +1,6 @@
 extension ShellCoreRound079Child {
 
     static let swift = #"""
-
-// MARK: - ShellCoreRound079Child's harness (in place of main.swift's dispatch)
-
 import ObjectiveC
 
 signal(SIGTERM, SIG_DFL)
@@ -18,7 +15,6 @@ Platform.current.secrets = .inMemory()
 @_silgen_name("l2_put_error") func l2PutError(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ error: Int32)
 @_silgen_name("l2_slow") func l2Slow(_ element: UnsafePointer<CChar>, _ seconds: Double)
 
-/// The on-device model's stand-in (nothing sent anywhere; no run asks it).
 struct L2Model: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -32,10 +28,6 @@ struct L2Model: AppleModelBackend {
 }
 Platform.current.onDeviceModel = L2Model()
 
-/// A text field at the IMK level, telling its text and caret truthfully (`tellsRange`), or no range at all (NSNotFound,
-/// as a Chromium page's field may). What it holds is told the stand-ins' `element` too, kept in step (its value, its
-/// caret, its length), as Accessibility tells the same field. Counts the text read of it through IMK
-/// (`attributedSubstring`, `string(from:)`) while asked to, by thread.
 final class L2Field: NSObject, IMKTextInput {
     let app: String
     let tellsRange: Bool
@@ -57,7 +49,6 @@ final class L2Field: NSObject, IMKTextInput {
         sync()
     }
 
-    /// The text read through IMK from now on, by thread ("main", "off"), counted afresh (`on`), or no longer.
     func countReads(_ on: Bool) {
         lock.lock()
         counting = on
@@ -75,8 +66,6 @@ final class L2Field: NSObject, IMKTextInput {
         lock.unlock()
     }
 
-    /// What the app does with a key the input method left it: ⌫ takes the character before the caret out (or the
-    /// selection), any other types its characters at the caret.
     func appTypes(_ characters: String) {
         if characters == "\u{7F}" {
             if selection.length > 0 {
@@ -95,7 +84,6 @@ final class L2Field: NSObject, IMKTextInput {
         sync()
     }
 
-    /// The stand-ins tell what the field holds: its value, its caret, its length.
     func sync() {
         guard let element else { return }
         l2PutString(element, "AXValue", text)
@@ -153,7 +141,6 @@ final class L2Field: NSObject, IMKTextInput {
     }
 }
 
-/// A value set off the main thread and read on it.
 final class L2Box<Value> {
     private let lock = NSLock()
     private var stored: Value?
@@ -165,11 +152,9 @@ final class L2Box<Value> {
 
 @MainActor
 enum L2 {
-    /// The focused element of the app typed in, as the stand-ins tell it.
     static let fieldElement = "l2-field"
     static var controller: AllInOneIMEInputController!
     static var field: L2Field!
-    /// The session's count for the field focused (`SessionOutput.readPasswordField`'s, as the focus asked it).
     static var focus = -1
 
     static func say(_ key: String, _ value: Any) {
@@ -191,8 +176,6 @@ enum L2 {
         return done()
     }
 
-    // MARK: The app typed in, in the Dock's process (as WebViewApps079SelectionChild does it)
-
     static let dock: NSRunningApplication = {
         var running: [NSRunningApplication] = []
         pump(10) {
@@ -204,8 +187,6 @@ enum L2 {
     }()
     static var appElement: String { "app:\(dock.processIdentifier)" }
 
-    /// `app` told to run in the Dock's process, and that process's bundle told as `bundle` where one is given: the only
-    /// two answers of the system the child changes. Checked before the run goes on.
     static func tell(_ app: String, bundle: URL?) {
         let running = dock, pid = dock.processIdentifier
         let type: AnyClass = NSRunningApplication.self
@@ -232,7 +213,6 @@ enum L2 {
         guard bundle == nil || found.first?.bundleURL == bundle else { fail("\(app)'s bundle isn't told: \(String(describing: found.first?.bundleURL))") }
     }
 
-    /// A bundle `name`.app with `frameworks` in its Contents/Frameworks, in the child's home (the test removes it).
     static func bundle(_ name: String, _ frameworks: [String]) -> URL {
         let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? NSTemporaryDirectory(), isDirectory: true)
         let app = home.appendingPathComponent("Apps/\(name).app", isDirectory: true)
@@ -248,8 +228,6 @@ enum L2 {
         return app
     }
 
-    /// The stand-ins: Accessibility allowed, the app's focused element (and the system-wide one) `fieldElement`, a text
-    /// area of the Dock's process with no subrole: no password field.
     static func standIns() {
         l2Trusted(1)
         l2PutString(appElement, "AXFocusedUIElement", fieldElement)
@@ -258,10 +236,6 @@ enum L2 {
         l2PutPid(fieldElement, dock.processIdentifier)
     }
 
-    // MARK: Accessibility's calls
-
-    /// Every Accessibility call made so far: kind (copy, set, param, multiple, action), element, attribute, value (a
-    /// parameterized read's range: "location,length"), thread ("main", "off").
     static func calls() -> [[String]] {
         guard let pointer = l2Calls() else { return [] }
         defer { free(pointer) }
@@ -272,8 +246,6 @@ enum L2 {
         return all.count > mark ? Array(all[mark...]) : []
     }
 
-    /// The calls of `calls` that read the field's text: its value, its selected text, a string for a range of it (any
-    /// parameterized read of a text), several attributes at once.
     static func textReads(_ calls: [[String]]) -> [[String]] {
         calls.filter { call in
             guard call.count == 5, call[1] == fieldElement else { return false }
@@ -286,9 +258,6 @@ enum L2 {
         }
     }
 
-    /// What `window` (the calls since a key) and `imk` (the IMK text reads meanwhile) say of the read: how many text
-    /// reads, how many of them on the main thread, how many Accessibility calls of any kind on the main thread, the
-    /// ranges asked for (`AXStringForRange`, `AXAttributedStringForRange`), and every call.
     static func sayReads(_ window: [[String]], imk: [String], prefix: String = "") {
         let reads = textReads(window)
         say(prefix + "textReads", reads.count)
@@ -300,11 +269,6 @@ enum L2 {
         say(prefix + "axCallList", window.map { $0.joined(separator: "|") }.joined(separator: " ; "))
     }
 
-    // MARK: The controller
-
-    /// A controller of English only, the command trigger "~" (the magic key; Obsidian's and the web view suites' harness
-    /// key, which starts a draft as "@" does), nothing of the user's; the reads after a key and the password check as
-    /// shipped.
     static func make() {
         NSApplication.shared.setActivationPolicy(.accessory)
         KeyGuard.shared.disabled = true
@@ -346,8 +310,6 @@ enum L2 {
         controller.applySettings()
     }
 
-    /// A key down as AppKit hands it over: whether the input method took it, and how long it took to answer it. The run
-    /// loop isn't turned: what the key started after it (a read off the main thread) answers only once it is.
     static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> (handled: Bool, seconds: TimeInterval) {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
@@ -358,7 +320,6 @@ enum L2 {
         return (handled, ProcessInfo.processInfo.systemUptime - start)
     }
 
-    /// `press`, and what the app does with a key the input method left it (`L2Field.appTypes`).
     @discardableResult
     static func typeKey(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> (handled: Bool, seconds: TimeInterval) {
         let pressed = press(characters, code, flags)
@@ -369,8 +330,6 @@ enum L2 {
     static func backspaceKey() -> (handled: Bool, seconds: TimeInterval) { typeKey("\u{7F}", 0x33) }
     static func magicKey() -> (handled: Bool, seconds: TimeInterval) { typeKey("~", 0x32, .shift) }
 
-    /// The field focused as the session hears it (`SessionEvent.focus`) and its outputs done (the password check: off
-    /// the main thread, of the stand-ins), its count kept (`focus`); then the password check's answer waited for.
     static func focusField(_ app: String) {
         controller.clientOverride = field
         let outputs = controller.session.handle(.focus(FieldInfo(app: app))).outputs
@@ -395,19 +354,14 @@ enum L2 {
         return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
     }
 
-    /// What the app is told to be (`AllInOneIMEInputController.chromiumApps`, as shipped, over the bundle told).
     static func sayKind(_ app: String) {
         let known = AllInOneIMEInputController.chromiumApps
         say("kind", "browser=\(ChromiumApps.isBrowser(app)) chromium=\(known.isChromium(app)) electron=\(known.isElectron(app)) "
             + "webViewHost=\(known.isWebViewHost(app))")
     }
 
-    // MARK: A. What is before a run (`SessionOutput.readBeforeRun`)
-
-    /// An app of no special kind (its bundle the Dock's own: no Chromium, no Electron).
     static let plainApp = "com.example.lane2"
 
-    /// A field of `plainApp` holding `there`, the caret at its end, told no password field as it took the focus.
     static func beforeRig(_ there: String) {
         tell(plainApp, bundle: nil)
         standIns()
@@ -417,7 +371,6 @@ enum L2 {
         sayKind(plainApp)
     }
 
-    /// `before:<way>` (see ShellCoreRound079BeforeRunReadTests).
     static func before(_ way: String) {
         switch way {
         case "control", "start":
@@ -459,14 +412,12 @@ enum L2 {
             sayReads(since(mark), imk: field.textReads)
         case "direct":
             beforeRig("100")
-            // Secure input on (the app turned it on since: a password prompt), the session's request done as it comes.
             var mark = calls().count
             field.countReads(true)
             controller.services.secureInputActive = { true }
             controller.apply([.readBeforeRun(id: 1, focus: focus)], client: field)
             pump(1.5)
             sayReads(since(mark), imk: field.textReads, prefix: "secure.")
-            // Off again: the same request read (the premise).
             controller.services.secureInputActive = { false }
             mark = calls().count
             field.countReads(true)
@@ -476,8 +427,6 @@ enum L2 {
             sayReads(since(mark), imk: field.textReads, prefix: "plain.")
         case "password":
             beforeRig("100")
-            // The focused element is a password field now (a page's: its app turns no secure input on), the session still
-            // told none (it was told as the field took the focus).
             l2PutString(fieldElement, "AXSubrole", "AXSecureTextField")
             let mark = calls().count
             field.countReads(true)
@@ -500,20 +449,11 @@ enum L2 {
         }
     }
 
-    // MARK: B. The selection read after the key in an app whose tree the shell wakes
-
-    /// The apps, by kind: an Electron app (its bundle Electron's frameworks: Slack, Obsidian alike) and a web view host
-    /// (Microsoft Teams's id, its bundle Teams's Contents/Frameworks as measured: MSWebView2.framework).
     static let selectApps: [String: (id: String, frameworks: [String])] = [
         "electron": ("com.example.electron", ["Electron Framework.framework", "Squirrel.framework"]),
         "webview": ("com.microsoft.teams2", ["MSWebView2.framework"]),
     ]
 
-    /// `select:<kind>:<known|unknown>`: the field of `kind`'s app focused, told no password field as it took the focus
-    /// (its focused element a text area with no subrole), "hello" selected in it as Accessibility tells it (the field
-    /// tells IMK no range: the selection is read after the key); then, for `unknown`, its subrole can't be read any more
-    /// (no answer in time: `kAXErrorCannotComplete`), so that whether it is a password field can't be told; the trigger
-    /// key pressed, and what followed it.
     static func select(_ kind: String, _ password: String) {
         guard let entry = selectApps[kind], ["known", "unknown"].contains(password) else { fail("unknown way select:\(kind):\(password)") }
         let (app, frameworks) = entry
@@ -533,7 +473,7 @@ enum L2 {
         field = L2Field(app: app, text: "", tellsRange: false, element: nil)
         focusField(app)
         sayKind(app)
-        if password == "unknown" { l2PutError(fieldElement, "AXSubrole", -25204) }  // kAXErrorCannotComplete
+        if password == "unknown" { l2PutError(fieldElement, "AXSubrole", -25204) }
         let mark = calls().count
         let pressed = press("~", 0x32, .shift)
         say("handled", pressed.handled)

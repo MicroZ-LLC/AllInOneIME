@@ -37,9 +37,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
     }
 
     static let harness = #"""
-
-    /// A layout of the child's own for the dead key (the Mac's would be whatever this machine has): ⌥E waits with "´",
-    /// as ABC's does, E after it types "é", E alone "e"; any other key is none of its (the key as it comes).
     struct FieldDropLayout: KeyTranslator {
         func translate(usage: UInt16, _ modifiers: KeyModifiers, state: inout UInt32, deadKeys: Bool) -> String {
             let before = state
@@ -52,8 +49,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         }
     }
 
-    /// IMK's `client` (what the controller's `client()` asks of `super`): the page's field, as IMK's proxy for a page's
-    /// one client is in Chrome. IMK takes only its own proxies when a controller is made for a client.
     enum PageClient {
         nonisolated(unsafe) static var page: OffMainField?
 
@@ -73,8 +68,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         static var controller: AllInOneIMEInputController { OffMain.controller }
         static var composer: Composer { controller.composer }
         static var panel: Bool { CandidatePanel.shared.isShowing }
-        /// The panel shows something of a draft: its input line, pinyin candidates or rows. Translate as You Type's chip
-        /// alone, which shows while the mode is on in the field and nothing is typed, is none.
         static var panelHasDraft: Bool {
             let model = CandidatePanel.shared.view.model
             return panel && (model.input != nil || model.candidates != nil || !model.rows.isEmpty)
@@ -82,8 +75,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         static var panelChipOnly: Bool { panel && !panelHasDraft && CandidatePanel.shared.view.model.chip != nil }
         static let codes: [Character: UInt16] = ["n": 45, "o": 31, "t": 17, "e": 14, "h": 4, "i": 34, "a": 0]
 
-        /// The child's controller, IMK's client for it the page (`PageClient`), with the Mac's answers the child's own
-        /// (KeptDrafts': element "A" told), the stand-in engine and the dead key's layout; English first or Chinese.
         static func make(for page: OffMainField, english: Bool) {
             OffMain.make()
             PageClient.install(page)
@@ -100,14 +91,13 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
             made.services.secureInputActive = { false }
             made.services.levelOne = { .engine(engine) }
             made.services.engineIsValid = { _ in true }
-            made.services.usableLanguages = { $0 }  // the Chinese pack as if installed: the stand-in is its engine
+            made.services.usableLanguages = { $0 }
             made.services.englishDictionary = { nil }
             made.services.keyTranslator = { FieldDropLayout() }
             made.applySettings()
             made.ensureEngine()
         }
 
-        /// A key down as the app hands it over; one the input method doesn't take, the app types (text only).
         static func press(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], ignoring: String? = nil,
                           into field: OffMainField) {
             let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
@@ -125,7 +115,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
 
         static func space(_ field: OffMainField) { press(" ", code: 49, into: field) }
 
-        /// "@note " picked from the @ list with Tab, its text then typed: "hi" (English) or "nihao" and Space (你好).
         static func note(_ page: OffMainField, pinyin: Bool) {
             press("@", code: 19, flags: .shift, ignoring: "2", into: page)
             type("note", into: page)
@@ -138,8 +127,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
             }
         }
 
-        /// The page's field (Chrome's: one client for A and B) activated, Accessibility telling "A" has the focus; in it
-        /// the draft of `kind`, and a while for the element to be told.
         static func draft(_ kind: String) -> OffMainField {
             let page = OffMainField()
             page.app = "com.google.Chrome"
@@ -150,12 +137,11 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
             case "note-english": note(page, pinyin: false)
             case "note-pinyin": note(page, pinyin: true)
             case "translate":
-                // Translate as You Type on here, into English (as the chip's pick does): 你好 collects into its draft.
                 controller.perform(composer.setTranslateMode(TranslateMode.Session(target: .english)), client: page)
                 type("nihao", into: page)
                 space(page)
             default:
-                press("´", code: 14, flags: .option, ignoring: "e", into: page)  // ⌥E: the accent waits for its letter
+                press("´", code: 14, flags: .option, ignoring: "e", into: page)
             }
             OffMain.pump(0.3)
             OffMain.say("composingInA", composer.isComposing)
@@ -168,7 +154,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
             return page
         }
 
-        /// The focus to B, told by nothing but Accessibility; what is left a moment later, then Space and Return.
         static func change(_ kind: String) {
             let page = draft(kind)
             KeptDrafts.element.set("B")
@@ -188,7 +173,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
             OffMain.say("composingAfterKeys", composer.isComposing)
         }
 
-        /// A real click (the global monitor's) with the draft live in its own field.
         static func click(_ kind: String) {
             let page = draft(kind)
             controller.pointerDown()

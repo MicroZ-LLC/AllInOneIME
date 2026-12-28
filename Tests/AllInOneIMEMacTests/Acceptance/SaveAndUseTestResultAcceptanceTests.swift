@@ -32,9 +32,6 @@ enum SaveUseChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let harness = #"""
-
-// MARK: - SaveAndUseTestResultAcceptanceTests' child (in place of main.swift's dispatch)
-
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
@@ -50,7 +47,6 @@ MainActor.assumeIsolated {
     var tests = 0
     SettingsModel.connectionTest = { _, _ in tests += 1; return .passed("stub reply") }
     let model = SettingsModel(configURL: url, persists: true)
-    // Settings -> AI with the choices open (Change), where a key sheet for another provider is asked for.
     model.changeAICards { $0.change() }
     print("choosingBefore\t\(model.aiCards.choosing)")
     model.saveKeyAndUse("sk-test-openai-EXAMPLE", for: .openai)

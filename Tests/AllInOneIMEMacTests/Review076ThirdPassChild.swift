@@ -2,11 +2,7 @@ enum Review076ThirdPassChild {
     static let ways = #"""
 
     extension P2 {
-        // MARK: A key removed or saved here after a copy-back that couldn't make its list
 
-        /// Key sync off, iCloud Keychain's copies still to copy back (the marker "done"). The first run can't list iCloud
-        /// Keychain (locked at login). Only then OpenAI's key is removed here, and another saved for Gemini; the next run
-        /// lists it.
         static func copyBackChangedAfterFailedListing() {
             let sync = ICloudSyncController.shared
             let configURL = home.appendingPathComponent("sync-config.json")
@@ -37,10 +33,8 @@ enum Review076ThirdPassChild {
             sync.queue.sync {}
             pump(0.2)
             say("notListedYet", failures.withLock { $0 } <= 0 && KeySync.Marker.read(at: sync.keysSyncedURL) == .done)
-            // Only now, with no key sync asked for or running.
             say("removed", stores.store.delete(removed) == .ok && login.read(removed) == nil)
             say("saved", stores.store.write(saved, "sk-test-new-EXAMPLE", "AllInOneIME: Gemini", "", "MPLE", Date()) == .ok)
-            // The next run (`ICloudSyncController.run` asks for the keys first).
             sync.keySyncOnQueue()
             sync.queue.sync {}
             pump(0.2)
@@ -50,12 +44,6 @@ enum Review076ThirdPassChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
-        // MARK: Settings told the config changed, or to show a key's field
-
-        /// Settings open on the AI page; the config file changed elsewhere and the window told (`allInOneIMEConfigChanged`),
-        /// then changed again and the window asked for the key field of the provider in use (`allInOneIMEFocusAPIKey`). The
-        /// hook tells which thread reads the file between each step's two marks; the input method's own read of the
-        /// changed config (`LiveConfig`) is made before the first of them.
         static func settingsTold() {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
@@ -70,7 +58,7 @@ enum Review076ThirdPassChild {
             func mark(_ name: String) -> String {
                 let folder = home.appendingPathComponent(name, isDirectory: true)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                _ = try? Data(contentsOf: folder.appendingPathComponent("config.json"))  // a line of the hook's own
+                _ = try? Data(contentsOf: folder.appendingPathComponent("config.json"))
                 return folder.appendingPathComponent("config.json").path
             }
             let tellings: [(AIChoice, () -> Void)] = [
@@ -92,7 +80,6 @@ enum Review076ThirdPassChild {
             say("config", url.path)
         }
 
-        /// This suite's way `way`; false: none of that name.
         static func third(_ way: String) -> Bool {
             switch way {
             case "copy-back-changed-later": copyBackChangedAfterFailedListing()

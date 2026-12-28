@@ -121,11 +121,6 @@ enum SpellCheckerChild {
 
 private enum SpellCheckerHarness {
     static let swift = #"""
-
-// MARK: - TextReplacementsSpellCheckerMacTests' child (in place of main.swift's dispatch)
-
-/// librime as far as the session needs it here: letters compose (the letters as typed their one candidate), Space puts
-/// it in, Escape drops it.
 final class SpellCheckerLetters: PinyinEngine {
     private var input = ""
     private var pending: String?
@@ -170,7 +165,6 @@ final class SpellCheckerLetters: PinyinEngine {
 }
 
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -184,8 +178,6 @@ MainActor.assumeIsolated {
         print("SPELL\t\(step)\t\(NSSpellChecker.sharedSpellCheckerExists ? 1 : 0)")
         fflush(stdout)
     }
-    /// The config file as Settings writes it: Chinese and English, the switch as asked. Its date moved on, so the input
-    /// method reads it anew (it re-reads a file whose date changed).
     var written = 0
     func writeConfig(on: Bool) {
         let url = Config.defaultURL
@@ -210,13 +202,11 @@ MainActor.assumeIsolated {
     spell("start")
     writeConfig(on: scenario == "on")
     _ = NSApplication.shared
-    // The input method's launch: what it makes ready for the first key.
     LaunchWarmUp.run()
     spell("launch")
     settle(1.5)
     spell("settled")
 
-    // A text field typed in: the Mac's services, level one the stand-in; the Mac's list asked for as the app asks.
     var services = SessionServices.mac
     let engine = SpellCheckerLetters()
     services.levelOne = { .engine(engine) }
@@ -243,7 +233,7 @@ MainActor.assumeIsolated {
     type("typed")
     if scenario == "later" {
         writeConfig(on: true)
-        _ = session.applySettings()  // as the shell does when the settings change
+        _ = session.applySettings()
         spell("switched")
         type("typedOn")
     }

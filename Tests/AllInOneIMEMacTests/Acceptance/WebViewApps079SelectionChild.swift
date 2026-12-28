@@ -1,9 +1,6 @@
 extension WebViewApps079SelectionChild {
 
     static let swift = #"""
-
-// MARK: - WebViewApps079SelectionTests' child (in place of main.swift's dispatch)
-
 import ObjectiveC
 
 signal(SIGTERM, SIG_DFL)
@@ -17,9 +14,6 @@ Platform.current.secrets = .inMemory()
 @_silgen_name("aio_ax_trusted") func wvTrusted(_ on: Int32)
 @_silgen_name("aio_ax_calls") func wvCalls() -> UnsafeMutablePointer<CChar>?
 
-/// The app's element (`app`) tells `field` as its focused element once `AXEnhancedUserInterface` has been set true on it,
-/// not before: its page tree is built only then (Teams as measured, a Chromium browser). Watched on a thread of its own,
-/// so that a read that waits for the tree (`FrontContextReader.builtFocus`) finds it once the switch is on, and only then.
 func wvTellFocusOnceSwitched(app: String, field: String) {
     let switched = "set|\(app)|AXEnhancedUserInterface|true|"
     Thread.detachNewThread {
@@ -38,7 +32,6 @@ func wvTellFocusOnceSwitched(app: String, field: String) {
     }
 }
 
-/// The on-device model's stand-in (nothing sent anywhere; no run asks it).
 struct WVModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -52,8 +45,6 @@ struct WVModel: AppleModelBackend {
 }
 Platform.current.onDeviceModel = WVModel()
 
-/// A text field at the IMK level: empty, the caret at its start. It tells IMK its caret (`tellsRange`: {0, 0}) or no
-/// range at all (NSNotFound), as a Chromium page's field may.
 final class WVField: NSObject, IMKTextInput {
     let app: String
     let tellsRange: Bool
@@ -113,7 +104,6 @@ final class WVField: NSObject, IMKTextInput {
     }
 }
 
-/// A value set once, off the main thread, and read on it.
 final class WVBox<Value> {
     private let lock = NSLock()
     private var stored: Value?
@@ -125,8 +115,6 @@ final class WVBox<Value> {
 
 @MainActor
 enum WV {
-    /// The apps typed in, by kind: a web view host (Microsoft Teams's id, its bundle Teams's Contents/Frameworks as
-    /// measured), a Chromium browser (Chrome's id: told by it, no bundle), an Electron app.
     static let apps: [String: (id: String, frameworks: [String]?)] = [
         "webview": ("com.microsoft.teams2", ["MSWebView2.framework"]),
         "chrome": ("com.google.Chrome", nil),
@@ -155,11 +143,6 @@ enum WV {
         return done()
     }
 
-    // MARK: The app typed in, in the Dock's process
-
-    /// The Dock's process: it runs on every Mac with a login, so the input method finds a process for the app typed in
-    /// (`FocusedField.process(of:)`), as it finds Teams's on screen. Nothing is asked of the Dock itself: its pid only
-    /// names the stand-ins' application element ("app:<pid>"), and no Accessibility call reaches it.
     static let dock: NSRunningApplication = {
         var running: [NSRunningApplication] = []
         pump(10) {
@@ -171,10 +154,6 @@ enum WV {
     }()
     static var appElement: String { "app:\(dock.processIdentifier)" }
 
-    /// `app` told to run in the Dock's process (`+[NSRunningApplication runningApplicationsWithBundleIdentifier:]`, which
-    /// `FocusedField` and `AllInOneIMEInputController.chromiumApps`'s `locate` ask), and that process's bundle told as
-    /// `bundle` where one is given (`-bundleURL`, which `locate` takes): the only two answers of the system the child
-    /// changes. Checked before the run goes on.
     static func tell(_ app: String, bundle: URL?) {
         let running = dock, pid = dock.processIdentifier
         let type: AnyClass = NSRunningApplication.self
@@ -201,7 +180,6 @@ enum WV {
         guard bundle == nil || found.first?.bundleURL == bundle else { fail("\(app)'s bundle isn't told: \(String(describing: found.first?.bundleURL))") }
     }
 
-    /// A bundle `name`.app with `frameworks` in its Contents/Frameworks, in the child's home (the test removes it).
     static func bundle(_ name: String, _ frameworks: [String]) -> URL {
         let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? NSTemporaryDirectory(), isDirectory: true)
         let app = home.appendingPathComponent("Apps/\(name).app", isDirectory: true)
@@ -217,11 +195,6 @@ enum WV {
         return app
     }
 
-    // MARK: Accessibility, as the stand-ins tell it
-
-    /// The app's tree awake, as when its password check told no password field: its focused element `fieldElement`, a
-    /// text area (no subrole), "hello" selected in it; `AXEnhancedUserInterface` readable and off on its application
-    /// element, so that a wake takes it over (`PageContextReader.wake`) and its release reads it back off.
     static func standIns() {
         wvTrusted(1)
         let app = appElement, pid = dock.processIdentifier
@@ -234,13 +207,6 @@ enum WV {
         wvPutString(fieldElement, "AXValue", "hello")
     }
 
-    /// The app's page tree let go (in a Chromium browser, before the key, and before the window's read): its own element
-    /// tells no focused element until `AXEnhancedUserInterface` is set true on it (`wvTellFocusOnceSwitched`). The
-    /// system-wide element tells the field all the while and the focused application, as macOS resolves the system-wide
-    /// focus through that application (#362: it is the application's own answer, so it can't tell what the application's
-    /// element doesn't). `ownElementTellsAllTheWhile` (a web view host, whose read after the key is a non-Chromium app's
-    /// and goes through no page-tree switch): the application's element tells the field all the while too, so that a
-    /// read without the switch (`SelectedText.readWithAccessibility`) finds it through the application.
     static func treeAsleep(ownElementTellsAllTheWhile: Bool = false) {
         wvPutString("sys", "AXFocusedApplication", appElement)
         wvPutString("sys", "AXFocusedUIElement", fieldElement)
@@ -249,17 +215,12 @@ enum WV {
         wvTellFocusOnceSwitched(app: appElement, field: fieldElement)
     }
 
-    /// Every Accessibility call made so far: kind (copy, set, param, multiple, action), element, attribute, value, thread.
     static func calls() -> [[String]] {
         guard let pointer = wvCalls() else { return [] }
         defer { free(pointer) }
         return String(cString: pointer).split(separator: "\n").map { $0.split(separator: "|", omittingEmptySubsequences: false).map(String.init) }
     }
 
-    /// What the calls say: the values `AXEnhancedUserInterface` was set to on the app's element, in order, and how often
-    /// it was read there (the page-tree switch's path: `PageContextReader.wake` reads it first); how often
-    /// `AXManualAccessibility` was set true there (an Electron app's wake); and, from call `since` on (the key), how often
-    /// the app's focused element and a selected text were asked.
     static func sayCalls(since: Int) {
         let all = calls(), app = appElement
         let later = all.count > since ? Array(all[since...]) : []
@@ -274,10 +235,6 @@ enum WV {
         say("axCallList", all.map { $0.joined(separator: "|") }.joined(separator: " ; "))
     }
 
-    // MARK: The controller
-
-    /// A controller of English only, the command trigger "~" (Obsidian's harness's, which starts a draft as "@" does),
-    /// nothing of the user's; the app kinds, the selection reads and the password check as shipped.
     static func make() {
         NSApplication.shared.setActivationPolicy(.accessory)
         KeyGuard.shared.disabled = true
@@ -319,8 +276,6 @@ enum WV {
         controller.applySettings()
     }
 
-    /// A key down as AppKit hands it over: whether the input method took it. The run loop isn't turned: what the key
-    /// started after it (a read off the main thread) answers only once it is.
     static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> Bool {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
@@ -329,16 +284,12 @@ enum WV {
         return controller.handle(event, client: field)
     }
 
-    /// What the app is told to be (`AllInOneIMEInputController.chromiumApps`, as shipped, over the bundle told).
     static func sayKind(_ app: String) {
         let known = AllInOneIMEInputController.chromiumApps
         say("kind", "browser=\(ChromiumApps.isBrowser(app)) chromium=\(known.isChromium(app)) electron=\(known.isElectron(app)) "
             + "webViewHost=\(known.isWebViewHost(app))")
     }
 
-    /// `select:<kind>:<caret|norange>`: the field of `kind`'s app focused (its password check answered by the
-    /// stand-ins: none), its page tree let go (`treeAsleep`) but in an Electron app, the trigger key pressed, and what
-    /// followed it.
     static func select(_ kind: String, _ tells: String) {
         guard let entry = apps[kind], ["caret", "norange"].contains(tells) else { fail("unknown way select:\(kind):\(tells)") }
         let (app, frameworks) = entry
@@ -358,22 +309,19 @@ enum WV {
         pump(0.6)
         controller.composer.setInputMode(.english)
         sayKind(app)
-        // An Electron app's tree, woken as its field took the focus, stays built.
         if kind != "electron" { treeAsleep(ownElementTellsAllTheWhile: kind == "webview") }
         let before = calls().count
         say("handled", press("~", 0x32, .shift))
         say("pendingAfterKey", controller.composer.selectionPending)
         say("composing", controller.composer.isComposing)
         pump(8) { !controller.composer.selectionPending }
-        pump(0.8)  // the page let go, on its own queue
+        pump(0.8)
         say("pendingAtEnd", controller.composer.selectionPending)
         say("selection", controller.composer.selection?.text ?? "")
         say("frontAsked", asked.value ?? -1)
         sayCalls(since: before)
     }
 
-    /// `front:webview`: the window in front read for a request that points at it, in a web view host, as the session
-    /// asks the Mac for it (`SessionServices.frontContext`, `FrontContextReader`), off the main thread; what it set.
     static func front(_ kind: String) {
         guard kind == "webview", let entry = apps[kind] else { fail("unknown way front:\(kind)") }
         let (app, frameworks) = entry
@@ -392,7 +340,7 @@ enum WV {
             }
         }
         pump(15) { outcome.value != nil }
-        pump(0.8)  // the page let go, on its own queue
+        pump(0.8)
         say("front", outcome.value ?? "not done in 15 s")
         sayCalls(since: 0)
     }

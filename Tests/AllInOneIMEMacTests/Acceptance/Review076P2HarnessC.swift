@@ -1,8 +1,5 @@
 extension Review076P2Harness {
     static let swiftC = #"""
-        // MARK: Items 23 and 24
-
-        /// A CLI chosen as the AI, `provider` its fast fallback.
         static func cli(_ provider: Provider, autocomplete: Bool = true) -> Config {
             var config = Config.default
             config.uiLanguage = "en"
@@ -20,8 +17,6 @@ extension Review076P2Harness {
             KeyGuard.shared.disabled = true
         }
 
-        /// Item 23: a CLI chosen, autocomplete off, a key in the keychain for the fast fallback: launch, then the input
-        /// menu asked for. The keys read (not their attributes) are counted.
         static func menuOff(launch: Bool) {
             useKeys()
             keys.keep(.openai, host: "api.openai.com")
@@ -46,8 +41,6 @@ extension Review076P2Harness {
             say("menu", menu.items.map(\.title).joined(separator: "|"))
         }
 
-        /// Item 24: a key saved for api.openai.com, the base URL now another host's (a relay): what Settings shows of
-        /// it (`SettingsModel.keyState`, `fastConfig`) and where a request goes (`Converter.fastConfig`).
         static func boundKey() {
             useKeys()
             SettingsModel.looksUpKeys = true
@@ -67,7 +60,6 @@ extension Review076P2Harness {
             var refused = "none"
             do { _ = try APIKeys.load(.openai, for: "relay.example.com") } catch { refused = String(describing: error) }
             say("requestRefused", refused)
-            // The same key with the base URL it was saved for: set and ready everywhere (the control).
             config.openai.baseURL = nil
             write(config, to: url)
             model.reloadIfChanged()
@@ -84,7 +76,7 @@ extension Review076P2Harness {
             }
             APIKeys.keychain = .inMemory()
             (GhostOverlay.invisible, CandidatePanel.invisible) = (true, true)
-            KeyGuard.shared.disabled = true  // no key tap, no pointer monitor: the child's keys are its own
+            KeyGuard.shared.disabled = true
             switch way {
             case "leave": _ = NSApplication.shared; leave()
             case "held-control": _ = NSApplication.shared; heldControl()

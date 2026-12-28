@@ -187,7 +187,6 @@ enum Issue45Child {
 private enum Issue45Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted, as the issue's trigger has it; the keys posted handed to the harness, never posted to the Mac.
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
 static void (*posted)(void *event);
@@ -217,7 +216,6 @@ struct Issue45Report: Encodable {
     var clipboardText: String?
 }
 
-/// The app the copy was made in: it hands its text over only when it is read, `delay` after being asked, and says so.
 final class Issue45Source: NSObject, NSPasteboardItemDataProvider {
     let delay: TimeInterval
     init(delay: TimeInterval) { self.delay = delay }
@@ -230,7 +228,6 @@ final class Issue45Source: NSObject, NSPasteboardItemDataProvider {
     }
 }
 
-/// The general pasteboard, the test's named one; Paste from Other Apps: Allow; the terminal reading it at each paste key.
 enum Issue45Clipboard {
     static var pasteboard: NSPasteboard!
     static var terminalGot: [(got: String, at: Date)] = []
@@ -240,7 +237,6 @@ enum Issue45Clipboard {
         let general = class_getClassMethod(NSPasteboard.self, NSSelectorFromString("generalPasteboard"))!
         let generalBlock: @convention(block) (AnyObject) -> NSPasteboard = { _ in Issue45Clipboard.pasteboard }
         method_setImplementation(general, imp_implementationWithBlock(generalBlock))
-        // `NSPasteboard.AccessBehavior.alwaysAllow` (macOS 15.4; before it, reading never asks).
         if let access = class_getInstanceMethod(NSPasteboard.self, NSSelectorFromString("accessBehavior")) {
             let accessBlock: @convention(block) (AnyObject) -> Int = { _ in 2 }
             method_setImplementation(access, imp_implementationWithBlock(accessBlock))
@@ -248,22 +244,18 @@ enum Issue45Clipboard {
         issue45OnPost { pointer in
             guard let pointer else { return }
             let event = Unmanaged<CGEvent>.fromOpaque(pointer).takeUnretainedValue()
-            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
-            // The terminal takes the paste.
+            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             let pasteboard = Issue45Clipboard.pasteboard!
             if let text = pasteboard.string(forType: .string) { Issue45Clipboard.terminalGot.append(("text:" + text, Date())) }
             if let png = pasteboard.data(forType: .png) { Issue45Clipboard.terminalGot.append(("png:\(png.count)", Date())) }
         }
     }
 
-    /// When the terminal first got something `matching`, after the first `skipping` it got.
     static func got(after skipping: Int, _ matching: (String) -> Bool) -> Date? {
         terminalGot.dropFirst(skipping).first { matching($0.got) }?.at
     }
 }
 
-/// How long the main thread (where the input method answers keys) is kept from answering: the longest a block handed to
-/// it waits to run, handed one every 5 ms from another thread.
 final class Issue45Heartbeat: @unchecked Sendable {
     private let lock = NSLock()
     private var longestValue = 0.0
@@ -310,7 +302,6 @@ struct Issue45Main {
         }
         let (kind, name) = (arguments[2], arguments[3])
         if arguments[1] == "source" {
-            // What the user copied, its text handed over when read.
             let source = Issue45Source(delay: kind == "instant" ? 0 : 2)
             let pasteboard = NSPasteboard(name: NSPasteboard.Name(name))
             pasteboard.clearContents()
@@ -332,13 +323,11 @@ struct Issue45Main {
             fflush(stdout)
             exit(0)
         }
-        // The input method's main thread: a run loop, as NSApplication's.
         RunLoop.main.run()
     }
 
     @MainActor
     static func inputMethod(_ action: String, _ kind: String) async -> Issue45Report {
-        // InputController's own.
         let canPasteInTerminal: @MainActor () -> Bool = CAN_PASTE_IN_TERMINAL
         let heartbeat = Issue45Heartbeat()
         heartbeat.start()
@@ -346,7 +335,6 @@ struct Issue45Main {
         var report = Issue45Report()
         switch action {
         case "insert":
-            // InputController's `insert`: a paste where it can be, else one line.
             let start = Date()
             if canPasteInTerminal() {
                 report.path = "pasted"
@@ -357,8 +345,6 @@ struct Issue45Main {
                 report.slowest = Date().timeIntervalSince(start)
             }
         case "type-out":
-            // InputController's `typeOut`: each line break pasted, the next line typed between them (longer than the
-            // clipboard takes to be put back).
             let pastes = canPasteInTerminal()
             report.path = pastes ? "pasted" : "typed"
             var wentIn = 0
@@ -387,7 +373,6 @@ struct Issue45Main {
             print("unknown action \(action)")
             exit(2)
         }
-        // The clipboard put back (half a second after the terminal read a text paste).
         try? await Task.sleep(nanoseconds: 2_000_000_000)
         heartbeat.stop()
         report.longestStall = heartbeat.longest
@@ -398,8 +383,6 @@ struct Issue45Main {
         return report
     }
 
-    /// `TerminalPaste.paste(text)`: whether it went in, and how long after: once the terminal got it; or at once where
-    /// the paste says it didn't paste (`false`), for its caller to insert it on one line, as without read access.
     @MainActor
     static func paste(_ text: String) async -> (wentIn: Bool, after: TimeInterval) {
         let start = Date(), before = Issue45Clipboard.terminalGot.count

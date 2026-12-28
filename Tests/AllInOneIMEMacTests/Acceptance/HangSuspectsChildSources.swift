@@ -12,14 +12,12 @@ enum HangSuspectsChildSources {
         import Foundation
         import OSLog
 
-        /// "key<TAB>pass|fail<TAB>detail", one line, for the test to read.
         func hangResult(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
             let said = detail().replacingOccurrences(of: "\n", with: " ⏎ ").replacingOccurrences(of: "\t", with: " ")
             print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")
             fflush(stdout)
         }
 
-        /// The main run loop turned for up to `seconds`, until `done`.
         @MainActor @discardableResult
         func hangSpin(_ seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
             let deadline = Date().addingTimeInterval(seconds)
@@ -27,7 +25,6 @@ enum HangSuspectsChildSources {
             return done()
         }
 
-        /// A window nobody sees or clicks.
         @MainActor func hangInvisibleWindow(_ size: CGSize = CGSize(width: 320, height: 200)) -> NSWindow {
             let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -37,7 +34,6 @@ enum HangSuspectsChildSources {
             return window
         }
 
-        /// A flag and a list shared with another thread.
         final class HangBox<Value>: @unchecked Sendable {
             private let lock = NSLock()
             private var stored: Value
@@ -49,7 +45,6 @@ enum HangSuspectsChildSources {
             func change(_ body: (inout Value) -> Void) { lock.lock(); body(&stored); lock.unlock() }
         }
 
-        /// `body` run on a thread of its own named `name`; the main run loop turns until it's done (at most 10 s).
         @MainActor @discardableResult
         func hangOnThread(_ name: String, _ body: @escaping @Sendable () -> Void) -> Bool {
             let done = HangBox(false)
@@ -82,14 +77,11 @@ enum HangSuspectsChildSources {
                 exit(0)
             }
 
-            /// Nothing leaves the Mac: every request is answered by `HangSuspectsStub`, the keychain is in memory (empty).
             static func offline() {
                 URLProtocol.registerClass(HangSuspectsStub.self)
                 APIKeys.keychain = APIKeys.Keychain.inMemory()
             }
 
-            /// The unified log read every half second (up to `seconds`) until `done` says what was logged since `since`
-            /// will do: what was, last read.
             static func pollLog(since: Date, seconds: TimeInterval, until done: ([String]) -> Bool) -> [String] {
                 var lines = logged(since: since)
                 let deadline = Date().addingTimeInterval(seconds)
@@ -100,7 +92,6 @@ enum HangSuspectsChildSources {
                 return lines
             }
 
-            /// The messages this process logged to the unified log since `since`, in order.
             nonisolated static func logged(since: Date) -> [String] {
                 do {
                     let store = try OSLogStore(scope: .currentProcessIdentifier)
@@ -112,7 +103,6 @@ enum HangSuspectsChildSources {
             }
         }
 
-        /// Every request answered here with 404 and nothing in it; only its path is told.
         final class HangSuspectsStub: URLProtocol {
             override class func canInit(with request: URLRequest) -> Bool { request.url?.isFileURL != true }
             override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -138,7 +128,6 @@ enum HangSuspectsChildSources {
 
         @MainActor
         enum HangSuspectsLegendWay {
-            /// Every point a path's elements name (the ends and the control points).
             static func points(_ path: Path) -> [CGPoint] {
                 var all: [CGPoint] = []
                 path.forEach { element in
@@ -156,7 +145,6 @@ enum HangSuspectsChildSources {
             static let weights: [NSFont.Weight] = [.light, .regular, .semibold]
 
             static func run() {
-                // A text with no glyph outline: an empty path, whatever the size, weight or line.
                 var drawn: [String] = []
                 for text in ["", " ", "  "] {
                     for size in sizes {
@@ -172,7 +160,6 @@ enum HangSuspectsChildSources {
                 }
                 hangResult("r3.noOutlineIsEmpty", drawn.isEmpty, drawn.prefix(6).joined(separator: "; "))
 
-                // No coordinate of any result infinite or NaN: the empty ones, and legends that draw.
                 var wrong: [String] = []
                 var drawing = 0
                 let texts = ["", " ", "  ", "\u{00A0}", "A", "a", "~", "*", "|", "@", "-", ".", "⌘", "⌥", "⇧", "⌃", "Esc", "Tab", "中"]

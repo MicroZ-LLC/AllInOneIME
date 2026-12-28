@@ -143,11 +143,7 @@ enum TypingPickerSearchChild {
 
 private enum TypingPickerSearchHarness {
     static let swift = #"""
-
-// MARK: - TypingPickerSearchTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -157,7 +153,6 @@ MainActor.assumeIsolated {
         print("FAIL usage: SCHEME [INTERFACE QUERY]…")
         exit(2)
     }
-    // A fresh install's inputs, Chinese and English, with the way of typing saved as the test says.
     var config = Config.default
     config.setOrder([Language.chinese, .english])
     config.pinyinScheme = PinyinScheme(setting: scheme).setting
@@ -169,7 +164,6 @@ MainActor.assumeIsolated {
         let interface = arguments[pair], query = arguments[pair + 1]
         config.uiLanguage = interface
         UIText.choice = interface
-        // As the sidebar searches (SettingsWindow: what is typed in its search field, with the window's config).
         let found = SettingsSpot.search(query, trigger: config.commandTrigger, config: config)
         let rows = found.map { spot in
             spot.rawValue + ":" + spot.page.rawValue + ":" + (spot.isShown(config) && spot.row.isShown(config) ? "1" : "0")

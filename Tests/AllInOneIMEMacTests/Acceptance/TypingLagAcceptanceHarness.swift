@@ -8,8 +8,6 @@ import AppKit
 import Foundation
 import ObjectiveC
 
-// Only dependencies unrelated to constructing the production menu are stand-ins. Menu actions
-// are deliberately inert; the tests inspect their enabled states without opening other apps.
 func tr(_ chinese: String, _ english: String) -> String { english }
 enum SettingsPage: String { case writing, input }
 struct AcceptanceMenuServices {
@@ -125,7 +123,6 @@ enum Acceptance {
                    "\(name): first presentation is visible")
             expect(!panel.ignoresMouseEvents, "\(name): shown panel accepts pointer input")
             expect(WindowCalls.fronts == 1, "\(name): first show orders one window in")
-            // A nondefault alpha catches failure to restore the presentation after an invisible reuse.
             panel.alphaValue = 0.77
             let initialWindowNumber = panel.windowNumber
             let initialFronts = WindowCalls.fronts
@@ -147,7 +144,6 @@ enum Acceptance {
             pump(0.27)
             expect(presented(panel) && WindowCalls.outs == 0,
                    "\(name): first owner's old hide deadline cannot dismiss the new presentation")
-            // Several overlapping deferred hides: every canceled deadline passes while a word is up.
             for _ in 0..<5 {
                 panel.hide()
                 pump(0.075)
@@ -162,7 +158,6 @@ enum Acceptance {
             let delay = ProcessInfo.processInfo.systemUptime - hiddenAt
             expect(!panel.isVisible && WindowCalls.outs == 1,
                    "\(name): idle window is eventually ordered out exactly once")
-            // 75ms allowance is for dispatch scheduling on a busy CI host, not an extra hide interval.
             expect(delay >= 0.3 && delay <= 0.575, "\(name): deferred hide in 300–500ms (observed \(delay)s)")
             panel.show(model, anchor: anchor)
             expect(presented(panel) && panel.alphaValue == 0.77 && !panel.ignoresMouseEvents,
@@ -225,7 +220,6 @@ enum Acceptance {
             try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(revision))], ofItemAtPath: url.path)
         }
         let controller = AllInOneIMEInputController()
-        // A direct production load proves that zero later opens means caching, not a broken observer.
         var first = Config.default
         first.modelId = "independent-acceptance-A"
         first.uiLanguage = "en"
@@ -309,8 +303,6 @@ enum Acceptance {
         if existing {
             try fm.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.copyItem(at: source, to: database)
-            // A valid, read-only custom DB must stay byte-for-byte intact, and must not be replaced
-            // even by an identical bundled file. Identity + mtime catches such replacement.
             try fm.setAttributes([.posixPermissions: 0o400, .modificationDate: Date(timeIntervalSince1970: 1_600_000_000)], ofItemAtPath: database.path)
             let customPatch = user.appendingPathComponent("default.custom.yaml")
             let patch = try String(contentsOf: shared.appendingPathComponent("default.custom.yaml"), encoding: .utf8)

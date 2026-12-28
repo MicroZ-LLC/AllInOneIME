@@ -5,9 +5,6 @@ enum Review076RevFix1bHarness {
 extension RevA {
     static let lunch = "Lunch tomorrow?", lunchReply = "Lunch tomorrow?\nSure!"
 
-    /// `fix1b:<chromium|wechat>:<typeout|plain>:<ax|noax>:<hello|sure>`: a result of a command picked with ⏎ on a
-    /// selection: `~hello` (Slack's "hello wrold" replaced by "Hello, world.") or `~sure` (WeChat's "Lunch tomorrow?"
-    /// kept, "\\nSure!" after it).
     static func fix1b(_ parts: [String]) {
         let (app, handling) = kind(parts[1])
         let reply = parts[4] == "sure"
@@ -20,10 +17,6 @@ extension RevA {
         settle(from: before, expecting: reply ? (parts[2] == "typeout" && parts[3] == "noax" ? lunch : "") + lunchReply : (appends ? selected : "") + "Hello, world.")
     }
 
-    /// `late:<shiftleft|letter>:<11|300>:<typeout|plain>`: in WeChat with Accessibility, `~bold` ⏎ on a selection of 11
-    /// or 300 characters, the field following the Shift+← keys late; while the result waits, keys come as the app hands
-    /// them over (no marker, long after the 2 s the keys posted are known: `PostedKeys.window`): a few Shift+←, or a
-    /// letter.
     static func late(_ parts: [String]) {
         let count = Int(parts[2]) ?? 11
         let text = String(String(repeating: "hello wrold ", count: 30).prefix(count))

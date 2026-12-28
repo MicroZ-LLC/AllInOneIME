@@ -231,8 +231,6 @@ enum Issue55Child {
 private enum Issue55Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted; the keys posted handed to the harness, never posted to the Mac; the modifier keys held as the
-// harness says; no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
 static void (*posted)(void *event);
@@ -247,21 +245,15 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     static let swift = #"""
-
-// MARK: - Issue #55's child (in place of main.swift's dispatch)
-
 @_silgen_name("issue55_on_post") func issue55OnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 @_silgen_name("issue55_hold") func issue55Hold(_ flags: UInt64)
 @_silgen_name("issue55_flag_reads") func issue55FlagReads() -> Int64
 
 let issue55Copied = "SECRET"
 
-// Ended by SIGTERM as any program is (main.swift ignores it, for the source `runServer` resumes): the test stops the
-// copy's app so, and the child once it times out.
 signal(SIGTERM, SIG_DFL)
 
 if arguments.first == "source" {
-    // The app the user copied in (a password manager): its text handed over when read, `delay` seconds after being asked.
     final class Issue55Source: NSObject, NSPasteboardItemDataProvider {
         let delay: TimeInterval
         init(delay: TimeInterval) { self.delay = delay }
@@ -284,19 +276,15 @@ if arguments.first == "source" {
     pasteboard.writeObjects([item])
     print("READY")
     fflush(stdout)
-    // Never outlives the test for long, should it end without stopping this.
     DispatchQueue.main.asyncAfter(deadline: .now() + 120) { exit(0) }
     withExtendedLifetime(source) { RunLoop.main.run() }
     exit(0)
 }
 
-// Never the user's keychain.
 Platform.current.secrets = .inMemory()
 
-/// A terminal's text field (Terminal), as the input method sees it: it takes what is inserted, and tells no caret.
 final class Issue55Terminal: NSObject, IMKTextInput {
     var typed = ""
-    /// Whether the input method was told the field was left (`deactivateServer`), and what went in after.
     var left = false
     var typedAfterLeft = ""
 
@@ -328,8 +316,6 @@ final class Issue55Terminal: NSObject, IMKTextInput {
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { NSRect(x: 420, y: 560, width: 1, height: 18) }
 }
 
-/// An app as macOS tells it to the input method: Terminal, the one being typed into, and Messages, the one ⌘-Tab
-/// switches to. Active while frontmost (`Issue55Apps.front`).
 final class Issue55App: NSRunningApplication {
     let pid: pid_t
     let id: String
@@ -353,7 +339,6 @@ final class Issue55App: NSRunningApplication {
     override var activationPolicy: NSApplication.ActivationPolicy { .regular }
 }
 
-/// Which app is frontmost, as `NSWorkspace` and `NSRunningApplication` tell it here, and the switch ⌘-Tab makes.
 enum Issue55Apps {
     static let terminal = Issue55App(pid: 99_955, id: "com.apple.Terminal", name: "Terminal")
     static let messages = Issue55App(pid: 99_956, id: "com.apple.MobileSMS", name: "Messages")
@@ -366,7 +351,6 @@ enum Issue55Apps {
                 method_setImplementation(method, imp_implementationWithBlock(frontmost))
             }
         }
-        // Looked up by process id: ours; any other as macOS has it.
         let lookupName = NSSelectorFromString("runningApplicationWithProcessIdentifier:")
         if let lookup = class_getClassMethod(NSRunningApplication.self, lookupName) {
             typealias Lookup = @convention(c) (AnyObject, Selector, pid_t) -> NSRunningApplication?
@@ -378,7 +362,6 @@ enum Issue55Apps {
         }
     }
 
-    /// ⌘-Tab done: Messages frontmost, Terminal deactivated, as the workspace tells it.
     static func switchToMessages() {
         let old = front
         front = messages
@@ -390,8 +373,6 @@ enum Issue55Apps {
     }
 }
 
-/// The general pasteboard, the test's named one; Paste from Other Apps: Allow; the app frontmost when a ⌘V is posted
-/// reading it 50 ms later (it takes the key, then reads).
 @MainActor
 enum Issue55Clipboard {
     static var pasteboard: NSPasteboard!
@@ -405,7 +386,6 @@ enum Issue55Clipboard {
         let general = class_getClassMethod(NSPasteboard.self, NSSelectorFromString("generalPasteboard"))!
         let generalBlock: @convention(block) (AnyObject) -> NSPasteboard = { _ in MainActor.assumeIsolated { Issue55Clipboard.pasteboard } }
         method_setImplementation(general, imp_implementationWithBlock(generalBlock))
-        // `NSPasteboard.AccessBehavior.alwaysAllow` (macOS 15.4; before it, reading never asks).
         if let access = class_getInstanceMethod(NSPasteboard.self, NSSelectorFromString("accessBehavior")) {
             let accessBlock: @convention(block) (AnyObject) -> Int = { _ in 2 }
             method_setImplementation(access, imp_implementationWithBlock(accessBlock))
@@ -413,12 +393,11 @@ enum Issue55Clipboard {
         issue55OnPost { pointer in
             guard let pointer else { return }
             let event = Unmanaged<CGEvent>.fromOpaque(pointer).takeUnretainedValue()
-            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
+            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             MainActor.assumeIsolated {
                 let into = Issue55Apps.front
                 Issue55Clipboard.pasteKeys += 1
                 if into !== Issue55Apps.terminal { Issue55Clipboard.pasteKeysAfterSwitch += 1 }
-                // The app frontmost takes the paste.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                     MainActor.assumeIsolated {
                         let read = Issue55Clipboard.pasteboard.string(forType: .string) ?? ""
@@ -433,7 +412,6 @@ enum Issue55Clipboard {
         }
     }
 
-    /// Whether a paste of ours is on the clipboard (`TerminalPaste.write` marks it transient).
     static var written: Bool {
         pasteboard.types?.contains(NSPasteboard.PasteboardType("org.nspasteboard.TransientType")) == true
     }
@@ -458,12 +436,10 @@ enum Issue55Child {
     static let window = arguments.count > 1 ? arguments[1] : ""
     static let name = arguments.count > 2 ? arguments[2] : ""
     static let sourceLog = arguments.count > 3 ? arguments[3] : ""
-    /// The test of the wait itself: a type-out that never ends, as one stuck would be (kept so from when the scenario's
-    /// own actions have run).
     static let holdsTypingOut = arguments.count > 4 && arguments[4] == "hold-typing-out"
     static let answer = "echo one\necho two"
     static let firstLine = "echo one"
-    static let command: UInt64 = 0x100000  // ⌘ (kCGEventFlagMaskCommand)
+    static let command: UInt64 = 0x100000
 
     static var controller: AllInOneIMEInputController!
     static let terminal = Issue55Terminal()
@@ -505,7 +481,6 @@ enum Issue55Child {
     }
 
     static func start() {
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             say("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -519,15 +494,13 @@ enum Issue55Child {
         }
         controller = made
         controller.clientOverride = terminal
-        if window == "modifier-held" || window == "stay" { issue55Hold(command) }  // ⌘ down: ⌘-Tab on its way
+        if window == "modifier-held" || window == "stay" { issue55Hold(command) }
         askedBefore = asked()
         readsBefore = issue55FlagReads()
         switch trigger {
         case "type-out":
-            // A result answered with Type results out on: typed into the terminal, its line break pasted.
             controller.apply([.typeOut(answer)], client: terminal)
         case "insert":
-            // ⏎ on a two-line row: the text goes in, pasted.
             controller.apply([.commit(answer)], client: terminal)
         default:
             say("FAIL unknown trigger \(trigger)")
@@ -536,8 +509,6 @@ enum Issue55Child {
         waitForPaste(until: Date().addingTimeInterval(20))
     }
 
-    /// Until the paste waits: for ⌘ to be let go (written, the modifier keys asked), or for what was copied to be kept
-    /// (its app asked for it); typing out, once the first line is typed.
     static func waitForPaste(until deadline: Date) {
         let lineTyped = trigger == "insert" || terminal.typed == firstLine
         let waiting: Bool
@@ -559,13 +530,11 @@ enum Issue55Child {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.002) { MainActor.assumeIsolated { waitForPaste(until: deadline) } }
     }
 
-    /// The input method told the terminal's field was left, as macOS tells it once another app has the focus.
     static func leaveField() {
         terminal.left = true
         controller.deactivateServer(terminal)
     }
 
-    /// ⌘-Tab to Messages as the window has it (or ⌘ let go in the terminal); what happened told once it's all over.
     static func switchApps() {
         report.switchedBeforePasteKey = Issue55Clipboard.pasteKeys == 0
         switch window {
@@ -597,8 +566,6 @@ enum Issue55Child {
         )
     }
 
-    /// All scheduled actions run, the copy's app finished handing over what was asked, no typing out or transient paste
-    /// left, and every posted ⌘V already read by the app frontmost when it was posted.
     static var isIdle: Bool {
         pendingActions == 0
             && provided() >= asked()
@@ -607,7 +574,6 @@ enum Issue55Child {
             && Issue55Clipboard.terminalGot.count + Issue55Clipboard.otherAppGot.count == Issue55Clipboard.pasteKeys
     }
 
-    /// What keeps it from being idle, in words.
     static var busy: String {
         var parts: [String] = []
         if pendingActions != 0 { parts.append("\(pendingActions) of the scenario's actions not run yet") }
@@ -618,8 +584,6 @@ enum Issue55Child {
         return parts.isEmpty ? "idle, but not quiet for \(settle) s" : parts.joined(separator: ", ")
     }
 
-    /// Reports as soon as everything is idle and quiet for `settle` (past `TerminalPaste.switchSettle`). At `deadline`
-    /// it reports too, as not settled, with what was still going on: the test fails on that, whatever else was seen.
     static func waitUntilSettled(until deadline: Date, last: SettleState? = nil, quietSince: Date? = nil) {
         let now = Date()
         if holdsTypingOut, pendingActions == 0, !controller.isTypingOut {
@@ -660,7 +624,6 @@ enum Issue55Child {
     }
 }
 
-// The input method's main thread: the app, as `runServer` has it (no IMKServer, nothing else started).
 let issue55App = NSApplication.shared
 issue55App.setActivationPolicy(.accessory)
 DispatchQueue.main.async { MainActor.assumeIsolated { Issue55Child.start() } }

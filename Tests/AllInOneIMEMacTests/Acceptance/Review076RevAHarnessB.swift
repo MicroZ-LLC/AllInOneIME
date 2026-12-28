@@ -4,11 +4,6 @@ extension Review076RevAHarness {
 @MainActor
 extension RevA {
 
-    /// A controller of English only, the command trigger "~", three snippets (no AI: `bold` wraps the selection, `mysig`
-    /// a fixed text, `wrapc` the selection in brackets with the caret before the "!" after them); nothing of the user's.
-    /// `typeOut`: results typed out. `accessibility`: keys posted reach the field (`selectBackwards` moves it) and a key
-    /// comes at the key tap first; without it, the Mac's own say (`AXIsProcessTrusted`, stubbed off) and no tap. The
-    /// field, `handling` ranges as `app`'s does, holds `text` with `selection` (all of it by default).
     static func make(app: String, handling: RangeHandling, text: String = selected, selection: NSRange? = nil,
                      typeOut: Bool = false, accessibility: Bool = true) {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -67,9 +62,7 @@ extension RevA {
         (controller.passPasteKey, controller.passCommandV, controller.setCapsLock) = ({}, {}, { _ in })
         controller.readClipboard = { .text("Hello, world.") }
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
-        // WeChat (#193, #197), Slack and the Electron app of the test's own are told as Chromium apps.
         controller.chromiumApp = { $0 == RevA.weChat || $0 == RevA.slack || $0 == RevA.appendsElectron }
-        // Slack and the test's own Electron app are Electron's: their trees woken as Slack's is, installed or not.
         controller.electronApp = { $0 == RevA.slack || $0 == RevA.appendsElectron }
         RevA.accessibility = accessibility
         controller.selectBackwards = { count in
@@ -85,8 +78,6 @@ extension RevA {
             }
             if !RevA.keysGoElsewhere { RevA.field.keysPosted(count, startingIn: start) }
         }
-        // `keysReach` as the Mac has it with Accessibility: keys posted reach the field, unless a key is being answered
-        // that the app handed over (it has that key too); at the tap, or with no key, they do. Without it, the Mac's own.
         if accessibility {
             controller.keysReachField = { _ in RevA.controller.atTap || !RevA.handedOver }
         } else {
@@ -159,7 +150,6 @@ extension RevA {
         }
     }
 
-    /// The trigger and `name`, as typed on screen; what the field got for the trigger and the rows shown then.
     static func command(_ name: String) {
         let before = field.calls.count
         trigger()
@@ -171,8 +161,6 @@ extension RevA {
         say("panelShowing", CandidatePanel.shared.isShowing)
     }
 
-    /// What the field got since `before`, once it holds `expected` with nothing marked or typing out (or `wait` s), and a
-    /// little after.
     static func settle(from before: Int, expecting expected: String, wait: TimeInterval = 30) {
         say("settled", pump(wait) { field.marked == nil && field.text == expected && !controller.isTypingOut })
         pump(0.4)
@@ -195,9 +183,6 @@ extension RevA {
         say("selectionOff", LearnedShared.store.selectionOff(in: field.app))
     }
 
-    /// Item 1: `return:<app>:<typeout|plain>:<ax|noax>:<selection|caret>`: `~bold` on the selection (or `~mysig` at the
-    /// caret of "hi⏎there", the second line's start: the magic key opens the list only at a line's start, owner
-    /// 2026-12-03), ⏎.
     static func returnKey(_ parts: [String]) {
         let (app, handling) = kind(parts[1])
         let typeOut = parts[2] == "typeout", ax = parts[3] == "ax", onSelection = parts[4] == "selection"
@@ -214,8 +199,6 @@ extension RevA {
         settle(from: before, expecting: expected)
     }
 
-    /// Item 1 with the AI: `improve:<app>:<typeout|plain>:<ax|noax>`: `~improve` ⏎ (⏎ again where it asks), the first
-    /// version (chosen) picked with ⏎. How many ⏎ ran `~improve` before the pick: `returnsBeforePick`.
     static func improve(_ parts: [String]) {
         let (app, handling) = kind(parts[1])
         make(app: app, handling: handling, typeOut: parts[2] == "typeout", accessibility: parts[3] == "ax")
@@ -231,8 +214,6 @@ extension RevA {
         settle(from: before, expecting: app == weChat && parts[3] != "ax" ? selected + first : first)
     }
 
-    /// Item 3: `learn:<case>`: `~bold` ⏎ on the selection, the field read back as a replace not taken is (0.3 and 1 s
-    /// later), then the trigger on a new selection there.
     static func learn(_ way: String) {
         switch way {
         case "wechat-noax": make(app: weChat, handling: .weChat, accessibility: false)
@@ -260,8 +241,6 @@ extension RevA {
         say("againRead", controller.composer.selection?.text ?? "")
     }
 
-    /// Item 4: `cancel:<what>:<typeout|plain>`: in WeChat with Accessibility, `~bold` ⏎ on the selection, the field
-    /// following the Shift+← keys late; while the result waits for the selection, `what` happens.
     static func cancel(_ what: String, typeOut: Bool) {
         make(app: weChat, handling: .weChat, typeOut: typeOut)
         follow = .held
@@ -273,11 +252,9 @@ extension RevA {
         let interrupted = field.calls.count
         switch what {
         case "click":
-            // A click at the start of the field: its caret there, the mouse down told as the global monitor tells it.
             field.selection = NSRange(location: 0, length: 0)
             controller.pointerDown()
         case "commit":
-            // A click in the app that asks for what is composed (IMK's `commitComposition`), the caret at the start.
             field.selection = NSRange(location: 0, length: 0)
             controller.commitComposition(field)
         case "esc": press("\u{1B}", VirtualKey.escape)
@@ -296,8 +273,6 @@ extension RevA {
         report(from: before)
     }
 
-    /// Item 4's `{cursor}`: `cursor:<app>:<typeout|plain>`: `~wrapc` ⏎ on the selection; where the caret is once the
-    /// result is in, and whether it was asked to go before the "!" (an empty mark there) after the result went in.
     static func cursor(_ parts: [String]) {
         let (app, handling) = kind(parts[1])
         make(app: app, handling: handling, typeOut: parts[2] == "typeout")

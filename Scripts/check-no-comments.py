@@ -17,6 +17,10 @@ Kept (tool directives, read by machines):
 - `// swiftlint:` directives (SwiftLint).
 Nothing else: code explains itself.
 
+Under Tests/, the Swift programs a test compiles are written in multi-line string literals: their comments count too.
+What isn't one there: `//` after a colon (an address), four slashes or more (base64), a literal that doesn't lex as Swift (another language), and the
+files of EMBEDDED_DATA, whose literals hold comments as the data under test.
+
 Lines left holding only whitespace by a removal are dropped, trailing whitespace left by a removal is trimmed,
 runs of blank lines that a removal created are collapsed into one (none at the start or the end of a file).
 Nothing else changes. A file whose lexing does not end in plain code (an unterminated literal or comment) is left
@@ -34,6 +38,12 @@ KEEP_LINE_PATTERNS = [
 ]
 # SwiftPM reads the first line of a Package.swift.
 TOOLS_VERSION = re.compile(r"^//\s*swift-tools-version\s*:", re.IGNORECASE)
+
+# Tests of what reads Swift source: a comment in their literals is what they test.
+EMBEDDED_DATA = {
+    "Tests/AllInOneIMEMacTests/CommandTriggerTextTests.swift",
+    "Tests/AllInOneIMEMacTests/Acceptance/MacOS14SafetyAcceptanceTests.swift",
+}
 
 SKIP_DIRS = {".build", ".git", ".swiftpm", "build", "ThirdParty", "Vendor", "vendor", "Carthage", "Pods"}
 
@@ -92,14 +102,18 @@ def _bare_regex_end(src, i, prev_sig_end):
     return None
 
 
-def lex(src):
+def lex(src, literals=None):
     """Return a list of (start, end, kind) comment spans and a per-character string-content mask.
+
+    literals, a list, gets each multi-line string literal of the file's own code: (content start, content end, hashes,
+    the spans of its interpolations).
 
     kind is 'line' or 'block'. Raises LexError when the file does not end in plain code."""
     n = len(src)
     comments = []
     in_string = bytearray(n)  # 1 where the character is part of a string or regex literal
-    # stack of frames: ('code', paren_depth) or ('string', hashes, multiline)
+    # stack of frames: ('code', paren_depth[, where its interpolation starts]) or ('string', hashes, multiline, where its
+    # content starts, its interpolations)
     stack = [["code", 0]]
     i = 0
     prev_sig_end = 0  # index just after the last non-whitespace code character
@@ -150,7 +164,7 @@ def lex(src):
                     i = j + (3 if multiline else 1)
                     for k in range(start, i):
                         in_string[k] = 1
-                    stack.append(["string", h, multiline])
+                    stack.append(["string", h, multiline, i, []])
                     continue
                 if h > 0 and j < n and src[j] == "/":
                     # extended regex literal #/.../#
@@ -184,6 +198,7 @@ def lex(src):
                     stack.pop()
                     in_string[i] = 1
                     i += 1
+                    stack[-1][4].append((frame[2], i))
                     continue
                 frame[1] -= 1
             if not c.isspace():
@@ -191,7 +206,7 @@ def lex(src):
             i += 1
             continue
         # string frame
-        _, h, multiline = frame
+        _, h, multiline, content, interpolations = frame
         hashes = "#" * h
         in_string[i] = 1
         if c == "\\" and src.startswith(hashes, i + 1):
@@ -199,7 +214,7 @@ def lex(src):
             for k in range(i, min(j + 1, n)):
                 in_string[k] = 1
             if j < n and src[j] == "(":
-                stack.append(["code", 0])
+                stack.append(["code", 0, i])
                 i = j + 1
                 continue
             i = j + 1
@@ -207,6 +222,8 @@ def lex(src):
         if c == '"':
             close = ('"""' if multiline else '"') + hashes
             if src.startswith(close, i):
+                if multiline and literals is not None and len(stack) == 2:
+                    literals.append((content, i, h, interpolations))
                 for k in range(i, i + len(close)):
                     in_string[k] = 1
                 i += len(close)
@@ -253,8 +270,67 @@ def find_comments(src):
     return removed, kept, mask
 
 
+def embedded_text(src, literal):
+    """A literal's content as the program it is once compiled, at the same offsets: what an escape or an interpolation
+    takes more than its character is NUL, which no rule of the lexer reads."""
+    start, end, hashes, interpolations = literal
+    text = list(src[start:end])
+    for a, b in interpolations:
+        for k in range(a - start, b - start):
+            if text[k] != "\n":
+                text[k] = "\0"
+    escape = "\\" + "#" * hashes
+    i = start
+    spans = dict(interpolations)
+    while i < end:
+        if i in spans:
+            i = spans[i]
+        elif src.startswith(escape, i):
+            for k in range(i - start, i - start + len(escape)):
+                text[k] = "\0"
+            i += len(escape) + 1
+        else:
+            i += 1
+    return "".join(text)
+
+
+def find_embedded(src):
+    """The comments of the Swift programs in the file's multi-line literals: (literal, comments, mask) each."""
+    literals, found = [], []
+    lex(src, literals)
+    for literal in literals:
+        text = embedded_text(src, literal)
+        try:
+            removed, _, mask = find_comments(text)
+        except LexError:
+            continue
+        removed = [c for c in removed if text[:c[0]][-1:] != ":" and not text.startswith("////", c[0])]
+        if removed:
+            found.append((literal, removed, mask))
+    return found
+
+
+def strip_embedded(src):
+    for (start, end, *_), removed, mask in reversed(find_embedded(src)):
+        # the lines between the opening quotes' and the closing quotes'
+        first, last = src.find("\n", start) + 1, src.rfind("\n", start, end) + 1
+        skipped = first - start
+        lines = remove(src[first:last], [(s - skipped, e - skipped, kind) for s, e, kind in removed], mask[skipped:])
+        src = src[:first] + lines + src[last:]
+    return src
+
+
+def reads_embedded(path):
+    path = os.path.relpath(path).replace(os.sep, "/")
+    return path.startswith("Tests/") and path not in EMBEDDED_DATA
+
+
 def strip(src):
     removed, _, mask = find_comments(src)
+    return remove(src, removed, mask)
+
+
+def remove(src, removed, mask):
     if not removed:
         return src
     n = len(src)
@@ -380,6 +456,9 @@ def main(argv):
             src = f.read()
         try:
             removed, kept, _ = find_comments(src)
+            if reads_embedded(path):
+                removed = sorted(removed + [(literal[0] + s, literal[0] + e, kind)
+                                            for literal, found, _ in find_embedded(src) for s, e, kind in found])
         except LexError as e:
             errors.append("%s: %s" % (path, e))
             continue
@@ -393,7 +472,7 @@ def main(argv):
                     line = bisect.bisect_right(starts, s)
                     print("%s:%d: %s" % (path, line, src[s:e].split("\n")[0][:80]))
             continue
-        new = strip(src)
+        new = strip(strip_embedded(src) if reads_embedded(path) else src)
         if new != src:
             changed += 1
             lines_removed += src.count("\n") - new.count("\n")

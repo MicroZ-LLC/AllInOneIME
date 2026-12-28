@@ -167,8 +167,6 @@ enum Issue34Child {
 private enum Issue34Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted, as the issue's trigger has it, never asked for; the keys posted handed to the harness, never
-// posted to the Mac.
 static int32_t prompts;
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { prompts++; return 1; }
@@ -198,15 +196,12 @@ struct Issue34Report: Encodable {
     var clipboardHasImage = false
 }
 
-/// The general pasteboard, a private one; Paste from Other Apps as the test says; the input method's reads counted.
 enum Issue34Clipboard {
     static let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.allinoneime.inputmethod.issue34.\(UUID().uuidString)"))
-    /// `NSPasteboard.AccessBehavior`'s raw value: default 0 (never asked), ask 1, alwaysAllow 2, alwaysDeny 3.
     static var behavior = 2
     static var reads = 0
     static var keys: [String] = []
     static var terminalGot: [String] = []
-    /// Another app reading (the terminal, the test): not the input method's read, never asked about.
     static var otherApp = false
 
     static func asOtherApp<T>(_ body: () -> T) -> T {
@@ -235,8 +230,7 @@ enum Issue34Clipboard {
             let modifier = event.flags.contains(.maskCommand) ? "cmd" : event.flags.contains(.maskControl) ? "ctrl" : "none"
             let down = event.type == .keyDown
             Issue34Clipboard.keys.append("\(modifier)-\(event.getIntegerValueField(.keyboardEventKeycode))-\(down ? "down" : "up")")
-            guard down, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
-            // The terminal takes the paste.
+            guard down, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             Issue34Clipboard.asOtherApp {
                 let pasteboard = Issue34Clipboard.pasteboard
                 if let text = pasteboard.string(forType: .string) { Issue34Clipboard.terminalGot.append("text:" + text) }
@@ -245,7 +239,6 @@ enum Issue34Clipboard {
         }
     }
 
-    /// `name` (a read of one type's data) counted when the input method reads; with Deny, nothing comes back.
     static func countReads(_ type: AnyClass, _ name: String) {
         let selector = NSSelectorFromString(name)
         guard let method = class_getInstanceMethod(type, selector) else {
@@ -284,7 +277,6 @@ enum Issue34Clipboard {
 struct Issue34Main {
     @MainActor
     static func main() async {
-        // InputController's own.
         let canPasteInTerminal: @MainActor () -> Bool = CAN_PASTE_IN_TERMINAL
         Issue34Clipboard.install()
         let arguments = CommandLine.arguments
@@ -295,7 +287,6 @@ struct Issue34Main {
         }
         let pasteboard = Issue34Clipboard.pasteboard
         defer { pasteboard.releaseGlobally() }
-        // What the user copied, as Allow had it read.
         pasteboard.clearContents()
         pasteboard.setString("what the user copied", forType: .string)
         Issue34Clipboard.behavior = behavior
@@ -315,7 +306,6 @@ struct Issue34Main {
             print("unknown scenario \(arguments[1])")
             exit(2)
         }
-        // The clipboard put back (half a second after the terminal read a text paste).
         try? await Task.sleep(nanoseconds: 2_000_000_000)
         report.reads = Issue34Clipboard.reads
         report.accessibilityPrompts = Int(issue34AccessibilityPrompts())

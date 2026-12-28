@@ -113,10 +113,6 @@ private enum NoRingsPanelChild {
     }
 
     static let harness = #"""
-
-// MARK: - PanelNoRingsAcceptanceTests' child (in place of main.swift's dispatch)
-
-/// "key<TAB>pass|fail<TAB>detail" for the test to read.
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     let said = detail().replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
     print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")
@@ -133,7 +129,6 @@ func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "")
     return CGRect(x: screen.maxX - 260, y: screen.maxY, width: 22, height: 24)
 }
 
-/// Dropped down in an invisible, click-through window; it's "seen" while its window is ordered in.
 @MainActor func dropDown(_ panel: FloatingPanel) {
     panel.prepareWindow = { window in
         window.alphaValue = 0
@@ -154,10 +149,6 @@ func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "")
     return false
 }
 
-// MARK: What it keeps
-
-/// What `subject` stores (its stored properties, as Swift's reflection sees them) that is a reading of the Mac or what
-/// reads one: named for metrics, a sampler, the battery or the CPU, or of such a type.
 func readings(_ subject: Any) -> [String] {
     Mirror(reflecting: subject).children.compactMap { child -> String? in
         let label = child.label ?? "?"
@@ -177,11 +168,6 @@ func readings(_ subject: Any) -> [String] {
     result("stored.sources", inSources.isEmpty, "DashboardSources has " + inSources.joined(separator: ", "))
 }
 
-// MARK: Its timers
-
-/// The main run loop's timers that are on, each once (one in the common modes is listed under each mode), by address:
-/// every how many seconds it repeats (0: it fires once). Core Foundation's description of the run loop is the one
-/// place they're all listed.
 @MainActor func runLoopTimers() -> [String: Double] {
     let text: String = CFCopyDescription(CFRunLoopGetMain()).map { $0 as String } ?? ""
     let pattern = "<CFRunLoopTimer (0x[0-9a-fA-F]+)[^>]*>\\{valid = Yes[^}]*?interval = ([0-9.]+)"
@@ -194,8 +180,6 @@ func readings(_ subject: Any) -> [String] {
     return timers
 }
 
-/// The timers that came with the panel (on the run loop now, not before it dropped down): none every 2 s (the CPU and
-/// memory samples) or 30 s (the battery's).
 @MainActor func lookAtTimers(before: [String: Double], _ key: String) {
     let now = runLoopTimers()
     let came = now.filter { before[$0.key] == nil }.values.sorted()
@@ -229,7 +213,7 @@ func readings(_ subject: Any) -> [String] {
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
-    FloatingPanelView.glass = false  // nothing behind its invisible window to blur
+    FloatingPanelView.glass = false
     stored()
     timers()
     fflush(stdout)

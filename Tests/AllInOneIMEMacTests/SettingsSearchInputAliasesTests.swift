@@ -182,9 +182,6 @@ private enum SettingsSearchCatalogChild {
 
 private enum SettingsSearchCatalogHarness {
     static let swift = #"""
-
-// MARK: - SettingsSearchInputAliasesTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
@@ -196,7 +193,6 @@ MainActor.assumeIsolated {
         exit(2)
     }
     var tables: [String: [String: String]] = [:]
-    // The core's catalog (in the core's checkout, ALLINONEIME_CORE_DIR), then the app's (the child runs in the repository).
     let core = ProcessInfo.processInfo.environment["ALLINONEIME_CORE_DIR"] ?? ""
     guard !core.isEmpty else {
         print("FAIL ALLINONEIME_CORE_DIR (the core's checkout) isn't set")

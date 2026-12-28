@@ -96,11 +96,11 @@ enum AnchorReentrancyChild {
             reentered = true
             print("REENTERED")
             fflush(stdout)
-            MainActor.assumeIsolated {  // the key that came in meanwhile shows the panel
+            MainActor.assumeIsolated {
                 switch meanwhile {
                 case "show": controller.show(.notice("newer"), anchoredIn: self)
-                case "hide": CandidatePanel.shared.hide()  // Esc, as hidePanelIfOwned does it
-                case "idle": controller.anchorToken += 1  // a key that leaves the panel as it is
+                case "hide": CandidatePanel.shared.hide()
+                case "idle": controller.anchorToken += 1
                 default: _ = controller.anchor(self)
                 }
             }
@@ -118,7 +118,7 @@ enum AnchorReentrancyChild {
         func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
                             inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
         func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
-            lineRect?.pointee = .zero  // a rect not to trust, as Chromium tells: the panel is asked again later
+            lineRect?.pointee = .zero
             return [:]
         }
         func validAttributesForMarkedText() -> [Any]! { [] }
@@ -146,13 +146,13 @@ enum AnchorReentrancyChild {
             _ = controller.anchor(field)
         case "reask":
             field.reentered = true
-            _ = controller.anchor(field)  // placed once, not trusted: asked again later
+            _ = controller.anchor(field)
             field.reentered = false
             _ = controller.reasked(field, token: controller.anchorToken)
         case "show", "hide", "idle":
             _ = NSApplication.shared
             field.reentered = true
-            controller.show(.notice("first"), anchoredIn: field)  // the panel up, this controller's
+            controller.show(.notice("first"), anchoredIn: field)
             (field.reentered, field.meanwhile) = (false, arguments[0])
             controller.show(.notice("older"), anchoredIn: field)
             print("SHOWN \(CandidatePanel.shared.view.model)")

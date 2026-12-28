@@ -41,8 +41,6 @@ enum Freeze362NotificationChild {
                 APIKeys.keychain = APIKeys.Keychain.inMemory()
                 let started = Date()
                 let model = SettingsWindow.shared.settings
-                // The models the pages observe, watched as the input method watches them: told when one is sent off the
-                // main thread (the notification's closure, run on the posting thread, changed it there).
                 let report: @Sendable (String) -> Void = { told in say("OFFMAIN " + told.prefix(80)) }
                 let watches = [OffMainPublishLog.watch(model, report: report), OffMainPublishLog.watch(model.aws, report: report),
                                OffMainPublishLog.watch(AssistantModel.shared, report: report),
@@ -64,7 +62,6 @@ enum Freeze362NotificationChild {
                     pump(0.5)
                 }
                 say("WATCHES \(watches.count)")
-                // SwiftUI's and AppKit's runtime issues about threads, read back from this process's own log.
                 if let store = try? OSLogStore(scope: .currentProcessIdentifier),
                    let entries = try? store.getEntries(at: store.position(date: started)) {
                     for case let entry as OSLogEntryLog in entries where entry.subsystem == "com.apple.runtime-issues"
@@ -77,7 +74,6 @@ enum Freeze362NotificationChild {
             }
         }
 
-        /// Every request answered with 404, nothing leaves the Mac.
         final class StubService: URLProtocol {
             override class func canInit(with request: URLRequest) -> Bool { true }
             override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

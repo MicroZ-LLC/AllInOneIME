@@ -135,7 +135,6 @@ enum Issue52Child {
 private enum Issue52Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted, never asked for; the keys posted handed to the harness, never posted to the Mac.
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
 static void (*posted)(void *event);
@@ -153,8 +152,6 @@ import os
 
 @_silgen_name("issue52_on_post") func issue52OnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 
-// The input method's own, not compiled in: its log, whether secure input is on (it isn't), the config as its file has
-// it (clipboard history on, 20 kept).
 let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
 enum SecureInput {
@@ -174,7 +171,6 @@ struct Issue52Report: Encodable {
     var asked = 0
 }
 
-/// The app the copy was made in: it hands its text over only when it is read, `delay` after being asked, and says so.
 final class Issue52Source: NSObject, NSPasteboardItemDataProvider {
     let text: String
     let delay: TimeInterval
@@ -188,7 +184,6 @@ final class Issue52Source: NSObject, NSPasteboardItemDataProvider {
     }
 }
 
-/// The general pasteboard, the test's named one; Paste from Other Apps: Allow; a terminal reading it at each paste key.
 enum Issue52Clipboard {
     static var pasteboard: NSPasteboard!
 
@@ -197,7 +192,6 @@ enum Issue52Clipboard {
         let general = class_getClassMethod(NSPasteboard.self, NSSelectorFromString("generalPasteboard"))!
         let generalBlock: @convention(block) (AnyObject) -> NSPasteboard = { _ in Issue52Clipboard.pasteboard }
         method_setImplementation(general, imp_implementationWithBlock(generalBlock))
-        // `NSPasteboard.AccessBehavior.alwaysAllow` (macOS 15.4; before it, nothing asks).
         if let access = class_getInstanceMethod(NSPasteboard.self, NSSelectorFromString("accessBehavior")) {
             let accessBlock: @convention(block) (AnyObject) -> Int = { _ in 2 }
             method_setImplementation(access, imp_implementationWithBlock(accessBlock))
@@ -205,15 +199,12 @@ enum Issue52Clipboard {
         issue52OnPost { pointer in
             guard let pointer else { return }
             let event = Unmanaged<CGEvent>.fromOpaque(pointer).takeUnretainedValue()
-            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
-            // The terminal takes the paste.
+            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             _ = Issue52Clipboard.pasteboard.string(forType: .string)
         }
     }
 }
 
-/// How long the main thread (where the input method answers keys) is kept from answering: the longest a block handed to
-/// it waits to run, handed one every 5 ms from another thread.
 final class Issue52Heartbeat: @unchecked Sendable {
     private let lock = NSLock()
     private var longestValue = 0.0
@@ -247,8 +238,6 @@ final class Issue52Heartbeat: @unchecked Sendable {
         }
     }
 
-    /// Stopped once the block handed last has run and its wait is counted (the main thread let go meanwhile: a wait that
-    /// ends as the measuring does is counted too).
     @MainActor
     func stop() async {
         lock.lock()
@@ -275,7 +264,6 @@ struct Issue52Main {
         }
         let (kind, name) = (arguments[2], arguments[3])
         if arguments[1] == "source" {
-            // What the user copied, its text handed over when read: two seconds after being asked from an iPhone.
             let source = kind == "remote" ? Issue52Source(text: "copied on the iPhone", delay: 2)
                 : Issue52Source(text: "copied on this Mac", delay: 0)
             let pasteboard = NSPasteboard(name: NSPasteboard.Name(name))
@@ -289,8 +277,7 @@ struct Issue52Main {
             withExtendedLifetime(source) { RunLoop.main.run() }
             return
         }
-        Platform.current = .mac  // as the input method's launch
-        // Never the user's history: the child's home is the test's.
+        Platform.current = .mac
         let file = ClipboardHistoryStore.defaultURL
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], !home.isEmpty,
               file.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path)
@@ -307,7 +294,6 @@ struct Issue52Main {
             fflush(stdout)
             exit(0)
         }
-        // The input method's main thread: a run loop, as NSApplication's (the history's timer runs on it).
         RunLoop.main.run()
     }
 
@@ -316,10 +302,8 @@ struct Issue52Main {
         var report = Issue52Report()
         let pasteboard = Issue52Clipboard.pasteboard!
         defer { pasteboard.releaseGlobally() }
-        ClipboardHistoryShared.start()  // as at launch: a look now (nothing copied yet), then each second
+        ClipboardHistoryShared.start()
 
-        // The user copies (on the iPhone, in an app on this Mac): the copy's app puts it on the clipboard. The main thread
-        // is held meanwhile, so no look is made before the one through `path`.
         let sourceLog = FileManager.default.temporaryDirectory.appendingPathComponent("issue52-source-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: sourceLog.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: sourceLog) }
@@ -343,23 +327,19 @@ struct Issue52Main {
         while !sourceOutput().contains("READY") && source.isRunning && Date() < ready { Thread.sleep(forTimeInterval: 0.01) }
         report.copied = sourceOutput().contains("READY") && !(pasteboard.types ?? []).isEmpty
 
-        // Typing on from here: how long the main thread is kept from answering keys.
         let heartbeat = Issue52Heartbeat()
         heartbeat.start()
         let start = Date()
         switch path {
         case "panel":
-            // ⌃V: the panel asks for the history's items.
             _ = ClipboardHistoryShared.services.items()
             report.call = Date().timeIntervalSince(start)
         case "paste":
-            // A multi-line result going into a terminal (`@improve`, `@question`).
             _ = await TerminalPaste.paste("first line\nsecond line")
             report.call = Date().timeIntervalSince(start)
         default:
-            break  // the history's next look each second
+            break
         }
-        // Three seconds of typing on, the history looking each second.
         try? await Task.sleep(nanoseconds: 3_000_000_000)
         await heartbeat.stop()
         report.longestStall = heartbeat.longest

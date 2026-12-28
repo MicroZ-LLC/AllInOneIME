@@ -10,8 +10,6 @@ enum KeySyncOffChild {
             let busy = DispatchSemaphore(value: 0)
         }
 
-        /// Key sync on, iCloud Keychain holding OpenAI's key (the login keychain an older copy of it), the marker "done";
-        /// a round started as Settings or a timer starts one (`run`), its work held on the sync queue.
         static func keySyncOffRoundGoingOn() -> KeySyncOff {
             let sync = ICloudSyncController.shared
             let configURL = home.appendingPathComponent("sync-config.json")
@@ -38,8 +36,6 @@ enum KeySyncOffChild {
             return off
         }
 
-        /// Right after key sync went off: Gemini's key saved here and OpenAI's removed (Remove…); then the round let go,
-        /// and every run after it (the one asked for meanwhile) waited for.
         static func keySyncOffThenSaveAndRemove(_ off: KeySyncOff) {
             let sync = ICloudSyncController.shared
             say("offAtOnce", !off.stores.syncing)
@@ -61,7 +57,6 @@ enum KeySyncOffChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
-        /// Settings' "API keys and passwords" switch turned off while the round runs: the config saved, then `syncNow`.
         static func keySyncTurnedOffDuringARound() {
             var off = keySyncOffRoundGoingOn()
             off.config.iCloudSync.keys = false
@@ -70,7 +65,6 @@ enum KeySyncOffChild {
             keySyncOffThenSaveAndRemove(off)
         }
 
-        /// Remove from iCloud… while the round runs: Settings turns sync off (the config saved), then removes the folder.
         static func removedFromICloudDuringARound() {
             var off = keySyncOffRoundGoingOn()
             off.config.iCloudSync.enabled = false
@@ -79,10 +73,6 @@ enum KeySyncOffChild {
             keySyncOffThenSaveAndRemove(off)
         }
 
-        /// Key sync on and no marker, as at launch after turning it on while the input method wasn't running: the move
-        /// into iCloud Keychain (`start`'s) waits in its read of the first login keychain key (a slow keychain, a password
-        /// asked for). Meanwhile Settings' switch turns key sync off (the config saved, then `syncNow`); then the read let
-        /// go, and every run after it waited for.
         static func keySyncTurnedOffWhileTurningOn() {
             let sync = ICloudSyncController.shared
             let configURL = home.appendingPathComponent("sync-config.json")
@@ -112,7 +102,6 @@ enum KeySyncOffChild {
             let stores = KeySync.Stores(login: login, synced: synced, replaced: replaced, quietLogin: quiet)
             sync.keys = stores
             try? FileManager.default.removeItem(at: sync.keysSyncedURL)
-            // As `start` asks at launch.
             sync.keySyncOnQueue(atLaunch: true)
             say("paused", reached.wait(timeout: .now() + 10) == .success)
             config.iCloudSync.keys = false
@@ -132,8 +121,6 @@ enum KeySyncOffChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
-        /// Key sync turned off during a round (at once, `keySyncAtOnce`), a key saved here meanwhile (login keychain only),
-        /// then turned on again before the copy-back that was waiting on the queue ran.
         static func keySyncOffSavedThenOnAgain() {
             let sync = ICloudSyncController.shared
             var off = keySyncOffRoundGoingOn()

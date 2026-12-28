@@ -135,7 +135,6 @@ enum Issue35Child {
 private enum Issue35Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted, never asked for; the keys posted handed to the harness, never posted to the Mac.
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
 static void (*posted)(void *event);
@@ -153,8 +152,6 @@ import os
 
 @_silgen_name("issue35_on_post") func issue35OnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 
-// The input method's own, not compiled in: its log, whether secure input is on (Secure Keyboard Entry in a terminal),
-// the config as its file has it (clipboard history on, 20 kept).
 let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
 enum SecureInput {
@@ -176,7 +173,6 @@ struct Issue35Report: Encodable {
     var steps: [String] = []
 }
 
-/// The general pasteboard, a private one; Paste from Other Apps: Allow.
 enum Issue35Clipboard {
     static let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.allinoneime.inputmethod.issue35.\(UUID().uuidString)"))
     static var terminalGot: [String] = []
@@ -185,7 +181,6 @@ enum Issue35Clipboard {
         let general = class_getClassMethod(NSPasteboard.self, NSSelectorFromString("generalPasteboard"))!
         let generalBlock: @convention(block) (AnyObject) -> NSPasteboard = { _ in Issue35Clipboard.pasteboard }
         method_setImplementation(general, imp_implementationWithBlock(generalBlock))
-        // `NSPasteboard.AccessBehavior.alwaysAllow` (macOS 15.4; before it, nothing asks).
         if let access = class_getInstanceMethod(NSPasteboard.self, NSSelectorFromString("accessBehavior")) {
             let accessBlock: @convention(block) (AnyObject) -> Int = { _ in 2 }
             method_setImplementation(access, imp_implementationWithBlock(accessBlock))
@@ -193,15 +188,13 @@ enum Issue35Clipboard {
         issue35OnPost { pointer in
             guard let pointer else { return }
             let event = Unmanaged<CGEvent>.fromOpaque(pointer).takeUnretainedValue()
-            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
-            // The terminal takes the paste.
+            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             let pasteboard = Issue35Clipboard.pasteboard
             if let text = pasteboard.string(forType: .string) { Issue35Clipboard.terminalGot.append("text:" + text) }
             if let png = pasteboard.data(forType: .png) { Issue35Clipboard.terminalGot.append("png:\(png.count)") }
         }
     }
 
-    /// `text` copied by another app (a terminal's ⌘C).
     static func copy(_ text: String) {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
@@ -212,14 +205,13 @@ enum Issue35Clipboard {
 struct Issue35Main {
     @MainActor
     static func main() async {
-        Platform.current = .mac  // as the input method's launch
+        Platform.current = .mac
         Issue35Clipboard.install()
         let arguments = CommandLine.arguments
         guard arguments.count == 2, ["secure-text", "secure-image", "clear", "off-on"].contains(arguments[1]) else {
             print("usage: issue35 secure-text|secure-image|clear|off-on")
             exit(2)
         }
-        // Never the user's history: the child's home is the test's.
         let file = ClipboardHistoryStore.defaultURL
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], !home.isEmpty,
               file.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path)
@@ -233,9 +225,6 @@ struct Issue35Main {
         let answer = "first line\nsecond line"
         var report = Issue35Report()
         func items() -> [String] { ClipboardHistoryShared.recorder.store.items.map { $0.image != nil ? "<image>" : $0.text } }
-        // A copy a look finds is read off the main thread (`ClipboardRecorder.readLimit`), recorded once that read is in:
-        // the history is read only after it, waited for past the limit, so a slow read is never taken for a copy not
-        // recorded. A look meanwhile reads nothing more, only says it is still reading.
         func readIn() async {
             let recorder = ClipboardHistoryShared.recorder, config = LiveConfig.config
             let deadline = Date().addingTimeInterval((recorder.readLimit ?? 0) + 1)
@@ -249,15 +238,13 @@ struct Issue35Main {
             await readIn()
             report.steps.append("\(step): \(items())")
         }
-        ClipboardHistoryShared.start()  // as at launch: a look now, then each second
+        ClipboardHistoryShared.start()
         let scenario = arguments[1]
         switch scenario {
         case "secure-text", "secure-image":
-            // Copied in a terminal with Secure Keyboard Entry on: not recorded.
             SecureInput.isOn = true
             Issue35Clipboard.copy(token)
             await look("the token copied during secure input")
-            // Another terminal: secure input off.
             SecureInput.isOn = false
             await look("secure input off")
             if scenario == "secure-text" {
@@ -272,12 +259,10 @@ struct Issue35Main {
             Issue35Clipboard.copy(copied)
             await look("copied")
             await TerminalPaste.paste(answer)
-            // Before the clipboard is put back (half a second after the terminal read it).
             if scenario == "clear" {
-                ClipboardHistoryShared.clear()  // Clear History
+                ClipboardHistoryShared.clear()
                 report.steps.append("cleared: \(items())")
             } else {
-                // Settings: the history turned off, then on again.
                 LiveConfig.config.clipboardHistory = false
                 ClipboardHistoryShared.apply(LiveConfig.config)
                 await look("turned off")
@@ -286,8 +271,6 @@ struct Issue35Main {
                 await look("turned on")
             }
         }
-        // The clipboard put back meanwhile; the history looking as it does, a read its last look started in before it is
-        // read.
         for _ in 0..<12 {
             try? await Task.sleep(nanoseconds: 250_000_000)
             ClipboardHistoryShared.tick()

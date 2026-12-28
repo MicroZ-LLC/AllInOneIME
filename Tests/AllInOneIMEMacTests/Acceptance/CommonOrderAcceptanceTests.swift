@@ -119,11 +119,7 @@ private enum CommonOrderChild {
     }
 
     static let harness = #"""
-
-// MARK: - CommonOrderAcceptanceTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -138,13 +134,11 @@ MainActor.assumeIsolated {
             exit(2)
         }
         let (interface, trigger, query) = (parts[0], parts[1], parts[2])
-        // A fresh install's config, Chinese and English as inputs, with this trigger and interface language.
         var config = Config.default
         config.setOrder([Language.chinese, .english])
         config.commandTrigger = trigger
         config.uiLanguage = interface
         UIText.choice = interface
-        // As the sidebar searches: what is typed in its field, with the window's config and its trigger.
         let found = SettingsSpot.search(query, trigger: config.commandTrigger, config: config)
         print("FOUND\t\(interface)\t\(trigger)\t\(query)\t\(found.map(\.rawValue).joined(separator: ","))")
     }

@@ -160,8 +160,6 @@ enum Issue58Child {
 private enum Issue58Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted (the paste key could be posted); secure input off (a login window or a password field elsewhere
-// on the Mac would keep the terminal from composing); no key ever posted to the Mac; no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 1; }
 unsigned char IsSecureEventInputEnabled(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
@@ -170,13 +168,8 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     static let swift = #"""
-
-// MARK: - Issue #58's child (in place of main.swift's dispatch)
-
-// Ended by SIGTERM as any program is (main.swift ignores it): the test stops the child once it times out.
 signal(SIGTERM, SIG_DFL)
 
-// Never the user's keychain.
 Platform.current.secrets = .inMemory()
 
 struct Issue58Report: Encodable {
@@ -203,12 +196,10 @@ enum Issue58Child {
     }
 
     static func main() {
-        // The app, as `runServer` has it; no key tap, no clipboard history but the child's own, no microphone.
         NSApplication.shared.setActivationPolicy(.accessory)
         KeyGuard.shared.disabled = true
         ClipboardHistoryShared.isolated = true
         AllInOneIMEInputController.microphoneAllowed = false
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             say("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -232,7 +223,6 @@ enum Issue58Child {
             say("FAIL no input controller")
             exit(3)
         }
-        // A terminal's field (Terminal).
         let terminal = FakeTextClient()
         terminal.bundleIDOverride = "com.apple.Terminal"
         controller.clientOverride = terminal
@@ -240,14 +230,12 @@ enum Issue58Child {
         controller.services.loadCommandUsage = { CommandUsage() }
         controller.services.saveCommandUsage = { _ in }
         controller.services.secureInputActive = { false }
-        // The history and the clipboard: the text just copied, an older copy.
         let now = Date()
         let history = [ClipboardHistoryItem(text: text, copiedAt: now - 60), ClipboardHistoryItem(text: "an older copy", copiedAt: now - 3600)]
         controller.services.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: { history }, canPassPasteKey: { false },
                                                                        firstShowing: { false }, now: { now })
         controller.peekClipboard = { .text(text) }
         controller.readClipboard = { .text(text) }
-        // The paste key could be posted: what is pasted recorded, never posted.
         controller.canPasteInTerminal = { true }
         controller.pasteInTerminal = { Issue58Child.report.pasted.append($0); return true }
         controller.applySettings()
@@ -274,7 +262,6 @@ enum Issue58Child {
             exit(2)
         }
         _ = controller.handle(key("\r", 0x24), client: terminal)
-        // What goes in once the key is done (a paste), and anything after it.
         _ = SelfTest.pump(timeout: 1) { !report.pasted.isEmpty || !terminal.inserted.isEmpty }
         _ = SelfTest.pump(timeout: 0.5) { false }
         report.inserted = terminal.inserted.filter { !$0.isEmpty }

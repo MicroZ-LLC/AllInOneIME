@@ -99,9 +99,6 @@ enum PanelWidgetsStateChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let harness = #"""
-
-// MARK: - PanelWidgetsStateTests' child (in place of main.swift's dispatch)
-
 import SwiftUI
 
 final class Hold { var on = true }
@@ -124,8 +121,6 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     }
     panel.checksOcclusion = false
     panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
-    // As `show` returns, before any later turn: measured, and the window at that height (`measured(height:)` waits for
-    // a later turn only once it's shown).
     if panel.listHeight <= 0 || panel.window?.frame.height != panel.height {
         Opened.atItsHeight = false
         print("opened at \(panel.window?.frame.height ?? -1), measured \(panel.listHeight)")
@@ -133,11 +128,8 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     return panel
 }
 
-/// Whether every panel `shown` showed was at its measured height at once.
 @MainActor enum Opened { static var atItsHeight = true }
 
-/// The panel's own view (its window's, invisible) drawn offscreen at its width and the height it measured: something
-/// was drawn.
 @MainActor func render(_ panel: FloatingPanel, _ name: String) {
     _ = pump(1) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
     RunLoop.main.run(until: Date().addingTimeInterval(0.2))
@@ -270,7 +262,6 @@ final class FirstClickHost: NSHostingView<AnyView> {
     return rep.tiffRepresentation
 }
 
-/// `measured(height:)` on a panel dropped down and laid out.
 @MainActor func measuring(_ panel: FloatingPanel) {
     _ = pump(1) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
     guard let window = panel.window else { return say("height.ignored", false) }
@@ -304,9 +295,8 @@ final class FirstClickHost: NSHostingView<AnyView> {
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
-    FloatingPanelView.glass = false  // nothing behind an offscreen rendering to blur
+    FloatingPanelView.glass = false
 
-    // Loading: nothing read yet (the reading held), drawn, and still loading after.
     let hold = Hold()
     var holding = standIns().sources
     holding.reminderAccess = { while hold.on { try? await Task.sleep(nanoseconds: 10_000_000) }; return .allowed }
@@ -354,7 +344,6 @@ MainActor.assumeIsolated {
     render(empty, "empty")
     empty.closeDropDown()
 
-    // This week's card: the sources' value, read again on Refresh; none before the first command.
     let weekly = standIns()
     weekly.week = week("77")
     let sample = shown(weekly.sources)

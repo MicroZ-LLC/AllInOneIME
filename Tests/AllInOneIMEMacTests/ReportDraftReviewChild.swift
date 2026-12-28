@@ -1,7 +1,5 @@
 enum ReportDraftReviewChild {
     static let ways = #"""
-
-    /// The new-issue pages opened, in order, and whether the second report's window was on the clipboard by then.
     @MainActor
     final class ReportPages {
         var opened: [String] = []
@@ -10,7 +8,6 @@ enum ReportDraftReviewChild {
         var late: (@MainActor @Sendable (Bool) -> Void)?
     }
 
-    /// The front window `ReportPictures.copy` takes (`takeWindow`): given once `released`; `taken`, how many were.
     @MainActor
     final class ReportWindow {
         var released = false
@@ -19,13 +16,11 @@ enum ReportDraftReviewChild {
     }
 
     extension P2 {
-        /// Settings' sheet started for `app` (the input menu's, where no text field is being typed in: the app in front),
-        /// a bank's app with No AI, then an app without: whether the AI was asked, and the facts the report lists.
         static func reportSheetForApp() {
             var config = Config.default
             config.uiLanguage = "en"
             config.ai = .provider(.openai)
-            config.openai.baseURL = "http://127.0.0.1:9/v1"  // never asked (no key): nothing leaves the Mac
+            config.openai.baseURL = "http://127.0.0.1:9/v1"
             config.appProfiles = ["com.example.bank": AppProfile(noAI: true)]
             write(config, to: home.appendingPathComponent("config.json"))
             let draft = SettingsReportDraft.shared
@@ -38,8 +33,6 @@ enum ReportDraftReviewChild {
             }
         }
 
-        /// Settings' sheet with words of the user's, its service a stand-in that fails, says the day is full, then takes it:
-        /// what was sent each time, what the sheet says after each, and that secure input holds every way out.
         static func reportSheetSends() {
             var config = Config.default
             config.uiLanguage = "en"
@@ -118,9 +111,6 @@ enum ReportDraftReviewChild {
             draft.cancel()
         }
 
-        /// Two reports, each with no panel (the front window taken: `ReportPictures.taking`, `whenTaken`): the first's
-        /// window taken in `first` seconds, the second started `gap` seconds after it, its window taken in 0.8 s. Told:
-        /// the pages opened, "second-early" for the second's opened before its window was taken.
         static func reportPagesWaiting(first: TimeInterval, gap: TimeInterval) {
             let pages = ReportPages()
             ReportPictures.taking = Task { @MainActor in try? await Task.sleep(for: .seconds(first)) }
@@ -135,19 +125,15 @@ enum ReportDraftReviewChild {
             say("opened", pages.opened.joined(separator: ","))
         }
 
-        /// The input menu's "Report an Issue…" (`reportIssue`) on a controller activated in a field (`activateServer`),
-        /// `field` its client then (nil: none, as `activateServer(nil)` leaves it); `active`: still the one typed in last,
-        /// else another controller activated since (its own client, this one's stale). Told: whether it is the active one,
-        /// whether the panel's draft started (the composer's) and whether Settings' sheet's did.
         static func reportMenu(active: Bool, field: P2Field?) {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
-            UpdateController.shared.checksInBackground = false  // a field's activation asks allinoneime.com nothing
+            UpdateController.shared.checksInBackground = false
             make()
             var config = controller.services.loadSettings()
             config.uiLanguage = "en"
             config.ai = .provider(.openai)
-            config.openai.baseURL = "http://127.0.0.1:9/v1"  // never asked (no key): nothing leaves the Mac
+            config.openai.baseURL = "http://127.0.0.1:9/v1"
             write(config, to: home.appendingPathComponent("config.json"))
             controller.services.loadSettings = { config }
             controller.applySettings()
@@ -163,15 +149,10 @@ enum ReportDraftReviewChild {
             SettingsReportDraft.shared.cancel()
         }
 
-        /// `@reportissue`'s report with no panel (`ReportPictures.copy`: the front window, screen recording allowed, a
-        /// picture 3 pixels wide given when the way says), on a pasteboard of the child's own. First a report alone, its
-        /// window given at once; then one whose window is still being taken when Settings' sheet's report puts its own
-        /// window's picture (`copyOwnWindow`), the first's window given after. Told, after each: what the pasteboard holds
-        /// ("window", "sheet" or "none"), and how many windows were taken.
         static func reportWindowThenSheet() {
             _ = NSApplication.shared
             var config = Config.default
-            config.clipboardHistory = false  // the user's clipboard isn't looked at (`ClipboardHistoryShared.tick`)
+            config.clipboardHistory = false
             write(config, to: home.appendingPathComponent("config.json"))
             let pasteboard = NSPasteboard.withUniqueName()
             defer { pasteboard.releaseGlobally() }
@@ -220,14 +201,10 @@ enum ReportDraftReviewChild {
             case "report-sheet-sends": reportSheetSends()
             case "report-sheet-opens-github": reportSheetOpensGitHub()
             case "report-menu-in-field": reportMenu(active: true, field: P2Field())
-            // The third review: the controller typed in last, no client now (activated with none).
             case "report-menu-no-client": reportMenu(active: true, field: nil)
             case "report-menu-not-active": reportMenu(active: false, field: P2Field())
-            // The first's page opened (its window taken), its 2 s wait still to end when the second starts.
             case "report-pages-wait-ends": reportPagesWaiting(first: 0.2, gap: 1.5)
-            // The first's page opened at its 2 s, its window taken only after the second started.
             case "report-pages-taken-late": reportPagesWaiting(first: 2.5, gap: 2.2)
-            // The fourth review: an earlier report's front window taken after Settings' sheet's report put its picture.
             case "report-window-then-sheet": reportWindowThenSheet()
             default: return false
             }

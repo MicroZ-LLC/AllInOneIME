@@ -69,7 +69,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
         static var first: AllInOneIMEInputController { OffMain.controller }
         static var panel: Bool { CandidatePanel.shared.isShowing }
 
-        /// What the log says of each kept draft dropped, in this run, oldest first: their reasons.
         static func drops() -> String {
             guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
                   let entries = try? store.getEntries(matching: NSPredicate(format: "subsystem == %@", "com.allinoneime.inputmethod.AllInOneIME"))
@@ -78,7 +77,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
             return said.isEmpty ? "none" : said.joined(separator: "; ")
         }
 
-        /// The first controller with "@q" typed into its field (element "A"), the field left without a click.
         static func kept() -> OffMainField {
             KeptDrafts.make()
             let field = OffMainField()
@@ -88,8 +86,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
             return field
         }
 
-        /// Another app's controller and its field (the first stays `OffMain.controller`), Accessibility telling `element`
-        /// has the focus once it is activated.
         static func otherApp(_ app: String, element: String?) -> (AllInOneIMEInputController, OffMainField) {
             let other = KeptDrafts.second()
             let field = OffMainField()
@@ -98,7 +94,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
             return (other, field)
         }
 
-        /// Back in the first field: the same element told, and what shows then.
         static func back(to field: OffMainField) {
             KeptDrafts.element.set("A")
             first.activateServer(field)
@@ -162,7 +157,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
             back(to: field)
         }
 
-        /// Three apps with no text field in turn, a while in each; with ⌘-Tab, ⌘ let go in each one switched to.
         static func away(commandTab: Bool) {
             let field = kept()
             var (keptAway, shownAway, typedAway): ([Bool], [Bool], [String]) = ([], [], [])

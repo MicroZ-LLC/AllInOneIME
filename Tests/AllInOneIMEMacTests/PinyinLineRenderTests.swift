@@ -64,8 +64,6 @@ enum PinyinLineRender {
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.accessory)
             try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-            // zheshixitongpinyin typed, the caret after 8 letters (a boundary) and after 9 (inside tong); the first
-            // candidates librime with rime-ice shows there (seen on the Mac mini, 2026-12-03).
             let whole = PinyinLine.Whole("zhe shi xi tong pin yin")
             let states: [(name: String, letters: Int, rows: [String])] = [
                 ("pinyin-line-boundary", 8, ["这实习", "这是", "这时", "这事", "这使"]),

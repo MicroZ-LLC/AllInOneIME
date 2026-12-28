@@ -1,23 +1,16 @@
 enum Settings120Harness {
     static let swift = #"""
-
-// MARK: - Settings120MacTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
         exit(3)
     }
-    // The contract's pages by their raw values, and the ones that are gone.
     let named = ["common", "ai", "commands", "privacy", "general", "inputs", "candidates", "autocomplete", "voice", "clipboard", "language", "words",
                  "connection", "aiCommands", "agent", "notes", "scripts", "updates", "week", "advanced", "about"]
     let gone = ["more", "inputAndKeys", "suggestions", "interface", "input"]
     let pages = named.compactMap { SettingsPage(rawValue: $0) }
-    // Where a row may live: any page there is.
     let places = SettingsPage.allCases
-    // Drawn without being searched for: there is such a setting, and it isn't one hidden at its default.
     @MainActor func shown(_ spot: SettingsSpot, _ config: Config) -> Bool { spot.isShown(config) && !spot.isTucked(config) }
     for argument in arguments {
         let parts = argument.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
@@ -26,7 +19,6 @@ MainActor.assumeIsolated {
             exit(2)
         }
         let (variant, interface, query) = (parts[0], parts[1], parts[2])
-        // The fresh install: Chinese and English as inputs, signed in to AllInOneIME Cloud.
         var config = Config.default
         config.setOrder([Language.chinese, .english])
         config.ai = .provider(.hosted)
@@ -79,7 +71,6 @@ MainActor.assumeIsolated {
                 print("TITLE\t\(interface)\t\(page.rawValue)\t\(page.title)")
             }
         default:
-            // A row's own title, as the interface says it; else what is typed.
             let typed: String
             if query.hasPrefix("title:") {
                 guard let spot = SettingsSpot(rawValue: String(query.dropFirst("title:".count))) else {
@@ -90,7 +81,6 @@ MainActor.assumeIsolated {
             } else {
                 typed = query
             }
-            // As the sidebar searches (SettingsWindow: what is typed in its search field, with the window's config).
             let found = SettingsSpot.search(typed, trigger: config.commandTrigger, config: config)
             print("FOUND\t\(variant)\t\(interface)\t\(query)\t\(found.map { $0.rawValue + ":" + $0.page.rawValue }.joined(separator: ","))")
         }

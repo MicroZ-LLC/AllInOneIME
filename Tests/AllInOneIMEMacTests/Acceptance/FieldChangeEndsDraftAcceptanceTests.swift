@@ -91,9 +91,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
     }
 
     static let harness = #"""
-
-    /// A stand-in for librime (the core's tests' FakeEngine, smaller): whole-input candidates from a tiny dictionary;
-    /// Space puts the first in, ⏎ the letters, Esc drops them.
     final class FieldChangeEngine: PinyinEngine {
         let dictionary = ["nihao": ["你好", "拟好"], "wo": ["我", "窝"]]
         var input = ""
@@ -157,15 +154,12 @@ struct FieldChangeEndsDraftAcceptanceTests {
 
     @MainActor
     enum FieldChange {
-        /// Each time the focused element is asked of the child's Accessibility, from any thread.
         static let reads = OffMainCount()
         static var controller: AllInOneIMEInputController { OffMain.controller }
         static var panel: Bool { CandidatePanel.shared.isShowing }
         static var composing: Bool { controller.composer.isComposing }
         static let codes: [Character: UInt16] = ["n": 45, "i": 34, "h": 4, "a": 0, "o": 31, "w": 13, "q": 12]
 
-        /// The child's controller (KeptDrafts': the Mac's answers the child's own, element "A" told), the element asked
-        /// counted; for pinyin, Chinese first, typed with the stand-in engine.
         static func make(pinyin: Bool) {
             KeptDrafts.make()
             let element = KeptDrafts.element
@@ -184,14 +178,12 @@ struct FieldChangeEndsDraftAcceptanceTests {
             controller.services.loadSettings = { settings }
             controller.services.levelOne = { .engine(engine) }
             controller.services.engineIsValid = { _ in true }
-            controller.services.usableLanguages = { $0 }  // the Chinese pack as if installed: the stand-in is its engine
+            controller.services.usableLanguages = { $0 }
             controller.services.englishDictionary = { nil }
             controller.applySettings()
             controller.ensureEngine()
         }
 
-        /// A key down as the app hands it over; one the input method doesn't take, the app types (text: never an arrow's
-        /// or Esc's).
         static func press(_ characters: String, code: UInt16, shift: Bool = false, into field: OffMainField) {
             let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.shift] : [],
                                          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
@@ -208,8 +200,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
 
         static func space(_ field: OffMainField) { press(" ", code: 49, into: field) }
 
-        /// The page's field (one client for A and B) of `app`, activated, Accessibility telling `told` has the focus; in
-        /// it `nihao` (pinyin) or "@q" (the @ list, its text "q"), and a while for the element to be told.
         static func draft(_ kind: String, app: String, told: String? = "A", trusted: Bool? = nil) -> OffMainField {
             make(pinyin: kind == "pinyin")
             if let trusted { DraftKeeper.shared.readers.trusted = { trusted } }
@@ -229,16 +219,12 @@ struct FieldChangeEndsDraftAcceptanceTests {
             return field
         }
 
-        /// A person's next key after the focus moved (or not): up to a second, sooner once the draft ended (a busy
-        /// machine's poll may come late; one that ends it never ends it early).
         static func personsPause() {
             let start = Date()
             OffMain.pump(1) { !composing && !panel }
             OffMain.say("waitedMs", Int(Date().timeIntervalSince(start) * 1000))
         }
 
-        /// What the draft is a moment after the focus moved (or not), then the key that would put it in: Space on the
-        /// pinyin, → on the @ list (its typed text, as typed).
         static func afterAWhile(_ kind: String, in field: OffMainField) {
             personsPause()
             OffMain.say("composing", composing)
@@ -252,14 +238,12 @@ struct FieldChangeEndsDraftAcceptanceTests {
             OffMain.say("panelAfterKey", panel)
         }
 
-        /// The focus to B (`to`), told by nothing but Accessibility: no click, no activation, no deactivation.
         static func change(_ kind: String, app: String, to: String) {
             let field = draft(kind, app: app)
             KeptDrafts.element.set(to)
             afterAWhile(kind, in: field)
         }
 
-        /// No element told: WeChat's all along (Accessibility allowed); "A" then none; none then "B".
         static func none(_ way: String) {
             let (app, first, now): (String, String?, String?) = switch way {
             case "wechat": ("com.tencent.xinWeChat", nil, nil)
@@ -271,7 +255,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             afterAWhile("pinyin", in: field)
         }
 
-        /// Back in `field` with `told` the element: what shows, then Space.
         static func back(to field: OffMainField, told: String?) {
             KeptDrafts.element.set(told)
             controller.activateServer(field)
@@ -283,7 +266,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             OffMain.say("typed", field.document)
         }
 
-        /// WeChat: the draft live a while (its element none), ⌘Tab away (the field left: kept), a while, back.
         static func weChatAway() {
             let field = draft("pinyin", app: "com.tencent.xinWeChat", told: nil, trusted: true)
             OffMain.pump(0.5)
@@ -294,8 +276,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             back(to: field, told: nil)
         }
 
-        /// A page's draft live a while, its field left (kept), another element told a while with no controller
-        /// activated, then back in its field ("A").
         static func kept() {
             let field = draft("pinyin", app: "com.google.Chrome")
             OffMain.pump(0.5)
@@ -316,7 +296,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             OffMain.say("typed", field.document)
         }
 
-        /// The self-test's field (`clientOverride`): the pinyin typed, another element told a while, then Space.
         static func selfTest() {
             make(pinyin: true)
             let field = OffMainField()
@@ -334,7 +313,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             OffMain.say("typed", field.document)
         }
 
-        /// The draft live a while, then ended (`how`): what is asked of Accessibility then, and a while later.
         static func stop(_ how: String) {
             let field = draft("pinyin", app: "com.google.Chrome")
             OffMain.pump(0.5)
@@ -351,7 +329,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
             OffMain.say("readsLater", reads.get("identity"))
         }
 
-        /// The draft from A ended in B; `wo` typed in B, a while, Space; `wo` again, then the focus back to A.
         static func newDraft() {
             let field = draft("pinyin", app: "com.google.Chrome")
             KeptDrafts.element.set("B")
