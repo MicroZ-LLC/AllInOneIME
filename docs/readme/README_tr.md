@@ -87,6 +87,15 @@ Tüm tuşlar, bir tabloda: [Tuşlar](../commands.md#keys).
 
 ## Özellikler
 
+### 0.8.0'daki yenilikler
+
+- **[Slack'te `@agent`](../guide/commands/agent.md)**: Claude Code arka planda çalışır ve yanıtını mesaj kutusuna geri koyar; siz okuyup gönderirsiniz. Diğer uygulamalarda, biten göreve tıklayınca onu istediğiniz yere dönersiniz ve yanıt imlecin yanında görünür.
+- **[Sihirli tuştan sonra Çince](../guide/features/typing-chinese.md)** her yerdeki gibi yazılır; ⏎ harfleri olduğu gibi ekler, böylece İngilizce bir sözcük dil değiştirmeden Çince cümleye girer. ⏎ ile eklediğiniz `xswl` gibi harfler hatırlanır.
+- **Yanlışlıkla İngilizce olarak yazılan pinyin**: harfleri seçin, sihirli tuşa basın, ⏎ onları Çinceye çevirir; bu Mac'te ve yapay zekâ olmadan.
+- Temizlemek için **[klavyeyi kilitleyin](../guide/features/clean-keyboard.md)** (`@lock keyboard`); açmak için ekrandaki kilidi 3 saniye basılı tutun.
+- **[Ayarlar](../settings.md)** artık daha sade beş sayfa; küçük bir ⓘ, özelliğin ne işe yaradığını söyler.
+- Komut paneli, menü çubuğu paneli ve ayarlar için **yeni bir görünüm** ve yumuşak bir ışık saçan imleç.
+
 | Özellik | Ne yapar |
 |---|---|
 | [Tek bir @](../commands.md#one--say-what-you-want-new) | Sihirli tuşu ve herhangi bir şeyi yazın; liste ⏎ tuşunun onunla ne yapacağını söyler, en olası olan en üstte. |
@@ -107,11 +116,12 @@ Tüm tuşlar, bir tabloda: [Tuşlar](../commands.md#keys).
 | [Otomatik tamamlama](../input.md#autocomplete-beta-new) | Cümlenin geri kalanı imleçten sonra gri görünür ve Tab onu ekler (beta). |
 | [Öneriler ve Code](../input.md#suggestions-and-code-new) | Siz yazarken eklentilerden ve kod yazdığınız dilden satırlar. |
 | [Pano geçmişi](../input.md#clipboard-history-new) | ⌃V son kopyaladığınız metin ve görselleri gösterir ve seçtiğinizi ekler. |
-| [Ayarlar](../settings.md) | Altı sayfa, neyi değiştireceğinizi yazacağınız bir alan ve yapılandırma dosyası. |
+| [Ayarlar](../settings.md) | Beş sayfa, neyi değiştireceğinizi yazacağınız bir alan ve yapılandırma dosyası. |
 | [Uygulamaya özel ayarlar](../settings.md#per-app-settings-new) | Bir uygulamada yapay zekâ olmasın ve oradaki bir öneri satırı ne eklesin. |
 | [iCloud ile eşitleme](../settings.md#sync-through-icloud-new) | Ayarlarınız, jargon listeniz, komutlarınız ve öğrenilen sözcükler tüm Mac'lerinizde aynı. |
 | [Bu haftanın istatistikleri](../settings.md#this-weeks-stats-new) | Bu hafta AllInOneIME'yi ne kadar kullandığınız ve paylaşabileceğiniz bir görseli. |
 | [Menü çubuğu paneli](../settings.md#menu-bar-panel) | Menü çubuğu simgesinin altında anımsatıcılar, notlar, hafta ve arka plan görevleriniz. |
+| [Klavye kilidi](../guide/features/clean-keyboard.md) | Klavyeyi temizlerken hiçbir tuş çalışmaz; kilidi açmak için ekrandaki kilidi 3 saniye basılı tutun. |
 
 ### Çince yazma: Zhuyin, Wubi 86 ve Quick
 

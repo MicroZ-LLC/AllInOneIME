@@ -84,6 +84,15 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 
 ## Features
 
+### New in 0.8.0
+
+- **[`@agent` in Slack](docs/guide/commands/agent.md)**: Claude Code works in the background and puts its answer back into the message box, for you to read and send. In other apps, click the finished task to go back to where you asked, and the answer shows beside the caret.
+- **[Chinese after the magic key](docs/guide/features/typing-chinese.md)** is typed as everywhere else, and ⏎ puts letters in as they are, so an English word fits into a Chinese sentence without switching. Letters such as `xswl` that you put in with ⏎ are remembered.
+- **Pinyin typed by mistake in English**: select the letters, press the magic key, and ⏎ turns them into Chinese, on this Mac, without AI.
+- **[Lock the keyboard](docs/guide/features/clean-keyboard.md)** (`@lock keyboard`) to clean it, and hold the lock on the screen for 3 seconds to unlock.
+- **[Settings](docs/settings.md)** is five pages with less on each, and a small ⓘ says what a feature is for.
+- **A new look** for the command panel, the menu bar panel and Settings, with a caret that casts a soft light.
+
 | Feature | What it does |
 |---|---|
 | [One @](docs/commands.md#one--say-what-you-want-new) | Type the magic key and anything; the list says what ⏎ does with it, the likeliest first. |
@@ -104,11 +113,12 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 | [Autocomplete](docs/input.md#autocomplete-beta-new) | The rest of the sentence shows in gray after the caret, and Tab puts it in (beta). |
 | [Suggestions and Code](docs/input.md#suggestions-and-code-new) | Rows from plugins, and from the language you code in, as you type. |
 | [Clipboard history](docs/input.md#clipboard-history-new) | ⌃V shows the text and images you copied lately and puts in the one you choose. |
-| [Settings](docs/settings.md) | Six pages, a field to say what to change, and the config file. |
+| [Settings](docs/settings.md) | Five pages, a field to say what to change, and the config file. |
 | [Per-app settings](docs/settings.md#per-app-settings-new) | No AI in an app, and what a suggestion row inserts there. |
 | [Sync through iCloud](docs/settings.md#sync-through-icloud-new) | Your settings, jargon list, commands and learned words the same on all your Macs. |
 | [This week's stats](docs/settings.md#this-weeks-stats-new) | How much you used AllInOneIME this week, and a picture of it to share. |
 | [Menu bar panel](docs/settings.md#menu-bar-panel) | Reminders, notes, the week and your background tasks under the menu bar icon. |
+| [Keyboard lock](docs/guide/features/clean-keyboard.md) | No key does anything while you clean the keyboard; hold the lock on the screen for 3 seconds to unlock. |
 
 ### Typing Chinese: Zhuyin, Wubi 86 and Quick
 

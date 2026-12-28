@@ -70,6 +70,15 @@
 
 ## 功能
 
+### 0.8.0 新功能
+
+- **[在 Slack 裡用 `@agent`](../guide/commands/agent.md)**：Claude Code 在背景完成後，把結果放回訊息框，由你看過再傳送。在其他 App 裡，點一下完成的工作就會回到當初交代它的地方，結果顯示在游標旁。
+- **[按魔法鍵後打中文](../guide/features/typing-chinese.md)**，和平常打字一樣；按 ⏎ 會把字母原樣放進去，中文句子裡打英文不用切換。像 `xswl` 這樣按 ⏎ 送出的字母會被記住。
+- **忘了切到中文、打成一串拼音字母**：選取它們，按魔法鍵，再按 ⏎ 就轉成中文，在這台 Mac 上完成，不經過 AI。
+- **[鎖住鍵盤](../guide/features/clean-keyboard.md)**（`@lock keyboard`），放心擦；用滑鼠按住螢幕上的鎖 3 秒就解開。
+- **[設定](../settings.md)**變成五頁，每頁更精簡，小 ⓘ 說明每個功能的用途。
+- **新外觀**：指令面板、選單列面板和設定都換了樣子，游標會投出一束柔和的光。
+
 | 功能 | 作用 |
 |---|---|
 | [一個 @](../commands.md#one--say-what-you-want-new) | 輸入魔法鍵和任何內容；清單告訴你按 ⏎ 會做什麼，最可能的排在最前面。 |
@@ -90,11 +99,12 @@
 | [續寫](../input.md#autocomplete-beta-new) | 句子的後續部分以灰色顯示在游標後，按 Tab 填入（測試版）。 |
 | [建議和程式碼](../input.md#suggestions-and-code-new) | 打字時顯示來自外掛以及你所寫程式語言的建議行。 |
 | [剪貼簿歷史](../input.md#clipboard-history-new) | ⌃V 顯示你最近拷貝的文字和影像，並填入你選的那一項。 |
-| [設定](../settings.md) | 六個頁面、一個輸入你想改什麼的欄位，以及設定檔。 |
+| [設定](../settings.md) | 五個頁面、一個輸入你想改什麼的欄位，以及設定檔。 |
 | [各 App 設定](../settings.md#per-app-settings-new) | 在某個 App 中停用 AI，以及建議行在該 App 中插入什麼。 |
 | [透過 iCloud 同步](../settings.md#sync-through-icloud-new) | 你的設定、行話詞庫、指令和學到的詞，在所有 Mac 上保持一致。 |
 | [本週統計](../settings.md#this-weeks-stats-new) | 你這週用了多少 AllInOneIME，以及一張可分享的圖。 |
 | [選單列面板](../settings.md#menu-bar-panel) | 選單列圖像下的提醒事項、備忘錄、本週情況和你的背景工作。 |
+| [鎖鍵盤](../guide/features/clean-keyboard.md) | 擦鍵盤時按什麼鍵都沒反應；用滑鼠按住螢幕上的鎖 3 秒解鎖。 |
 
 ### 輸入中文：注音、五筆 86 和速成
 

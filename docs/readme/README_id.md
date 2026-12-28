@@ -73,6 +73,15 @@ Semua tombol dalam satu tabel: [Tombol](../commands.md#keys).
 
 ## Fitur
 
+### Baru di 0.8.0
+
+- **[`@agent` di Slack](../guide/commands/agent.md)**: Claude Code bekerja di latar belakang dan menaruh jawabannya kembali ke kotak pesan, untuk Anda baca dan kirim. Di aplikasi lain, klik tugas yang selesai untuk kembali ke tempat Anda memintanya, dan jawabannya tampil di samping kursor.
+- **[Bahasa Mandarin setelah tombol ajaib](../guide/features/typing-chinese.md)** diketik seperti di tempat lain, dan ⏎ memasukkan huruf apa adanya, sehingga kata bahasa Inggris masuk ke kalimat Mandarin tanpa beralih. Huruf seperti `xswl` yang Anda masukkan dengan ⏎ akan diingat.
+- **Pinyin yang keliru diketik dalam bahasa Inggris**: pilih hurufnya, tekan tombol ajaib, lalu ⏎ mengubahnya menjadi aksara Mandarin, di Mac ini, tanpa AI.
+- **[Kunci papan ketik](../guide/features/clean-keyboard.md)** (`@lock keyboard`) untuk membersihkannya; tahan gembok di layar selama 3 detik untuk membukanya.
+- **[Pengaturan](../settings.md)** kini lima halaman yang lebih ringkas, dan ⓘ kecil menjelaskan kegunaan sebuah fitur.
+- **Tampilan baru** untuk panel perintah, panel bilah menu, dan pengaturan, dengan kursor yang memancarkan cahaya lembut.
+
 | Fitur | Fungsinya |
 |---|---|
 | [Satu @](../commands.md#one--say-what-you-want-new) | Ketik tombol ajaib dan apa saja; daftar memberi tahu apa yang dilakukan ⏎ dengannya, yang paling mungkin lebih dulu. |
@@ -93,11 +102,12 @@ Semua tombol dalam satu tabel: [Tombol](../commands.md#keys).
 | [Pelengkapan otomatis](../input.md#autocomplete-beta-new) | Sisa kalimat tampil abu-abu setelah kursor, dan Tab memasukkannya (beta). |
 | [Saran dan Code](../input.md#suggestions-and-code-new) | Baris dari plugin, dan dari bahasa pemrograman yang Anda pakai, saat Anda mengetik. |
 | [Riwayat papan klip](../input.md#clipboard-history-new) | ⌃V menampilkan teks dan gambar yang baru Anda salin dan memasukkan yang Anda pilih. |
-| [Pengaturan](../settings.md) | Enam halaman, satu kolom untuk mengatakan apa yang ingin diubah, dan berkas konfigurasi. |
+| [Pengaturan](../settings.md) | Lima halaman, satu kolom untuk mengatakan apa yang ingin diubah, dan berkas konfigurasi. |
 | [Pengaturan per aplikasi](../settings.md#per-app-settings-new) | Tanpa AI di suatu aplikasi, dan apa yang dimasukkan baris saran di sana. |
 | [Sinkronisasi lewat iCloud](../settings.md#sync-through-icloud-new) | Pengaturan, daftar jargon, perintah, dan kata yang dipelajari sama di semua Mac Anda. |
 | [Statistik minggu ini](../settings.md#this-weeks-stats-new) | Seberapa banyak Anda memakai AllInOneIME minggu ini, dan gambarnya untuk dibagikan. |
 | [Panel bilah menu](../settings.md#menu-bar-panel) | Pengingat, catatan, minggu ini, dan tugas latar belakang Anda di bawah ikon bilah menu. |
+| [Kunci papan ketik](../guide/features/clean-keyboard.md) | Tidak ada tombol yang bereaksi saat Anda membersihkan papan ketik; tahan gembok di layar selama 3 detik untuk membukanya. |
 
 ### Mengetik bahasa Mandarin: Zhuyin, Wubi 86, dan Quick
 

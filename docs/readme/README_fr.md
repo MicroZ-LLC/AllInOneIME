@@ -70,6 +70,15 @@ Toutes les touches, en un tableau : [Touches](../commands.md#keys).
 
 ## Fonctionnalités
 
+### Nouveautés de la 0.8.0
+
+- **[`@agent` dans Slack](../guide/commands/agent.md)** : Claude Code travaille en arrière-plan et remet sa réponse dans le champ de message, à vous de la lire et de l'envoyer. Dans les autres apps, cliquez sur la tâche terminée pour revenir là où vous l'avez demandée : la réponse s'affiche à côté du curseur.
+- **[Le chinois après la touche magique](../guide/features/typing-chinese.md)** se tape comme partout ailleurs, et ⏎ insère les lettres telles quelles : un mot anglais entre dans une phrase chinoise sans changer de langue. Les lettres comme `xswl` insérées avec ⏎ sont mémorisées.
+- **Du pinyin tapé par erreur en anglais** : sélectionnez les lettres, appuyez sur la touche magique, et ⏎ les convertit en chinois, sur ce Mac et sans IA.
+- **[Verrouiller le clavier](../guide/features/clean-keyboard.md)** (`@lock keyboard`) pour le nettoyer ; maintenez le cadenas à l'écran pendant 3 secondes pour le déverrouiller.
+- **[Réglages](../settings.md)** tient en cinq pages plus légères, et un petit ⓘ dit à quoi sert une fonction.
+- **Une nouvelle apparence** pour le panneau de commandes, celui de la barre des menus et les Réglages, avec un curseur qui projette une lumière douce.
+
 | Fonctionnalité | Ce qu'elle fait |
 |---|---|
 | [Un seul @](../commands.md#one--say-what-you-want-new) | Tapez la touche magique et n'importe quoi ; la liste dit ce que fait ⏎, le plus probable en premier. |
@@ -90,11 +99,12 @@ Toutes les touches, en un tableau : [Touches](../commands.md#keys).
 | [Complétion automatique](../input.md#autocomplete-beta-new) | La suite de la phrase s'affiche en gris après le point d'insertion, et Tab l'insère (bêta). |
 | [Suggestions et code](../input.md#suggestions-and-code-new) | Des lignes venant de plug-ins et du langage dans lequel vous codez, pendant la saisie. |
 | [Historique du presse-papiers](../input.md#clipboard-history-new) | ⌃V affiche le texte et les images copiés récemment et insère celui que vous choisissez. |
-| [Réglages](../settings.md) | Six pages, un champ pour dire ce qu'il faut changer, et le fichier de configuration. |
+| [Réglages](../settings.md) | Cinq pages, un champ pour dire ce qu'il faut changer, et le fichier de configuration. |
 | [Réglages par app](../settings.md#per-app-settings-new) | Pas d'IA dans une app, et ce qu'une ligne de suggestion y insère. |
 | [Synchronisation via iCloud](../settings.md#sync-through-icloud-new) | Vos réglages, liste de jargon, commandes et mots appris, identiques sur tous vos Mac. |
 | [Statistiques de la semaine](../settings.md#this-weeks-stats-new) | Combien vous avez utilisé AllInOneIME cette semaine, et une image à partager. |
 | [Panneau de la barre des menus](../settings.md#menu-bar-panel) | Rappels, notes, la semaine et vos tâches en arrière-plan sous l'icône de la barre des menus. |
+| [Verrouillage du clavier](../guide/features/clean-keyboard.md) | Aucune touche ne répond pendant que vous nettoyez le clavier ; maintenez le cadenas à l'écran pendant 3 secondes pour déverrouiller. |
 
 ### Saisir le chinois : zhuyin, Wubi 86 et Quick
 

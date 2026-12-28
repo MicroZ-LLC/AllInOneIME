@@ -73,6 +73,15 @@ Mọi phím, trong một bảng: [Các phím](../commands.md#keys).
 
 ## Tính năng
 
+### Có gì mới trong 0.8.0
+
+- **[`@agent` trong Slack](../guide/commands/agent.md)**: Claude Code làm việc ngầm và đặt câu trả lời trở lại ô tin nhắn để bạn đọc rồi gửi. Trong các ứng dụng khác, bấm vào tác vụ đã xong để quay lại nơi bạn đã yêu cầu, câu trả lời hiện cạnh con trỏ.
+- **[Tiếng Trung sau phím ma thuật](../guide/features/typing-chinese.md)** được gõ như ở mọi nơi khác, và ⏎ chèn nguyên các chữ cái, nên một từ tiếng Anh nằm trong câu tiếng Trung mà không cần chuyển. Các chữ như `xswl` chèn bằng ⏎ sẽ được ghi nhớ.
+- **Gõ nhầm pinyin khi đang ở tiếng Anh**: chọn các chữ cái, nhấn phím ma thuật, rồi ⏎ chuyển chúng thành tiếng Trung, ngay trên máy Mac này, không dùng AI.
+- **[Khóa bàn phím](../guide/features/clean-keyboard.md)** (`@lock keyboard`) để lau; giữ ổ khóa trên màn hình trong 3 giây để mở khóa.
+- **[Cài đặt](../settings.md)** còn năm trang gọn hơn, và một biểu tượng ⓘ nhỏ cho biết tính năng dùng để làm gì.
+- **Giao diện mới** cho bảng lệnh, bảng trên thanh menu và phần cài đặt, với con trỏ tỏa ánh sáng dịu.
+
 | Tính năng | Công dụng |
 |---|---|
 | [Một @](../commands.md#one--say-what-you-want-new) | Gõ phím ma thuật và bất cứ gì; danh sách cho biết ⏎ sẽ làm gì với nó, khả năng cao nhất xếp trước. |
@@ -93,11 +102,12 @@ Mọi phím, trong một bảng: [Các phím](../commands.md#keys).
 | [Tự động hoàn thành](../input.md#autocomplete-beta-new) | Phần còn lại của câu hiện màu xám sau con trỏ, và Tab chèn nó vào (beta). |
 | [Gợi ý và Code](../input.md#suggestions-and-code-new) | Các hàng từ plugin, và từ ngôn ngữ lập trình bạn đang viết, khi bạn gõ. |
 | [Lịch sử bảng nhớ tạm](../input.md#clipboard-history-new) | ⌃V hiện văn bản và hình ảnh bạn vừa sao chép và chèn mục bạn chọn. |
-| [Cài đặt](../settings.md) | Sáu trang, một ô để nói điều cần đổi, và tệp cấu hình. |
+| [Cài đặt](../settings.md) | Năm trang, một ô để nói điều cần đổi, và tệp cấu hình. |
 | [Cài đặt theo ứng dụng](../settings.md#per-app-settings-new) | Không dùng AI trong một ứng dụng, và hàng gợi ý chèn gì ở đó. |
 | [Đồng bộ qua iCloud](../settings.md#sync-through-icloud-new) | Cài đặt, danh sách thuật ngữ, lệnh và từ đã học giống nhau trên mọi máy Mac của bạn. |
 | [Thống kê tuần này](../settings.md#this-weeks-stats-new) | Bạn đã dùng AllInOneIME bao nhiêu trong tuần này, và một hình ảnh để chia sẻ. |
 | [Bảng trên thanh menu](../settings.md#menu-bar-panel) | Lời nhắc, ghi chú, tuần này và các tác vụ nền của bạn dưới biểu tượng trên thanh menu. |
+| [Khóa bàn phím](../guide/features/clean-keyboard.md) | Không phím nào có tác dụng khi bạn lau bàn phím; giữ ổ khóa trên màn hình trong 3 giây để mở khóa. |
 
 ### Gõ tiếng Trung: Zhuyin, Wubi 86 và Quick
 

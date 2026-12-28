@@ -70,6 +70,15 @@ Alle Tasten in einer Tabelle: [Tasten](../commands.md#keys).
 
 ## Funktionen
 
+### Neu in 0.8.0
+
+- **[`@agent` in Slack](../guide/commands/agent.md)**: Claude Code arbeitet im Hintergrund und legt die Antwort zurück ins Nachrichtenfeld, damit du sie liest und sendest. In anderen Apps bringt dich ein Klick auf die fertige Aufgabe dorthin zurück, wo du gefragt hast, und die Antwort erscheint neben der Schreibmarke.
+- **[Chinesisch nach der magischen Taste](../guide/features/typing-chinese.md)** tippst du wie überall sonst, und ⏎ setzt die Buchstaben unverändert ein: So passt ein englisches Wort ohne Umschalten in einen chinesischen Satz. Buchstaben wie `xswl`, die du mit ⏎ einsetzt, werden gemerkt.
+- **Pinyin versehentlich auf Englisch getippt**: Buchstaben auswählen, magische Taste drücken, und ⏎ macht daraus Chinesisch, auf diesem Mac und ohne KI.
+- **[Tastatur sperren](../guide/features/clean-keyboard.md)** (`@lock keyboard`), um sie zu putzen; zum Entsperren das Schloss auf dem Bildschirm 3 Sekunden gedrückt halten.
+- **[Einstellungen](../settings.md)** hat fünf übersichtlichere Seiten, und ein kleines ⓘ sagt, wozu eine Funktion da ist.
+- **Ein neues Aussehen** für Befehlsfenster, Menüleistenfenster und Einstellungen, mit einer Schreibmarke, die ein weiches Licht wirft.
+
 | Funktion | Was sie tut |
 |---|---|
 | [Ein @](../commands.md#one--say-what-you-want-new) | Tippe die magische Taste und irgendetwas; die Liste sagt, was ⏎ damit tut, das Wahrscheinlichste zuerst. |
@@ -90,11 +99,12 @@ Alle Tasten in einer Tabelle: [Tasten](../commands.md#keys).
 | [Autovervollständigen](../input.md#autocomplete-beta-new) | Der Rest des Satzes erscheint grau hinter der Schreibmarke, und Tab fügt ihn ein (Beta). |
 | [Vorschläge und Code](../input.md#suggestions-and-code-new) | Zeilen aus Plug-ins und aus der Programmiersprache, in der du schreibst, während du tippst. |
 | [Verlauf der Zwischenablage](../input.md#clipboard-history-new) | ⌃V zeigt die zuletzt kopierten Texte und Bilder und fügt das gewählte ein. |
-| [Einstellungen](../settings.md) | Sechs Seiten, ein Feld, um zu sagen, was geändert werden soll, und die Konfigurationsdatei. |
+| [Einstellungen](../settings.md) | Fünf Seiten, ein Feld, um zu sagen, was geändert werden soll, und die Konfigurationsdatei. |
 | [App-spezifische Einstellungen](../settings.md#per-app-settings-new) | Keine KI in einer App, und was eine Vorschlagszeile dort einfügt. |
 | [Synchronisierung über iCloud](../settings.md#sync-through-icloud-new) | Deine Einstellungen, Jargonliste, Befehle und gelernten Wörter auf allen Macs gleich. |
 | [Statistik dieser Woche](../settings.md#this-weeks-stats-new) | Wie viel du AllInOneIME diese Woche genutzt hast, und ein Bild davon zum Teilen. |
 | [Menüleistenfenster](../settings.md#menu-bar-panel) | Erinnerungen, Notizen, die Woche und deine Hintergrundaufgaben unter dem Menüleistensymbol. |
+| [Tastatursperre](../guide/features/clean-keyboard.md) | Beim Putzen reagiert keine Taste; das Schloss auf dem Bildschirm 3 Sekunden gedrückt halten, um zu entsperren. |
 
 ### Chinesisch tippen: Zhuyin, Wubi 86 und Quick
 

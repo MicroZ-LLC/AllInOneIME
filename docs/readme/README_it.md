@@ -73,6 +73,15 @@ Tutti i tasti, in una tabella: [Tasti](../commands.md#keys).
 
 ## Funzioni
 
+### Novità della 0.8.0
+
+- **[`@agent` in Slack](../guide/commands/agent.md)**: Claude Code lavora in background e rimette la risposta nella casella del messaggio, così la leggi e la invii. Nelle altre app, fai clic sull'attività finita per tornare dove l'avevi chiesta: la risposta appare accanto al cursore.
+- **[Il cinese dopo il tasto magico](../guide/features/typing-chinese.md)** si digita come ovunque, e ⏎ inserisce le lettere così come sono: una parola inglese entra in una frase cinese senza cambiare lingua. Le lettere come `xswl` inserite con ⏎ vengono ricordate.
+- **Pinyin digitato per sbaglio in inglese**: seleziona le lettere, premi il tasto magico e ⏎ le trasforma in cinese, su questo Mac e senza IA.
+- **[Bloccare la tastiera](../guide/features/clean-keyboard.md)** (`@lock keyboard`) per pulirla; tieni premuto il lucchetto sullo schermo per 3 secondi per sbloccarla.
+- **[Impostazioni](../settings.md)** ha cinque pagine più snelle, e una piccola ⓘ dice a cosa serve una funzione.
+- **Un nuovo aspetto** per il pannello dei comandi, quello della barra dei menu e le impostazioni, con un cursore che proietta una luce morbida.
+
 | Funzione | Cosa fa |
 |---|---|
 | [Un solo @](../commands.md#one--say-what-you-want-new) | Digita il tasto magico e qualsiasi cosa; l'elenco dice cosa ne fa ⏎, prima la cosa più probabile. |
@@ -93,11 +102,12 @@ Tutti i tasti, in una tabella: [Tasti](../commands.md#keys).
 | [Autocompletamento](../input.md#autocomplete-beta-new) | Il resto della frase appare in grigio dopo il cursore, e Tab lo inserisce (beta). |
 | [Suggerimenti e Code](../input.md#suggestions-and-code-new) | Righe dai plugin, e dal linguaggio in cui programmi, mentre digiti. |
 | [Cronologia degli appunti](../input.md#clipboard-history-new) | ⌃V mostra il testo e le immagini copiati di recente e inserisce quello che scegli. |
-| [Impostazioni](../settings.md) | Sei pagine, un campo per dire cosa cambiare e il file di configurazione. |
+| [Impostazioni](../settings.md) | Cinque pagine, un campo per dire cosa cambiare e il file di configurazione. |
 | [Impostazioni per app](../settings.md#per-app-settings-new) | Niente IA in un'app, e cosa vi inserisce una riga di suggerimento. |
 | [Sincronizzazione tramite iCloud](../settings.md#sync-through-icloud-new) | Impostazioni, elenco del gergo, comandi e parole apprese uguali su tutti i tuoi Mac. |
 | [Statistiche della settimana](../settings.md#this-weeks-stats-new) | Quanto hai usato AllInOneIME questa settimana, con un'immagine da condividere. |
 | [Pannello della barra dei menu](../settings.md#menu-bar-panel) | Promemoria, note, la settimana e le attività in background sotto l'icona nella barra dei menu. |
+| [Blocco della tastiera](../guide/features/clean-keyboard.md) | Nessun tasto risponde mentre pulisci la tastiera; tieni premuto il lucchetto sullo schermo per 3 secondi per sbloccarla. |
 
 ### Scrivere in cinese: Zhuyin, Wubi 86 e Quick
 

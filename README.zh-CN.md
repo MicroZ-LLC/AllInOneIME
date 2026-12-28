@@ -75,6 +75,15 @@
 
 ## 功能
 
+### 0.8.0 新功能
+
+- **[在 Slack 里用 `@agent`](docs/zh-CN/guide/commands/agent.md)**：Claude Code 在后台做完，把结果放回消息框，由你看过再发送。在别的 App 里，点做完的任务就回到当初交代它的地方，结果显示在光标旁。
+- **[按魔法键后打中文](docs/zh-CN/guide/features/typing-chinese.md)**，和平时打字一样；按 ⏎ 字母原样放进去，中文句子里打英文不用切换。`xswl` 这样按 ⏎ 上屏的字母会记住。
+- **忘了切到中文、打成了一串字母**：选中它们，按魔法键，再按 ⏎ 就转成中文，在这台 Mac 上完成，不经过 AI。
+- **[锁住键盘](docs/zh-CN/guide/features/clean-keyboard.md)**（`@锁键盘`），放心擦；用鼠标按住屏幕上的锁 3 秒就解开。
+- **[设置](docs/zh-CN/settings.md)**变成五页，每页更少，小 ⓘ 说明每个功能是做什么的。
+- **新样子**：命令面板、菜单栏面板和设置都换了，光标会投出一束柔和的光。
+
 | 功能 | 做什么 |
 |---|---|
 | [一个 @](docs/zh-CN/commands.md#一个-想做什么直接说新) | 打魔法键再打任何字，列表告诉你按 ⏎ 会做什么，最可能的排在最前面。 |
@@ -95,11 +104,12 @@
 | [续写](docs/zh-CN/input.md#续写beta新) | 句子剩下的部分以灰字显示在光标后面，按 Tab 插入（Beta）。 |
 | [建议和代码输入](docs/zh-CN/input.md#建议和代码输入新) | 打字时列出插件给的建议，以及你写代码用的语言给的建议。 |
 | [剪贴板历史](docs/zh-CN/input.md#剪贴板历史新) | ⌃V 列出最近复制的文字和图片，插入你选的那条。 |
-| [设置](docs/zh-CN/settings.md) | 六个页面、一个说要改什么的输入框，以及配置文件。 |
+| [设置](docs/zh-CN/settings.md) | 五个页面、一个说要改什么的输入框，以及配置文件。 |
 | [按 App 设置](docs/zh-CN/settings.md#按-app-设置新) | 某个 App 里不用 AI，以及建议在那里插入什么。 |
 | [通过 iCloud 同步](docs/zh-CN/settings.md#通过-icloud-同步新) | 设置、黑话库、命令和学到的词在你所有的 Mac 上保持一致。 |
 | [本周统计](docs/zh-CN/settings.md#本周统计新) | 这周用了 AllInOneIME 多少，还有一张可以分享的图。 |
 | [菜单栏面板](docs/zh-CN/settings.md#菜单栏面板) | 菜单栏图标下面的提醒事项、笔记、本周和后台任务。 |
+| [锁键盘](docs/zh-CN/guide/features/clean-keyboard.md) | 擦键盘时按什么键都没反应；用鼠标按住屏幕上的锁 3 秒解锁。 |
 
 ### 打中文：注音、五笔 86 和速成
 
