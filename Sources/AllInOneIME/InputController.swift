@@ -759,7 +759,7 @@ final class AllInOneIMEInputController: IMKInputController {
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }, rows: true,
                                       chip: { [weak self] part in self?.translateChipClicked(part) }))
-        show(model, anchoredIn: client)
+        show(model.shown, anchoredIn: client)
         hideGhostBehindRows()
     }
 

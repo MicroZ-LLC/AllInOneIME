@@ -2,6 +2,8 @@ import AllInOneIMECore
 import AppKit
 
 extension CandidateView {
+    var stripUnderRows: Bool { chatLook != nil && side == .above }
+
     func layoutPills(_ candidates: String) -> (pills: [(frame: NSRect, label: String, text: String)], width: CGFloat) {
         let hint = model.candidatesHint.map { Metrics.trailingGap + Self.hintWidth($0) } ?? 0
         var x: CGFloat = 0
@@ -76,7 +78,7 @@ extension CandidateView {
             let width = Self.hintWidth(hint)
             drawHint(hint, at: NSPoint(x: bounds.width - lineInset - width, y: first.frame.midY), dark: dark)
         }
-        let y = side == .below ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
+        let y = stripUnderRows ? frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2
         Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
     }
 }
