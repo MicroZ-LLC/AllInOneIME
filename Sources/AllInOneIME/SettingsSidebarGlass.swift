@@ -181,5 +181,5 @@ final class SettingsSidebarPillAnchor: NSView {
 }
 
 extension Color {
-    static let quietOnSidebarGlass = Color.primary.opacity(0.85)
+    static let quietOnSidebarGlass = Color.primary.opacity(0.95)
 }
