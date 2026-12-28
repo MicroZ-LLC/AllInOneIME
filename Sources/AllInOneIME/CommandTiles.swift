@@ -28,6 +28,7 @@ struct CommandTiles: View {
     let compact: Bool
     var spot: SettingsSpot?
     let choose: (CommandShelf.Tile) -> Void
+    @Environment(\.colorScheme) private var scheme
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
 
@@ -78,6 +79,8 @@ struct CommandTiles: View {
         }
     }
 
+    private var chosenFill: Color { scheme == .dark ? .settingsAccent.opacity(0.16) : .black.opacity(0.07) }
+
     private func view(of tile: CommandShelf.Tile) -> some View {
         let (isChosen, look) = (tile == chosen, look(tile))
         return Button { choose(tile) } label: {
@@ -88,7 +91,7 @@ struct CommandTiles: View {
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .background(isChosen ? Color.settingsAccent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(isChosen ? chosenFill : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if isChosen, focused {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.settingsAccent, lineWidth: 2)
