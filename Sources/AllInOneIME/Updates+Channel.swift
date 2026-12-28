@@ -36,21 +36,43 @@ extension UpdateController {
         LiveConfig.whenRead { [weak self] in self?.followChannel() }
     }
 
+    nonisolated static func configParsed() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { shared.followParsedConfig() } }
+    }
+
+    private func followParsedConfig() {
+        guard leaveBeta() else { return }
+        defaults.removeObject(forKey: Self.successKey)
+        if LiveConfig.current.checkForUpdates { check(userInitiated: false) }
+    }
+
+    func mayLaunchHelper() async throws {
+        await LiveConfig.settle()
+        if Task.isCancelled || remembersLeftBeta { throw UpdateError.cancelled }
+    }
+
     private func followChannel() {
         defaults.removeObject(forKey: Self.successKey)
         if case .installing = state { return }
-        if case .downloading = state { return }
-        if remembersLeftBeta { leaveBeta() }
+        leaveBeta()
         check(userInitiated: true)
     }
 
-    private func leaveBeta() {
+    @discardableResult
+    private func leaveBeta() -> Bool {
+        guard remembersLeftBeta else { return false }
+        if case .installing = state { return false }
+        quietTask?.cancel()
         for key in [Self.manifestKey, Self.signatureKey, Self.betaKey] { defaults.removeObject(forKey: key) }
         notifier.forget()
         switch state {
+        case .downloading:
+            task?.cancel()
+            state = .checking
         case .available, .needsNewerSystem, .failed: state = .idle
-        case .idle, .checking, .upToDate, .downloading, .installing: break
+        case .idle, .checking, .upToDate, .installing: break
         }
+        return true
     }
 }
 
@@ -58,5 +80,12 @@ extension UpdateCommands {
     static func betaManifestURL(_ arguments: [String]) -> URL? {
         guard option("--manifest-url", in: arguments) == nil, let config = try? Config.load(from: Config.defaultURL) else { return nil }
         return config.betaUpdates ? Updater.betaManifestURL : nil
+    }
+
+    static func keep(_ staged: UpdateStaging.Staged, of found: Updater.Found, _ arguments: [String]) throws -> UpdateStaging.Staged {
+        guard found.isBeta, betaManifestURL(arguments) == nil else { return staged }
+        try? FileManager.default.removeItem(at: staged.folder)
+        printError("beta updates were turned off meanwhile; nothing was installed")
+        throw UpdateError.cancelled
     }
 }

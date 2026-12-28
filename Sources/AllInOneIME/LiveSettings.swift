@@ -116,6 +116,10 @@ enum LiveConfig {
         afterRead.append(body)
     }
 
+    @MainActor static func settle() async {
+        while !latest.settled { await withCheckedContinuation { read in whenRead { read.resume() } } }
+    }
+
     private static func readLater(_ url: URL) {
         guard !readingLater else { return }
         readingLater = true

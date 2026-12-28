@@ -347,7 +347,7 @@ enum UpdateCommands {
                 FileHandle.standardError.write(Data(String(format: "\rdownloading %3.0f%%", share * 100).utf8))
             }
             FileHandle.standardError.write(Data("\n".utf8))
-            return staged
+            return try keep(staged, of: found, arguments)
         }
         switch staged {
         case let .failure(error):
@@ -430,7 +430,7 @@ final class UpdateController: ObservableObject {
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
     var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
-    var quietTimer: Timer?
+    var quietTimer: Timer?, quietTask: Task<Void, Never>?
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
@@ -564,7 +564,7 @@ final class UpdateController: ObservableObject {
             switch staged {
             case let .success(staged):
                 do {
-                    if self.remembersLeftBeta { throw UpdateError.cancelled }
+                    try await self.mayLaunchHelper()
                     try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
                                                    locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)
@@ -572,7 +572,7 @@ final class UpdateController: ObservableObject {
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     NSApp.terminate(nil)
                 } catch {
-                    try? FileManager.default.removeItem(at: staged.folder)
+                    self.automatic.discard(staged)
                     await self.installFailed(manifest, error)
                 }
             case let .failure(error):
@@ -584,10 +584,10 @@ final class UpdateController: ObservableObject {
     }
 
     private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
+        task = nil
+        guard !Task.isCancelled, !remembersLeftBeta else { return channelChanged() }
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
-        task = nil
-        guard !remembersLeftBeta else { return channelChanged() }
         await notifier.installFailed(manifest.version)
     }
 

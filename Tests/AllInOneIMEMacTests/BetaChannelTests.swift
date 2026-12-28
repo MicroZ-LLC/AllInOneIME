@@ -3,7 +3,8 @@ import Testing
 
 @Suite(.serialized)
 struct BetaChannelTests {
-    @Test(arguments: ["beta-switch", "beta-file", "beta-checking", "beta-downloading", "beta-unreachable"])
+    @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged",
+                       "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -32,13 +33,22 @@ enum BetaChannelHarness {
 
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-        override func stopLoading() {}
+        private var stopped = false
+
+        override func stopLoading() { Self.lock.withLock { stopped = true } }
 
         override func startLoading() {
             guard let url = request.url else { return }
+            Self.lock.withLock { Self.requests.append(url.lastPathComponent) }
+            answer(url)
+        }
+
+        private func answer(_ url: URL) {
             let name = url.lastPathComponent
-            Self.lock.withLock { Self.requests.append(name) }
-            while Self.lock.withLock({ Self.held.contains(name) }) { usleep(2000) }
+            guard !Self.lock.withLock({ stopped }) else { return }
+            guard !Self.lock.withLock({ Self.held.contains(name) }) else {
+                return DispatchQueue.global().asyncAfter(deadline: .now() + 0.005) { self.answer(url) }
+            }
             let data = Self.lock.withLock { Self.files[name] }
             guard let answer = HTTPURLResponse(url: url, statusCode: data == nil ? 404 : 200, httpVersion: "HTTP/1.1",
                                                headerFields: ["Content-Length": String(data?.count ?? 0)]) else { return }
@@ -73,17 +83,19 @@ enum BetaChannelHarness {
             BetaFeedStub.serve(file + ".sig", Data(try key.signature(for: data).base64EncodedString().utf8))
         }
 
-        static func write(beta: Bool) throws {
+        static func write(beta: Bool, padding: Int = 0) throws {
             let url = Config.defaultURL
             guard url.path.hasPrefix(home.path) else { exit(4) }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             var config = Config.default
             config.betaUpdates = beta
             try config.write(to: url)
+            guard padding > 0 else { return }
+            try (Data(contentsOf: url) + Data(repeating: 0x20, count: padding)).write(to: url, options: .atomic)
         }
 
-        static func choose(beta: Bool) throws {
-            try write(beta: beta)
+        static func choose(beta: Bool, padding: Int = 0) throws {
+            try write(beta: beta, padding: padding)
             updates.channelChanged()
         }
 
@@ -104,6 +116,9 @@ enum BetaChannelHarness {
                 switch way {
                 case "beta-switch": try switching()
                 case "beta-file": try editingTheFile()
+                case "beta-restart": try restarting()
+                case "beta-staged": try leavingOnceStaged()
+                case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()
                 case "beta-unreachable": try leavingOffline()
@@ -131,6 +146,26 @@ enum BetaChannelHarness {
             try serve("stable.json", "0.8.0")
             try serve("beta.json", "0.9.0")
             try write(beta: false)
+            LiveConfig.parsedAnew = UpdateController.configParsed
+        }
+
+        static var threw: Bool?
+
+        static func throwsError(_ work: @escaping @MainActor () async throws -> Void) -> Bool {
+            threw = nil
+            Task { @MainActor in
+                do {
+                    try await work()
+                    threw = false
+                } catch {
+                    threw = true
+                }
+            }
+            return settles { threw != nil } && threw == true
+        }
+
+        static var staged: [String] {
+            (try? FileManager.default.contentsOfDirectory(atPath: updates.locations.work.path))?.filter { $0.hasPrefix("update-") } ?? []
         }
 
         static func switching() throws {
@@ -154,18 +189,29 @@ enum BetaChannelHarness {
         static func editingTheFile() throws {
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
+            BetaFeedStub.hold("stable.json")
             try write(beta: false)
-            OffMain.say("edited.gone", updates.available == nil)
+            _ = LiveConfig.current
+            OffMain.say("edited.withdrawn", settles { updates.state == .idle })
+            BetaFeedStub.release("stable.json")
+            OffMain.say("edited.checked", isUpToDate())
+        }
+
+        static func restarting() throws {
+            try choose(beta: true)
+            OffMain.say("on.offered", offers("0.9.0"))
+            LiveConfig.parsedAnew = {}
+            try write(beta: false)
             updates.state = .idle
             updates.showRemembered()
-            OffMain.say("restarted.gone", updates.state == .idle)
+            OffMain.say("left.gone", updates.state == .idle)
             try write(beta: true)
             updates.showRemembered()
             OffMain.say("on.remembered", updates.available?.version == "0.9.0")
             try write(beta: false)
-            OffMain.say("edited.notInstalled", updates.install() == nil)
-            OffMain.say("edited.checked", isUpToDate())
-            OffMain.say("edited.notDownloaded", !BetaFeedStub.asked("update.zip"))
+            OffMain.say("left.notInstalled", updates.install() == nil)
+            OffMain.say("left.checked", isUpToDate())
+            OffMain.say("left.notDownloaded", !BetaFeedStub.asked("update.zip"))
         }
 
         static func whileChecking() throws {
@@ -187,10 +233,37 @@ enum BetaChannelHarness {
             BetaFeedStub.hold("update.zip")
             OffMain.say("install.started", updates.install() == "0.9.0")
             OffMain.say("install.downloads", settles { BetaFeedStub.asked("update.zip") })
+            OffMain.say("install.folder", staged.count == 1)
             try choose(beta: false)
-            BetaFeedStub.release("update.zip")
             OffMain.say("left.upToDate", isUpToDate())
+            OffMain.say("left.removed", settles { staged.isEmpty })
             OffMain.say("left.notAgain", updates.install() == nil)
+        }
+
+        static func leavingOnceStaged() throws {
+            let padding = Int(LiveConfig.parsedOnKeyBytes) + 1
+            try choose(beta: true, padding: padding)
+            OffMain.say("on.offered", offers("0.9.0"))
+            OffMain.say("on.installs", !throwsError { try await updates.mayLaunchHelper() } && threw == false)
+            LiveConfig.parsedAnew = {}
+            try write(beta: false, padding: padding)
+            OffMain.say("left.readLater", LiveConfig.latest.settled == false)
+            OffMain.say("left.notInstalled", throwsError { try await updates.mayLaunchHelper() })
+        }
+
+        static func leavingDuringTheCommand() throws {
+            let folder = updates.locations.work.appendingPathComponent("update-0.9.0-command", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let staged = UpdateStaging.Staged(folder: folder, payload: UpdatePayload(inputMethod: folder, settingsApp: folder))
+            let updater = updates.updater, beta = updates.betaManifestURL
+            for on in [true, false] {
+                try write(beta: on)
+                let stopped = throwsError {
+                    _ = try UpdateCommands.keep(staged, of: try await updater.latest(beta: beta), [])
+                }
+                OffMain.say("\(on).installs", threw != nil && stopped != on)
+                OffMain.say("\(on).folder", FileManager.default.fileExists(atPath: folder.path) == on)
+            }
         }
 
         static func leavingOffline() throws {
