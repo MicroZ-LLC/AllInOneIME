@@ -28,6 +28,13 @@ struct LearnedRow: View {
 }
 
 extension SettingsModel {
+    var lettersAsTyped: Int { LearnedShared.store.lettersAsTypedCount }
+
+    func forgetLettersAsTyped() {
+        LearnedShared.store.forgetLettersAsTyped()
+        refreshLearned()
+    }
+
     var learnedSummary: LearnedSummary {
         LearnedSummary(rows: learnedCount, weekStats: weekStatsKept, keepsAnything: LearnedShared.store.keepsAnything)
     }
@@ -65,6 +72,13 @@ struct LearnedSheet: View {
                             Text(LearnedStore.selectionOffText(app) { AppNames.name(for: $0) ?? $0 }).fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if model.lettersAsTyped > 0 {
+                        LabeledContent {
+                            Button(tr("忘掉", "Forget")) { model.forgetLettersAsTyped() }
+                        } label: {
+                            Text(LearnedStore.lettersAsTypedText(model.lettersAsTyped)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if model.weekStatsKept {
                         LabeledContent {
                             Button(tr("忘掉", "Forget")) { model.forgetWeekStats() }
@@ -75,8 +89,8 @@ struct LearnedSheet: View {
                 } header: {
                     SectionTitle(SettingsSpot.learned.title, icon: SettingsPage.privacy.icon)
                 } footer: {
-                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型、命令名和中英文之间加不加空格。忘掉的以后还会再学。",
-                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models, command names and whether you space Chinese and English. What you forget can be learned again."))
+                    Text(tr("只存在这台 Mac 上，不同步：只有 App、输入、次数、模型、命令名、中英文之间加不加空格，和你原样上屏的 xswl 这样的字母（连续几次、什么时候）；不存你打的别的字。你从候选里删掉的字母也留在这里，免得再出现，直到你忘掉它们。忘掉的以后还会再学。",
+                            "Kept on this Mac only, never synced: only apps, inputs, counts, models, command names, whether you space Chinese and English, and letters such as xswl that you put in as typed, with how often in a row and when; nothing else you type. Letters you remove from the candidates stay here too, so as not to come up again, until you forget them. What you forget can be learned again."))
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -99,16 +113,17 @@ struct LearnedSheet: View {
 @MainActor
 enum LearnedSamples {
     static func store(in folder: URL) -> LearnedStore {
-        let models = folder.appendingPathComponent("unsupported-temperature.json")
+        let models = folder.appendingPathComponent("unsupported-temperature.json"), kept = folder.appendingPathComponent("learned.json")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(["openai:o3-mini"]).write(to: models)
+        try? Data(#"{"lettersAsTyped": {"xswl": {"inARow": 2, "last": 0}}}"#.utf8).write(to: kept)
         let autocomplete = AutocompleteStore()
         autocomplete.learn { learning in
             var stopped = Autocomplete.Learning.App()
             stopped.stopped = true
             learning.apps["com.apple.dt.xcode"] = stopped
         }
-        let store = LearnedStore(file: nil, autocomplete: autocomplete, temperature: TemperatureSupport(file: models))
+        let store = LearnedStore(file: kept, autocomplete: autocomplete, temperature: TemperatureSupport(file: models))
         for _ in 0..<2 { store.corrected("com.apple.mail", to: .language(.english)) }
         store.turnTyposOff(in: "com.apple.Terminal")
         let picks = (0..<42).map { SuggestionPick(plugin: "github", source: "issues", match: "#\(1200 + $0)") }
