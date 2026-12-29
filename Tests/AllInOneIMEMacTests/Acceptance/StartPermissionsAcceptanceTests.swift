@@ -355,10 +355,7 @@ enum StartPermissionsChild {
 
     static let harness = #"""
 
-// MARK: - StartPermissionsAcceptanceTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's defaults: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
         .hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {

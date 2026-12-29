@@ -260,10 +260,7 @@ enum StartWindowChild {
 private enum StartWindowHarness {
     static let swift = #"""
 
-// MARK: - StartWindowMacTests' child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's defaults: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
         .hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
@@ -271,7 +268,6 @@ MainActor.assumeIsolated {
         exit(3)
     }
     func id(_ text: Substring) -> String? { text == "nil" ? nil : String(text) }
-    // A suite named by a path is kept in that file: in the test's home, not in the user's Preferences.
     func freshDefaults() -> UserDefaults? {
         UserDefaults(suiteName: URL(fileURLWithPath: home).appendingPathComponent("start122-" + UUID().uuidString).path)
     }
@@ -318,7 +314,6 @@ MainActor.assumeIsolated {
             print("KEPT\t\(argument)\t\(defaults.object(forKey: StartWindow.seenKey) == nil ? 0 : 1)")
             print("ELSEWHERE\t\(argument)\t\(StartWindow.shouldShow(elsewhere) ? 1 : 0)")
             print("STANDARD\t\(argument)\t\(StartWindow.shouldShow(UserDefaults.standard) ? 1 : 0)")
-            // Told above if it was marked; not left in the child's own defaults then.
             if UserDefaults.standard.object(forKey: StartWindow.seenKey) != nil {
                 UserDefaults.standard.removeObject(forKey: StartWindow.seenKey)
             }
@@ -389,8 +384,6 @@ enum StartInstallerChild {
     }
 
     static let harness = #"""
-
-// MARK: - StartWindowMacTests' child (in place of the installer's start)
 
 print("PROBE\t" + tr("取消", "Cancel"))
 for (name, fresh) in [("fresh", true), ("update", false)] {

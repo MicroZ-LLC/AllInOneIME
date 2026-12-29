@@ -1,8 +1,6 @@
 extension Review076P2Harness {
     static let swiftA = #"""
 
-    // MARK: - Review076 P2 child (in place of main.swift's dispatch)
-
     struct P2AppleModel: AppleModelBackend {
         var availability: AppleModelAvailability { .appleIntelligenceNotEnabled }
         var contextSize: Int { 4096 }
@@ -12,7 +10,6 @@ extension Review076P2Harness {
         }
     }
 
-    /// Terminal answers the window-id query, then the contents query times out. No Apple event or app is launched.
     final class P2TerminalProcess: ProcessLauncher, @unchecked Sendable {
         final class Launched: LaunchedProcess, @unchecked Sendable {
             var processIdentifier: Int32 { 0 }
@@ -44,8 +41,6 @@ extension Review076P2Harness {
         }
     }
 
-    /// The child's keychain: in memory, the reads of a key itself counted (`read`: what may make macOS ask for the login
-    /// password), and every look at an account in `held` waiting until `release`.
     final class P2Keys: @unchecked Sendable {
         private let lock = NSLock()
         private var reads: [String] = []
@@ -78,20 +73,16 @@ extension Review076P2Harness {
         private func wait(_ account: String) {
             if lock.withLock({ held.contains(account) }) { gate.wait() }
         }
-        /// A key as another launch saved it for `host`: in the keychain, never read in this process.
         func keep(_ provider: Provider, host: String) {
             _ = items.write(provider.rawValue, "sk-test-\(provider.rawValue)-EXAMPLE", "AllInOneIME: \(provider.rawValue)", host, "MPLE", Date())
         }
     }
 
-    /// A text field that tells its text and caret `lag` seconds late (Chromium's), each change in the order made: what it
-    /// holds (`document`) at once, what it tells (`told`) later; its marked text as it is set.
     final class P2Field: NSObject, IMKTextInput {
         var document = ""
         private(set) var told = ""
         var lag: TimeInterval = 0
         var app = "com.example.review076"
-        /// The marked text in the field now, and each one set, in order.
         private(set) var marked = ""
         private(set) var marks: [String] = []
 
@@ -151,7 +142,6 @@ extension Review076P2Harness {
             fflush(stdout)
         }
 
-        /// The run loop run for `seconds` at most, until `done`.
         @discardableResult
         static func pump(_ seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
             let deadline = Date().addingTimeInterval(seconds)
@@ -163,7 +153,6 @@ extension Review076P2Harness {
         }
 
         static var revision = 0
-        /// `config` as the input method's config file (`Config.selfTestURL`), its date another each time.
         static func write(_ config: Config, to url: URL) {
             revision += 1
             Config.selfTestURL = url
@@ -172,7 +161,6 @@ extension Review076P2Harness {
                                                    ofItemAtPath: url.path)
         }
 
-        /// A controller of English only (no pinyin engine), typing out with typos (one wherever one may be).
         static func make() {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
                 print("FAIL no input controller")
@@ -196,8 +184,6 @@ extension Review076P2Harness {
             if !controller.handle(event, client: field) { field.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0)) }
         }
 
-        /// `intended` typed out into `field`, until a typo is in it that the field doesn't tell yet: whether one came. A
-        /// step every 100 ms, the field 60 ms late (as ControllerOffMainTests has it).
         static func typeOutToATypo(_ field: P2Field) -> Bool {
             controller.typeOutRandom = { 0.001 }
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 100_000_000) }
@@ -206,17 +192,10 @@ extension Review076P2Harness {
             return pump(10) { !intended.hasPrefix(field.document) && field.told != field.document }
         }
 
-        // MARK: Item 13
-
-        /// A type-out with a typo in a field that tells its text late; a click outside (`pointerDown`: the rest to go in)
-        /// while the field doesn't tell the typo yet, so the stop settles later; the field tells it, and is left
-        /// (`deactivateServer`) before the stop has settled; then the stop is waited for (3 s on, the field left long
-        /// since) and what the field holds once it has settled is told.
         static func leave() {
             make()
             let field = P2Field()
             let caught = typeOutToATypo(field)
-            // The settling waits long enough for the field to be left first.
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 3_000_000_000) }
             controller.pointerDown()
             let settling = controller.stopsInsertingRest == true && controller.isTypingOut
@@ -236,13 +215,8 @@ extension Review076P2Harness {
             say("intended", intended)
         }
 
-        // MARK: Item 15
-
-        /// The keys typed while a stop settles, in a Chromium app: "@" (which composes: the input method takes it and puts
-        /// nothing in, so a space is marked for it and taken out once the key is done) and a letter.
         static let heldKeys: [(String, UInt16, NSEvent.ModifierFlags)] = [("@", 19, .shift), ("a", 0, [])]
 
-        /// The keys as typed with nothing typed out: what each marks, and that it is taken out before the next.
         static func heldControl() {
             make()
             controller.chromiumApp = { _ in true }
@@ -259,9 +233,6 @@ extension Review076P2Harness {
             say("input", controller.preedit)
         }
 
-        /// The same keys typed while a type-out's stop settles (held: `keysWhileStopping`), then the stop settled at once,
-        /// as a key that can't wait settles it (`stopTyping(insertingRest: true, waiting: false)`, what ⏎ does before it
-        /// is handled itself): what is marked in the field when that returns, which is what the next key finds.
         static func heldKeysReplayed() {
             make()
             controller.chromiumApp = { _ in true }

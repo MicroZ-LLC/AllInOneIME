@@ -116,12 +116,10 @@ enum ShellCoreRound079Child {
 
     static let extraStubs = #"""
 
-// ShellCoreRound079Child's additions: the copy of an attribute and of a parameterized attribute wrapped.
-static CFMutableDictionaryRef l2_errors;   // "element\tattribute" -> CFNumber: the AXError its copy answers
-static CFStringRef l2_slow_element;        // the element whose next text read waits l2_slow_seconds, once
+static CFMutableDictionaryRef l2_errors;
+static CFStringRef l2_slow_element;
 static double l2_slow_seconds;
 
-// Whether `attribute` reads an element's text or where its caret is.
 static int l2_is_text(CFStringRef attribute) {
     static const char *names[] = {"AXValue", "AXSelectedText", "AXSelectedTextRange", "AXNumberOfCharacters",
                                   "AXStringForRange", "AXAttributedStringForRange", "AXVisibleCharacterRange",
@@ -136,8 +134,6 @@ static int l2_is_text(CFStringRef attribute) {
     return 0;
 }
 
-// Waits where `element` is the slow one and `attribute` reads its text, once; outside the lock, so every other call
-// (another thread's, the main thread's) goes on meanwhile.
 static void l2_wait_if_slow(CFTypeRef element, CFStringRef attribute) {
     double wait = 0;
     pthread_mutex_lock(&aio_lock);
@@ -164,7 +160,6 @@ void l2_put_number(const char *element, const char *attribute, long number) {
     CFRelease(value);
 }
 
-// The copy of `attribute` of `element` answers `error` from now on (0: its value again).
 void l2_put_error(const char *element, const char *attribute, int error) {
     pthread_mutex_lock(&aio_lock);
     if (!l2_errors) l2_errors = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -199,7 +194,6 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
     return (AXError)error;
 }
 
-// The string (or attributed string) for a range of an element's AXValue; recorded with the range asked ("location,length").
 AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef parameter, CFTypeRef *result) {
     CFRange range = CFRangeMake(0, 0);
     int forRange = attribute && (CFEqual(attribute, CFSTR("AXStringForRange")) || CFEqual(attribute, CFSTR("AXAttributedStringForRange")))

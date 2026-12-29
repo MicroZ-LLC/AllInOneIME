@@ -58,8 +58,6 @@ extension HangSuspectsChildSources {
                 hangSpin(0.3)
             }
 
-            /// Real key changes of the Settings window (or a sheet on it) while nothing is posted here: the handler may
-            /// read then, so a read seen meanwhile proves nothing.
             final class Watch: @unchecked Sendable {
                 var posting = false
                 var genuine = 0
@@ -101,7 +99,6 @@ extension HangSuspectsChildSources {
                     hangSpin(0.5)
                 }
 
-                // Another window, and a sheet attached to another window, become key: nothing is read.
                 let other = hangInvisibleWindow(), otherSheet = sheet()
                 other.orderFrontRegardless()
                 other.beginSheet(otherSheet)
@@ -113,7 +110,6 @@ extension HangSuspectsChildSources {
                 var unsure: [String] = []
                 for (name, object) in [("another window", other), ("a sheet of another window", otherSheet as NSWindow),
                                        ("a panel of its own", panel as NSWindow)] {
-                    // Tried again (up to three times) when the Settings window really became key meanwhile.
                     var clean = false
                     for _ in 1...3 where !clean {
                         askOne()
@@ -130,14 +126,12 @@ extension HangSuspectsChildSources {
                 hangResult("r2.handler.otherWindowsReadNothing", read.isEmpty && unsure.isEmpty,
                            "read for: \(read); Settings itself kept becoming key while posting for: \(unsure)")
 
-                // Its own window becomes key: read.
                 askOne()
                 let stored = QuestionHistoryStore.history.entries.count
                 post(window)
                 hangResult("r2.handler.ownWindowReads", model.recentQuestions == stored && stored > 0,
                            "\(model.recentQuestions) saved questions shown, \(stored) kept")
 
-                // A sheet attached to it becomes key: read.
                 askOne()
                 let storedNow = QuestionHistoryStore.history.entries.count
                 let ownSheet = sheet()

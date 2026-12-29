@@ -147,7 +147,6 @@ struct SwiftUILockHangTests {
         final class Kept: @unchecked Sendable { var watchdog: MainThreadWatchdog? }
         let kept = Kept()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            // Started once the window, its view and the run loop are up: a start slowed by a loaded Mac isn't a stall.
             kept.watchdog = MainActor.assumeIsolated { MainThreadWatchdog(limit: 2, every: 0.25) { line in
                 say("WATCHDOG " + line.replacingOccurrences(of: "\\n", with: "\\nWATCHDOG "))
                 guard line.hasPrefix("main thread stack while stalled") else { return }
@@ -166,7 +165,7 @@ struct SwiftUILockHangTests {
                         RaiseRange()
                     }
                 }
-                Thread.sleep(forTimeInterval: 30)  // alive, as the spindump's threads were: the lock's owner still exists
+                Thread.sleep(forTimeInterval: 30)
             }
             updater.name = "view-updater"
             updater.start()

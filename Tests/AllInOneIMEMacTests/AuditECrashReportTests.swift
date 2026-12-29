@@ -107,6 +107,12 @@ struct AuditECrashReportTests {
         #expect(uuid.uuidString != "00000000-0000-0000-0000-000000000000")
     }
 
+    @Test func placesAreNotReadWithoutKnowingBothBuilds() throws {
+        var report = try #require(CrashReports.parse(Self.report()))
+        report.build = nil
+        #expect(RecentProblems.ownFrames(report.stack(readBy: nil)) == ["KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
+    }
+
     @Test func anExceptionWithoutASignalIsNamedByItsTypeAlone() throws {
         let exception = #"{"codes":"0x0000000000000001, 0x0000000000000000","rawCodes":[1,0],"type":"EXC_GUARD"}"#
         let report = try #require(CrashReports.parse(Self.report(exception: exception)))

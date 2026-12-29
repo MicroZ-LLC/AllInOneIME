@@ -166,9 +166,6 @@ enum Issue40Child {
 private enum Issue40Harness {
     static let swift = #"""
 
-// MARK: - Issue #40's child (in place of main.swift's dispatch)
-
-// Never the user's keychain: an in-memory one, and the window looks up no keys (as the self-test has it).
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
@@ -184,7 +181,6 @@ enum Issue40Child {
     }
 
     static func start() {
-        // Never the user's config: the test's home.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
             say("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -203,7 +199,6 @@ enum Issue40Child {
         NSApp.windows.filter(\.isVisible).flatMap { textFields(in: $0.contentView) }
     }
 
-    /// The editable field showing `before`, once the page is laid out.
     static func find(until deadline: Date) {
         for window in NSApp.windows where window.isVisible {
             if let field = textFields(in: window.contentView).first(where: { $0.isEditable && $0.stringValue == before }) {
@@ -218,7 +213,6 @@ enum Issue40Child {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }
     }
 
-    /// Focused, all of it selected, and typed over a key at a time as the field editor takes keystrokes: no Return.
     static func type(into field: NSTextField, in window: NSWindow) {
         guard window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
             say("FAIL the field didn't take the focus")
@@ -239,11 +233,9 @@ enum Issue40Child {
     static func end() {
         switch quit {
         case "update":
-            // General shown, Update clicked: once the update is staged and the helper started, `NSApp.terminate`.
             SettingsWindow.shared.show(page: .general)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         case "sigterm":
-            // Logging out, `make install`: SIGTERM to the process (here sent by itself, once typed in).
             kill(getpid(), SIGTERM)
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                 MainActor.assumeIsolated {
@@ -258,7 +250,6 @@ enum Issue40Child {
     }
 }
 
-// As `runServer` does it: the app's delegate, the signals set up; no IMKServer, nothing else started.
 let issue40App = NSApplication.shared
 issue40App.setActivationPolicy(.accessory)
 issue40App.delegate = IMEAppDelegate.shared

@@ -30,8 +30,6 @@ enum Regress076FollowUpChild {
 
     static let harness = #"""
 
-// MARK: - Regress076FollowUpTests' child (in place of main.swift's dispatch)
-
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
@@ -48,7 +46,6 @@ MainActor.assumeIsolated {
         try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
     }
 
-    // 1. Two reads from D1, taken in order: D2's, then D3's.
     let url = URL(fileURLWithPath: home).appendingPathComponent("order-config.json")
     var c1 = Config.default
     c1.voiceInput = false
@@ -76,7 +73,6 @@ MainActor.assumeIsolated {
     print("finished\t\(finished.on)")
     print("latestShown\t\(model.config == c3)")
 
-    // 2. The choices open, then the file can't be read.
     let pickerURL = URL(fileURLWithPath: home).appendingPathComponent("picker-config.json")
     try? Config.default.write(to: pickerURL)
     dated(pickerURL, age: 300)

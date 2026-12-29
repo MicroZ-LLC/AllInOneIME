@@ -132,7 +132,6 @@ struct KeptDraftControllerTests {
 
     static let harness = #"""
 
-    /// What the child's Accessibility tells has the focus (any thread).
     final class KeptElement: @unchecked Sendable {
         private let lock = NSLock()
         private var name: String?
@@ -153,7 +152,6 @@ struct KeptDraftControllerTests {
         static var ours = true
         static var controller: AllInOneIMEInputController { OffMain.controller }
 
-        /// The controller, with the Mac's answers the child's own: the element "A" has the focus, the input source is ours.
         static func make() {
             OffMain.make()
             configure()
@@ -175,7 +173,6 @@ struct KeptDraftControllerTests {
             if !controller.handle(event, client: field) { field.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0)) }
         }
 
-        /// "@q" typed into `field` (the @ list, its text "q"), and the element with the focus told.
         static func draft(in field: OffMainField) {
             controller.activateServer(field)
             typeDraft(on: controller, in: field)
@@ -223,9 +220,6 @@ struct KeptDraftControllerTests {
             OffMain.say("first", first.document)
         }
 
-        /// WeChat: Accessibility tells no field (identity nil) while the draft starts. `back` is told when the controller is
-        /// activated again: "nil" (still none), a text field name, or a password field ("secure"); `moveCaret` types into
-        /// the field meanwhile; `secureInput` has secure input on at the return.
         static func unidentified(back: String?, moveCaret: Bool = false, secureInput: Bool = false) {
             make()
             element.set(nil)
@@ -250,8 +244,6 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
-        /// A field of WeChat's, the app that tells no field (`FieldInfo.tellsNoField`), with Accessibility allowed: where
-        /// no element told is its field (elsewhere it is any field: Review076RevFix1KeptDraftAcceptanceTests).
         static func weChatField() -> OffMainField {
             DraftKeeper.shared.readers.trusted = { true }
             let field = OffMainField()
@@ -259,7 +251,6 @@ struct KeptDraftControllerTests {
             return field
         }
 
-        /// A password field (identity secure) when the draft starts: nothing is kept.
         static func secureAtStart() {
             make()
             element.set("A", secure: true)
@@ -270,8 +261,6 @@ struct KeptDraftControllerTests {
             OffMain.say("composing", controller.composer.isComposing)
         }
 
-        /// An unidentified draft kept; a second controller (another app) activates with Accessibility telling `told` there,
-        /// and `key` is typed in it or not; then back in the first.
         static func unidentifiedOther(told: String?, key: Bool) {
             make()
             element.set(nil)
@@ -309,7 +298,7 @@ struct KeptDraftControllerTests {
             OffMain.say("composing", controller.composer.isComposing)
             OffMain.say("kept", controller.session.keepsDraft)
             OffMain.say("panel", panel)
-            controller.services.secureInputActive = { true }  // the password's key, as the Mac tells it
+            controller.services.secureInputActive = { true }
             press("s", code: 1, on: controller, into: field)
             OffMain.pump(0.1)
             OffMain.say("typed", field.document)
@@ -321,12 +310,11 @@ struct KeptDraftControllerTests {
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptBefore", controller.session.keepsDraft)
-            ours = false  // another source really selected (our own still selected leaves it: #200)
+            ours = false
             center.post(name: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil)
             OffMain.pump(0.1)
             OffMain.say("afterNotification", controller.session.keepsDraft || controller.composer.isComposing)
             ours = true
-            // Found selected as the field is left (the system didn't have the input method commit first).
             draft(in: field)
             ours = false
             controller.deactivateServer(field)
@@ -358,7 +346,6 @@ struct KeptDraftControllerTests {
             OffMain.say("dropped", dropped.map(String.init).joined(separator: ","))
         }
 
-        /// Hands-free dictation as the composer has it once fn and ⌃ are tapped together, then each way away told.
         static func voiceAway() {
             make()
             let field = OffMainField()
@@ -403,14 +390,12 @@ struct KeptDraftControllerTests {
         static func double() {
             make()
             let (field, elsewhere) = (OffMainField(), OffMainField())
-            // On a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
             field.insertText("ab\n", replacementRange: NSRange(location: NSNotFound, length: 0))
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)
             controller.deactivateServer(nil)
             OffMain.say("keptAfterSecond", controller.session.keepsDraft)
-            // The same element told (a page that tells one for all its fields), the caret elsewhere: not the field left.
             controller.activateServer(elsewhere)
             OffMain.pump(0.3)
             OffMain.say("restored", restored)
@@ -436,9 +421,8 @@ struct KeptDraftControllerTests {
             element.set("B")
             if activating {
                 second.activateServer(secondField)
-                OffMain.pump(0.3)  // the element with the focus asked once it settled: another text field, "B"
+                OffMain.pump(0.3)
             } else {
-                // Keys with no activation told first, then left.
                 typeDraft(on: second, in: secondField)
                 second.deactivateServer(secondField)
                 OffMain.say("secondKept", second.session.keepsDraft)
@@ -451,7 +435,6 @@ struct KeptDraftControllerTests {
             OffMain.say("firstRestored", restored)
         }
 
-        /// The second controller activated before the first one's field is left, Accessibility telling `told` there.
         static func otherFirst(_ told: String?) {
             make()
             let (first, firstField, secondField) = (controller, OffMainField(), OffMainField())
@@ -492,7 +475,6 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
-        /// A modifier key changed: `code` its key, `flags` those down now (the device's bits with them, as the Mac tells).
         static func flags(_ code: UInt16, _ flags: UInt, on controller: AllInOneIMEInputController, in field: OffMainField) {
             let event = NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: flags),
                                          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: "",
@@ -500,7 +482,6 @@ struct KeptDraftControllerTests {
             if let event { _ = controller.handle(event, client: field) }
         }
 
-        /// A tap of the left Shift.
         static func tapShift(in field: OffMainField, between: () -> Void = {}) {
             flags(56, 0x20102, on: controller, in: field)
             between()
@@ -509,7 +490,6 @@ struct KeptDraftControllerTests {
 
         static var owned: Bool { DraftKeeper.shared.owner != nil }
 
-        /// A draft typed and left, the field active again and still asked of Accessibility: Shift tapped.
         static func shiftHeld() {
             make()
             DraftKeeper.shared.settle = 0.15
@@ -525,7 +505,6 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
-        /// A key, a tap of Shift or ⌘ let go with no activation told after the field was left.
         static func unfocused(_ way: String) {
             make()
             let field = OffMainField()
@@ -561,7 +540,7 @@ struct KeptDraftControllerTests {
             let second = second()
             DraftKeeper.shared.settle = 0.15
             first.activateServer(firstField)
-            second.deactivateServer(secondField)  // late: its field lost the focus before
+            second.deactivateServer(secondField)
             OffMain.say("heldMeanwhile", first.session.keepsDraft && !panel)
             OffMain.pump(0.5)
             OffMain.say("firstRestored", restored)
@@ -575,7 +554,7 @@ struct KeptDraftControllerTests {
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)
             controller.activateServer(field)
-            DraftKeeper.shared.verifying += 1  // the wait ended by something that is neither the field left nor the draft gone
+            DraftKeeper.shared.verifying += 1
             OffMain.pump(0.5)
             OffMain.say("kept", controller.session.keepsDraft)
             OffMain.say("composing", controller.composer.isComposing)
@@ -583,11 +562,9 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
-        /// "@q" live in field "A" of one app, in front; a field of another app told a while, then another field of the
-        /// same app.
         static func anotherApp() {
             make()
-            DraftKeeper.shared.readers.frontmostProcess = { 101 }  // the draft's app, not the Mac's own app in front
+            DraftKeeper.shared.readers.frontmostProcess = { 101 }
             element.set("A", process: 101)
             let field = OffMainField()
             draft(in: field)

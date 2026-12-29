@@ -109,8 +109,6 @@ enum Review076SecondPassChild {
 
     static let ways = #"""
 
-    /// A keychain in memory whose first two looks at an account in `slow` wait, each for its own `release`, after the
-    /// item was looked at: the answer is the one of when it was asked, come back late.
     final class SecondKeys: @unchecked Sendable {
         private let lock = NSLock()
         private var looks = 0
@@ -146,7 +144,6 @@ enum Review076SecondPassChild {
     }
 
     extension P2 {
-        // MARK: Item 2 (the switch's look, come back after the sign-in)
 
         static func menuLateLook() {
             let slow = SecondKeys()
@@ -170,11 +167,6 @@ enum Review076SecondPassChild {
             say("lateSignedIn", AutocompleteSwitch.shown(config).reason != .signIn)
         }
 
-        // MARK: Item 3 (a copy-back whose list can't be made the first time)
-
-        /// As the acceptance harness's `copyBack(marker: .done)`: key sync off, iCloud Keychain's copies still to copy
-        /// back, the key removed here before the queue gets to the keys. iCloud Keychain can't be listed that time (locked
-        /// at login); the next run lists it.
         static func copyBackListedLater() {
             let sync = ICloudSyncController.shared
             let configURL = home.appendingPathComponent("sync-config.json")
@@ -206,7 +198,6 @@ enum Review076SecondPassChild {
             busy.signal()
             sync.queue.sync {}
             say("notListedYet", failures.withLock { $0 } <= 0 && login.read(account) == nil)
-            // The next run (`ICloudSyncController.run` asks for the keys first).
             sync.keySyncOnQueue()
             sync.queue.sync {}
             pump(0.2)
@@ -214,13 +205,6 @@ enum Review076SecondPassChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
-        // MARK: Item 4 (a stop settling, its rest to go in, and the field left or the composition cancelled)
-
-        /// A type-out with a typo the field doesn't tell yet, a click outside (the rest to go in once the stop settles),
-        /// the field tells the typo; then `then`, and the stop left to settle. The stop looks at the field again only once
-        /// `then` has run (its sleep waits for that), not after a time of its own: timed (0.6 s, the field's telling
-        /// waited for 0.4 s), on a loaded Mac the field told the typo late and the test failed as if the stop had never
-        /// been reached ("caught" false, 3 runs in 14 with the machine busy).
         static func settlingStop(then: (P2Field) -> Void) {
             make()
             let field = P2Field()
@@ -237,7 +221,6 @@ enum Review076SecondPassChild {
             thenRan.withLock { $0 = true }
             let settled = pump(5) { !controller.isTypingOut }
             pump(0.2)
-            // Each part of the premise on its own too, for a run that fails.
             say("typoCaught", caught)
             say("stopSettling", settling)
             say("typoTold", told)
@@ -247,13 +230,6 @@ enum Review076SecondPassChild {
             say("intended", intended)
         }
 
-        // MARK: Item 7 (Settings opened on an AI's card)
-
-        /// The settings built (the start's step 3, connect an AI, shows them), the config file changed elsewhere, and
-        /// Settings opened on an AI's card (the start's "Use My Own AI…"); closed, the file changed again, and opened
-        /// again. The hook tells which thread reads the file between each step's two marks. The input method's own read
-        /// of a changed config (`LiveConfig`, as its next key makes it wherever Settings is) is made before the first
-        /// of them: what is read between them is the window's.
         static func settingsOpened() {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
@@ -266,7 +242,7 @@ enum Review076SecondPassChild {
             func mark(_ name: String) -> String {
                 let folder = home.appendingPathComponent(name, isDirectory: true)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                _ = try? Data(contentsOf: folder.appendingPathComponent("config.json"))  // a line of the hook's own
+                _ = try? Data(contentsOf: folder.appendingPathComponent("config.json"))
                 return folder.appendingPathComponent("config.json").path
             }
             for (step, ai) in [AIChoice.provider(.openai), .provider(.gemini)].enumerated() {
@@ -277,7 +253,6 @@ enum Review076SecondPassChild {
                 SettingsWindow.shared.show(page: .ai, spot: nil, card: .provider(.anthropic))
                 say("reloaded\(step)", pump(3) { model.config.ai == ai })
                 pump(0.5)
-                // Closed as its close button closes it: kept, to be opened again.
                 NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
                 say("closed\(step)", !SettingsWindow.shared.isVisible)
                 pump(0.3)
@@ -286,8 +261,6 @@ enum Review076SecondPassChild {
             say("sameModel", SettingsWindow.shared.settings === model)
             say("config", url.path)
         }
-
-        // MARK: Item 8 (the Assistant's and the Doctor's providers with a key)
 
         static func assistantKeys() {
             let keychain = APIKeys.Keychain.inMemory()
@@ -308,7 +281,7 @@ enum Review076SecondPassChild {
             }
             APIKeys.keychain = .inMemory()
             (GhostOverlay.invisible, CandidatePanel.invisible) = (true, true)
-            KeyGuard.shared.disabled = true  // no key tap, no pointer monitor: the child's keys are its own
+            KeyGuard.shared.disabled = true
             switch way {
             case "menu-late-look": menuLateLook()
             case "copy-back-listed-later": copyBackListedLater()
@@ -317,9 +290,6 @@ enum Review076SecondPassChild {
             case "settings-opened": settingsOpened()
             case "assistant-keys": assistantKeys()
             default:
-                // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
-                // the start's try step, 4 (StartTryFieldReviewChild.swift), key sync turned off during a round
-                // (KeySyncOffChild.swift), then `@reportissue`'s second review (ReportDraftReviewChild.swift).
                 guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way)
                         || onDeviceUntouched(way) else {
                     print("FAIL unknown way \(way)")

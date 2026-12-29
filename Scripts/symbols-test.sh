@@ -59,6 +59,9 @@ mv "$work/symbols/AllInOneIMESettings.dSYM/Contents/Resources/DWARF/AllInOneIME"
     "$work/symbols/AllInOneIMESettings.dSYM/Contents/Resources/DWARF/AllInOneIMESettings"
 is "the Settings app's report uses its own symbols" \
     "$("$here/symbolicate.py" "$work/symbols" "$work/settings.ips" | tail -1)" "AllInOneIMESettings  function at 0x1233 (in AllInOneIME)"
+report aaaa-1 | sed 's/"arch":"arm64"/"arch":"x86_64"/' >"$work/intel.ips"
+if "$here/symbolicate.py" "$work/symbols" "$work/intel.ips" >/dev/null 2>&1; then bad "another architecture's report passes"
+else ok "another architecture's report is refused"; fi
 report cccc-3 >"$work/other.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "another build's report passes"
 else ok "another build's report is refused"; fi

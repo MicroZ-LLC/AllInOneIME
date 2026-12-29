@@ -164,7 +164,6 @@ enum HangDiagnosticsAcceptanceChild {
     import OSLog
 
     let subsystem = "com.example.allinoneime.acceptance.hanglog"
-    /// HangLog's log (the input method's own is InputController.swift's): a subsystem of the test's, read back below.
     let log = Logger(subsystem: subsystem, category: "hang")
 
     @_silgen_name("aio_acceptance_raise_and_catch")
@@ -174,7 +173,6 @@ enum HangDiagnosticsAcceptanceChild {
     @_silgen_name("aio_acceptance_raise_uncaught")
     func raiseUncaught(_ name: UnsafePointer<CChar>, _ reason: UnsafePointer<CChar>)
 
-    /// What the program saw, told at the end as one line of JSON ("RESULT {...}").
     final class Seen: @unchecked Sendable {
         static let shared = Seen()
         private let lock = NSLock()
@@ -238,7 +236,6 @@ enum HangDiagnosticsAcceptanceChild {
             }
         }
 
-        /// One raised and caught on a named thread of its own, one on the main thread.
         static func swallowed() {
             ExceptionLog.install { Seen.shared.report($0) }
             let done = DispatchSemaphore(value: 0)
@@ -255,7 +252,6 @@ enum HangDiagnosticsAcceptanceChild {
             Seen.shared.finish()
         }
 
-        /// Six of one name, then one of another.
         static func limit() {
             ExceptionLog.install { Seen.shared.report($0) }
             for _ in 1...6 { _ = raiseAndCatch("\#(repeated)", "raised again", {}) }
@@ -263,7 +259,6 @@ enum HangDiagnosticsAcceptanceChild {
             Seen.shared.finish()
         }
 
-        /// A reason of 500 characters, one of 300 Chinese characters, a short one.
         static func reasons() {
             ExceptionLog.install { Seen.shared.report($0) }
             _ = raiseAndCatch("\#(longReason)", String(repeating: "0123456789", count: 50), {})
@@ -272,7 +267,6 @@ enum HangDiagnosticsAcceptanceChild {
             Seen.shared.finish()
         }
 
-        /// An uncaught exception handler set before the log is installed; then an uncaught exception.
         static func chain() {
             NSSetUncaughtExceptionHandler { exception in Seen.shared.event("earlier handler " + exception.name.rawValue) }
             ExceptionLog.install { Seen.shared.report($0) }
@@ -280,16 +274,11 @@ enum HangDiagnosticsAcceptanceChild {
             Seen.shared.finish()
         }
 
-        /// The input method's start (`HangLog.start()`), then an exception swallowed on a thread of its own, its reason
-        /// quoting what stands for typed text; then the main thread held for three seconds and let go. The
-        /// main thread runs its run loop, as the input method's does (`dispatchMain()` would end the main thread and
-        /// leave the main queue to another, whose stack the watchdog doesn't read).
         static func hangLog() {
             let since = Date().addingTimeInterval(-1)
             let watchdog = HangLog.start()
             let typed = "typed-\(UUID().uuidString)", control = "control-\(UUID().uuidString)"
             Seen.shared.set("typed", typed)
-            // Whether this Mac shows private values in its log at all: if it does, a private value can't be told apart.
             log.error("privacy control: \(control, privacy: .private)")
             let driver = Thread {
                 drive(since: since, typed: typed, control: control)
@@ -314,19 +303,16 @@ enum HangDiagnosticsAcceptanceChild {
             _ = done.wait(timeout: .now() + 60)
             let gate = DispatchSemaphore(value: 0), held = DispatchSemaphore(value: 0)
             DispatchQueue.main.async {
-                // Told by the main thread itself as it stops: the stall's lines are timed from here.
                 log.error("\(holding, privacy: .public)")
                 held.signal()
                 _ = gate.wait(timeout: .now() + 6)
                 Seen.shared.set("mainWentOn", "true")
             }
             _ = held.wait(timeout: .now() + 60)
-            // Reading OSLogStore can take longer than the watchdog's next stage. Release first.
             Thread.sleep(forTimeInterval: 3)
             log.error("\(lettingGo, privacy: .public)")
             gate.signal()
             Seen.shared.set("endSeen", "\(waitForEntry(after: lettingGo, since: since, timeout: 60))")
-            // Two more of the watchdog's seconds: anything it logs twice is in by then.
             Thread.sleep(forTimeInterval: 2.5)
             let all = entries(since: since)
             let heldAt = all.first { $0.1 == holding }?.0 ?? Date.distantFuture
@@ -342,7 +328,6 @@ enum HangDiagnosticsAcceptanceChild {
             Seen.shared.set("controlVisible", "\(all.contains { $0.1.contains(control) })")
         }
 
-        /// Whether a line came after `marker` in the log (within `timeout` seconds).
         static func waitForEntry(after marker: String, since: Date, timeout: TimeInterval) -> Bool {
             let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
@@ -353,7 +338,6 @@ enum HangDiagnosticsAcceptanceChild {
             return false
         }
 
-        /// This process's lines in HangLog's log since `since`, in order.
         static func entries(since: Date) -> [(Date, String)] {
             do {
                 let store = try OSLogStore(scope: .currentProcessIdentifier)

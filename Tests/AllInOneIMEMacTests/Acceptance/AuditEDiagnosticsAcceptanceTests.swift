@@ -84,8 +84,6 @@ extension HangDiagnosticsAcceptanceChild {
     func briefStall() {
         let watchdog = HangLog.start()
         RunLoop.main.run(until: Date().addingTimeInterval(0.33))
-        // Start each hold at a different point between quarter-second ticks. A single hold
-        // can happen to line up with a delayed tick on a busy machine.
         var starts: [Date] = []
         for _ in 0..<3 {
             starts.append(Date())

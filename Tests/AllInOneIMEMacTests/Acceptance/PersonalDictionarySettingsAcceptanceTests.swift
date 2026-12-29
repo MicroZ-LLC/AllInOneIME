@@ -88,14 +88,12 @@ import AppKit
 import Foundation
 
 func tr(_ chinese: String, _ english: String) -> String { english }
-// All otherwise-live process globals are local stand-ins. The production model and persistence
-// implementation are unchanged; only engine completion is controlled by this test.
 enum RimeDirectories {
     static var user = URL(fileURLWithPath: "/private/tmp/unconfigured-dictionary-test")
     static var shared: URL?
 }
 @MainActor enum LiveConfig {
-    static var current: Config { try! Config.load() } // selfTestURL is set before any model is created
+    static var current: Config { try! Config.load() }
     static var currentIfValid: Config? { try? Config.load() }
 }
 @MainActor final class RimeService {
@@ -151,7 +149,6 @@ struct Fixture {
         try fm.createDirectory(at: user.appendingPathComponent("rime_ice.userdb"), withIntermediateDirectories: true)
         try fm.createDirectory(at: schema.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: thirdParty.appendingPathComponent("rime-data/rime_ice.schema.yaml"), to: schema)
-        // This model test needs a complete tiny pack fixture, not the production vocabulary graph.
         try "---\nname: rime_ice\nversion: \"fixture\"\nsort: by_weight\n...\n原词\tyuan ci\t100\n"
             .write(to: schema.deletingLastPathComponent().appendingPathComponent("rime_ice.dict.yaml"), atomically: true, encoding: .utf8)
         try Data("existing learned words".utf8).write(to: user.appendingPathComponent("rime_ice.userdb/KEEP"))
@@ -195,8 +192,6 @@ struct Fixture {
     Check.that(readGateOnMain() == 0, "real source I/O and parsing start on a worker, leaving the main actor responsive")
     Check.that(model.isWorking && model.status == "Saving dictionaries…" && model.error == nil, "saving state is visible during background work")
     Check.that(engine.requests == 0, "deployment is not requested before the file is saved")
-    // Change the actual isolated saved config while parsing is paused. The caller's original
-    // argument is deliberately stale by the time the mutation finishes.
     var current = try Config.load()
     current.fuzzyPinyin = ["n-l"]
     try current.write()
@@ -270,7 +265,6 @@ struct Fixture {
     let updated = try fixture.source("chosen-again", count: 2)
     let updating = Task { await model.importDictionary(from: updated, fuzzyPinyin: []) }
     try await Check.until(context: { "second deploy: \(model.error ?? model.status ?? "nil")" }) { engine.redeploys == 1 }
-    // A service can retain the previous notification while a newly queued deploy is not ready.
     engine.deploymentStatus = .succeeded
     try await Task.sleep(for: .milliseconds(50))
     Check.that(model.isWorking && model.error == nil && model.status == "Redeploying dictionaries…", "stale success notification cannot finish an in-flight deployment")

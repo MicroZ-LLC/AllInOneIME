@@ -42,7 +42,6 @@ struct KeyCapGeometryTests {
     import AppKit
     import SwiftUI
 
-    /// MagicKeyRow.swift's names, as far as KeyCap.swift uses them.
     enum MagicKeyNames {
         static func legends(_ symbol: String) -> (top: String, bottom: String) { (symbol, "") }
         static func scale(_ legend: String, alone: Bool = false) -> CGFloat { 1 }
@@ -57,7 +56,6 @@ struct KeyCapGeometryTests {
     }
     func finite(_ rect: CGRect) -> Bool { !rect.isNull && [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) }
 
-    /// Every point of `path`, control points too.
     func points(_ path: Path) -> [CGPoint] {
         var points: [CGPoint] = []
         path.forEach { element in
@@ -73,8 +71,6 @@ struct KeyCapGeometryTests {
 
     MainActor.assumeIsolated {
         _ = NSApplication.shared
-        // No outline: an empty shape (no point at all, so none at infinity; its bounding rect is CGRect.null, as any
-        // empty path's is).
         for text in ["", " ", "\u{00A0}", "  "] {
             for onLine in [false, true] {
                 let path = KeyLegend.outline(text, size: 15, weight: .regular, onLine: onLine)
@@ -98,7 +94,6 @@ struct KeyCapGeometryTests {
             expect(line.isFinite && line >= 0 && line <= 1, "the hairline at a display scale of \(scale): \(line)")
         }
         expect(KeyCap.hairline(displayScale: 2) == 0.5 && KeyCap.hairline(displayScale: 1) == 1, "a pixel wide at 1x and 2x")
-        // The keyboard's frame drawn at a display scale of 0: as large as the keys and its padding, and drawn.
         let host = NSHostingView(rootView: Color.clear.frame(width: 20, height: 20).keyboardFrame(padding: 4, keySize: 20)
             .environment(\.displayScale, 0))
         let size = host.fittingSize

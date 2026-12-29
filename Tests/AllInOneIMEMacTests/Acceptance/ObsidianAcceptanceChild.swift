@@ -2,8 +2,6 @@ extension ObsidianChild {
 
     static let swift = #"""
 
-// MARK: - Obsidian acceptance tests' child (in place of main.swift's dispatch)
-
 import OSLog
 
 signal(SIGTERM, SIG_DFL)
@@ -17,7 +15,6 @@ Platform.current.secrets = .inMemory()
 @_silgen_name("aio_ax_trusted") func obsTrusted(_ on: Int32)
 @_silgen_name("aio_ax_calls") func obsCalls() -> UnsafeMutablePointer<CChar>?
 
-/// The on-device model's stand-in (nothing sent anywhere; no test here asks it).
 struct ObsModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -31,12 +28,6 @@ struct ObsModel: AppleModelBackend {
 }
 Platform.current.onDeviceModel = ObsModel()
 
-/// A text field at the IMK level, an Electron app's (Obsidian's note) or an AppKit app's: its `text`, what it really
-/// has selected (`selection`: highlighted; text put in with no range takes its place, as Electron's and NSTextView do),
-/// what is marked. What it tells IMK of its selection (`tells`): `readable`, its range and the text in it (TextEdit;
-/// Obsidian in the runs that passed); `unreadable`, its range but no text read back (Obsidian in the runs that failed
-/// told no selection through IMK); `noRange`, NSNotFound. A range given with text is honoured. Every insert and mark
-/// is kept in `calls`.
 final class ObsField: NSObject, IMKTextInput {
     enum Tells { case readable, unreadable, noRange }
     let app: String
@@ -109,9 +100,7 @@ final class ObsField: NSObject, IMKTextInput {
 
 @MainActor
 enum Obs {
-    /// The app told as built on Chromium or Electron (Obsidian on screen; Chrome in the Chrome ways): see the file's header.
     static let electron = "com.apple.dock"
-    /// An AppKit app (not Chromium) that no process runs: Accessibility can be asked of the system-wide element only.
     static let native = "com.example.obsidian-tests.native"
     static let textEdit = "com.apple.TextEdit"
     static var controller: AllInOneIMEInputController!
@@ -154,9 +143,6 @@ enum Obs {
         return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
     }
 
-    // MARK: Accessibility, as the stand-ins tell it
-
-    /// The process that runs `electron` (the Dock's): the stand-ins' app element is "app:<pid>".
     static var pid: pid_t {
         var running: [NSRunningApplication] = []
         pump(arrivalLimit) {
@@ -170,13 +156,9 @@ enum Obs {
     }
     static var app: String { "app:\(pid)" }
 
-    /// `name`, a field of the app `pid` runs (`role`, `subrole` nil: none), has the focus in `owner` ("sys", an app's).
     static func focus(_ name: String, in owner: String, role: String = "AXTextArea", subrole: String? = nil, pid: pid_t? = nil) {
         obsPutString(owner, "AXFocusedUIElement", name)
         if owner == "sys" {
-            // As on macOS (#362): the system-wide focus is the focused application's: the system-wide element tells that
-            // application (a read made through it, never its focused element), and the application's own element tells
-            // the same field.
             let application = "app:\(pid ?? Obs.pid)"
             obsPutString(owner, "AXFocusedApplication", application)
             obsPutString(application, "AXFocusedUIElement", name)
@@ -186,23 +168,18 @@ enum Obs {
         if let pid { obsPutPid(name, pid) }
     }
 
-    /// `text` selected in the field `name`, at `range`, as Accessibility tells it.
     static func selected(_ text: String, at range: NSRange, in name: String) {
         obsPutString(name, "AXSelectedText", text)
         obsPutRange(name, "AXSelectedTextRange", range.location, range.length)
         obsPutString(name, "AXValue", text)
     }
 
-    /// Every Accessibility call made so far: kind (copy, set, param, multiple, action), element, attribute, value, thread.
     static func calls() -> [[String]] {
         guard let pointer = obsCalls() else { return [] }
         defer { free(pointer) }
         return String(cString: pointer).split(separator: "\n").map { $0.split(separator: "|", omittingEmptySubsequences: false).map(String.init) }
     }
 
-    /// What the calls say: how often `AXManualAccessibility` was set true on the app's element (and on the main thread),
-    /// any other set, how often the app's focused element was asked (and on the main thread), every call's count, and
-    /// those on the main thread.
     static func sayCalls() {
         let all = calls()
         let manual = all.filter { $0.count == 5 && $0[0] == "set" && $0[1] == app && $0[2] == "AXManualAccessibility" && $0[3] == "true" }
@@ -218,7 +195,6 @@ enum Obs {
         say("axCallList", all.map { $0.joined(separator: "|") }.joined(separator: " ; "))
     }
 
-    /// What the input method logged in this run (its subsystem), oldest first.
     static func logLines() -> [String] {
         guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
               let entries = try? store.getEntries(matching: NSPredicate(format: "subsystem == %@", "com.allinoneime.inputmethod.AllInOneIME"))
@@ -226,13 +202,6 @@ enum Obs {
         return entries.compactMap { ($0 as? OSLogEntryLog)?.composedMessage }
     }
 
-    // MARK: The controller
-
-    /// A controller of English only, the command trigger "~", the snippet `bold` (`**{selection}**`, as on screen),
-    /// nothing of the user's. `electron` told as built on Chromium (`chromiumApp`) and on Electron (`electronApp`: its
-    /// tree is woken, as Obsidian's); the Mac's Accessibility the stand-ins'
-    /// (`DraftKeeper`'s readers and `FocusedField` as shipped), except where `passwordField` is given: what the input
-    /// method is told of a password field there (`focusedFieldReaders.isSecure`), for every app.
     static func make(passwordField: Bool?? = .none) {
         NSApplication.shared.setActivationPolicy(.accessory)
         KeyGuard.shared.disabled = true
@@ -279,18 +248,12 @@ enum Obs {
         (controller.canPasteInTerminal, controller.pasteInTerminal) = ({ false }, { _ in true })
         (controller.passPasteKey, controller.passCommandV, controller.setCapsLock) = ({}, {}, { _ in })
         controller.chromiumApp = { $0 == Obs.electron }
-        // Obsidian is an Electron app: the only kind whose tree is woken (FirstLetterWakeAcceptanceTests).
         controller.electronApp = { $0 == Obs.electron }
         controller.applySettings()
     }
 
-    /// The keys the input method took that the Electron app's page acted on all the same (`press`).
     static var keysReachingPage: [String] = []
 
-    /// A key down as AppKit hands it over; one the input method leaves the app is typed by it (a printable one). In the
-    /// Electron app, one it took reaches the page all the same unless the field has marked text before or after it, or
-    /// more than one UTF-16 unit goes in during it with no range (`ChromiumApps`: what Chromium does): kept in
-    /// `keysReachingPage` (⏎ there would put a line break in the note, or send a chat's message).
     static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
         let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                      windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
@@ -314,10 +277,6 @@ enum Obs {
     static var restored: Bool { !controller.session.keepsDraft && controller.composer.isComposing && panel }
     static var input: String { controller.session.panelModel().input?.text ?? "" }
 
-    // MARK: Bug 1: the kept draft (`kept:<way>`)
-
-    /// "~q" typed into the field (the command list, "q" typed after the trigger), the field activated first; the reads
-    /// its focus and the key start (the password field, the element typed in) settle.
     static func startDraft(inPasswordField: Bool = false) {
         controller.activateServer(field)
         controller.composer.setInputMode(.english)
@@ -334,7 +293,6 @@ enum Obs {
         say("inputBefore", input)
     }
 
-    /// The field left without a click (⌘Tab to another app) and, after `meanwhile`, back.
     static func leaveAndReturn(_ round: String = "", meanwhile: () -> Void = {}) {
         controller.deactivateServer(field)
         say("keptOnLeave" + round, controller.session.keepsDraft)
@@ -356,7 +314,6 @@ enum Obs {
         let (app, pid) = (Obs.app, Obs.pid)
         switch way {
         case "obsidian-wakes", "obsidian-focus-moves", "obsidian-other", "obsidian-password":
-            // Obsidian's tree asleep, as on screen; awake as soon as it is asked for; the note's text area focused.
             obsSleeps(app, 0)
             if way == "obsidian-password" {
                 focus("obsidian-password", in: app, role: "AXTextField", subrole: "AXSecureTextField", pid: pid)
@@ -364,30 +321,26 @@ enum Obs {
                 focus("obsidian-note", in: app, pid: pid)
             }
         case "obsidian-never", "obsidian-never-noax", "obsidian-secure":
-            obsSleeps(app, -1)  // never awake: nothing told, at the start or on return
+            obsSleeps(app, -1)
         case "chrome-same", "chrome-other":
-            // Chrome's page field, told both system-wide and by the app's own element (no tree to wake).
             focus("chrome-field-a", in: "sys", role: "AXTextField", pid: pid)
             focus("chrome-field-a", in: app, role: "AXTextField", pid: pid)
         case "native-none":
-            break  // nothing told anywhere
+            break
         default:
             fail("unknown way kept:\(way)")
         }
         make()
-        // Chrome is a Chromium browser, not an Electron app: its keys are still marked (`chromiumApp`), its tree is
-        // never woken (`electronApp` no: FirstLetterWakeAcceptanceTests).
         if way.hasPrefix("chrome-") { controller.electronApp = { _ in false } }
         field = ObsField(app: way == "native-none" ? native : electron)
         startDraft(inPasswordField: way == "obsidian-password")
         switch way {
         case "obsidian-wakes":
-            pump(0.5)  // a live draft's field is watched meanwhile
+            pump(0.5)
             leaveAndReturn()
             pump(0.5)
             leaveAndReturn("Again")
         case "obsidian-focus-moves":
-            // No click, no key: the page's script moves the focus to the search field while the draft is live.
             focus("obsidian-search", in: app, role: "AXTextField", pid: pid)
             pump(atLeast: 0.8) { !controller.composer.isComposing }
             say("composingAfterMove", controller.composer.isComposing)
@@ -409,10 +362,6 @@ enum Obs {
         sayCalls()
     }
 
-    // MARK: Bug 2: a snippet over the selection (`sel:<way>`)
-
-    /// `hello` selected in the field of `app`, which tells it to IMK as `tells`; the field focused (the password field
-    /// asked as it takes the focus, `passwordField` as `make` has it), English typing.
     static func selectionField(app: String, tells: ObsField.Tells, passwordField: Bool?? = .none) {
         make(passwordField: passwordField)
         field = ObsField(app: app, tells: tells)
@@ -424,8 +373,6 @@ enum Obs {
         controller.composer.setInputMode(.english)
     }
 
-    /// `~bold` typed on the selection, ⏎: what the panel said of the selection, what the field got for ⏎ and holds then,
-    /// what the log says.
     static func bold() {
         let start = ProcessInfo.processInfo.systemUptime
         trigger()
@@ -465,26 +412,21 @@ enum Obs {
         let (app, pid) = (Obs.app, Obs.pid)
         switch way {
         case "obsidian-ax-awake":
-            // Obsidian's tree awake already (another assistive app woke it): its own element tells the selection; the
-            // system-wide one tells nothing, as on screen.
             focus("obsidian-note", in: app, pid: pid)
             selected("hello", at: NSRange(location: 0, length: 5), in: "obsidian-note")
             selectionField(app: electron, tells: .unreadable)
         case "obsidian-ax-wakes", "obsidian-ax-wakes-real":
-            // Asleep, as on screen; awake 0.2 s after it is asked for.
             obsSleeps(app, 0.2)
             focus("obsidian-note", in: app, pid: pid)
             selected("hello", at: NSRange(location: 0, length: 5), in: "obsidian-note")
             selectionField(app: electron, tells: .unreadable, passwordField: way == "obsidian-ax-wakes" ? .some(false) : .none)
         case "obsidian-none", "obsidian-none-real":
-            // Asleep for good: no selection read, through IMK or Accessibility.
             obsSleeps(app, -1)
             selectionField(app: electron, tells: .unreadable, passwordField: way == "obsidian-none" ? .some(false) : .none)
         case "obsidian-no-range":
             obsSleeps(app, -1)
             selectionField(app: electron, tells: .noRange, passwordField: .some(false))
         case "obsidian-imk":
-            // The runs that passed on screen: the field tells its selection through IMK (the tree awake: no password field).
             focus("obsidian-note", in: app, pid: pid)
             selected("hello", at: NSRange(location: 0, length: 5), in: "obsidian-note")
             selectionField(app: electron, tells: .readable)
@@ -493,7 +435,6 @@ enum Obs {
         case "textedit-unreadable":
             selectionField(app: textEdit, tells: .unreadable, passwordField: .some(false))
         case "native-ax-sys":
-            // An app no process runs by its id, its field telling no range: Accessibility's system-wide element tells it.
             focus("native-field", in: "sys", role: "AXTextArea", pid: pid)
             selected("hello", at: NSRange(location: 0, length: 5), in: "native-field")
             selectionField(app: native, tells: .noRange, passwordField: .some(false))
@@ -503,9 +444,6 @@ enum Obs {
         bold()
     }
 
-    // MARK: Whose tree is woken (`wake:apps`, FirstLetterWakeAcceptanceTests)
-
-    /// A bundle in `folder` with `frameworks` in its Contents/Frameworks.
     static func bundle(_ name: String, _ frameworks: [String], in folder: URL) -> URL {
         let app = folder.appendingPathComponent(name + ".app", isDirectory: true)
         do {
@@ -520,10 +458,6 @@ enum Obs {
         return app
     }
 
-    /// Whether the controller wakes an app's accessibility tree (`wakesTree`, and so the kept draft's `fieldApp`): as
-    /// shipped (the Chromium browsers and WeChat, told by their bundle id), and as each app is told by the bundle found
-    /// for it (`ChromiumApps.Known.isElectron`); and whether the browsers' and WeChat's keys are still marked as a
-    /// Chromium app's (`chromiumApp`, as shipped).
     static func wakes() {
         make()
         guard let shipped = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
@@ -539,8 +473,6 @@ enum Obs {
         say("shippedWakesWeChat", shipped.wakesTree(weChat))
         say("shippedChromiumWeChat", shipped.chromiumApp(weChat))
         say("shippedWakesNone", shipped.wakesTree(nil) || shipped.wakesTree(""))
-        // By the bundle found for each app, every app told as a Chromium one for its keys: only `electronApp` tells
-        // whose tree is woken. The browsers and WeChat are found with an Electron bundle: never woken all the same.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("first-letter-wake-\(UUID().uuidString)",
                                                                                    isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -559,10 +491,8 @@ enum Obs {
             say("wakes " + id, controller.wakesTree(id))
             say("fieldAppWakes " + id, controller.fieldApp(id).chromium)
         }
-        // An Electron app not told as a Chromium one: woken all the same (the wake is `electronApp`'s alone).
         controller.chromiumApp = { _ in false }
         say("wakesElectronNotChromium", controller.wakesTree("com.example.electron"))
-        // Every app told as Electron's: WeChat still never (it tells no field, woken or not).
         controller.electronApp = { _ in true }
         say("wakesWeChatToldElectron", controller.wakesTree(weChat))
         say("fieldAppWakesWeChatToldElectron", controller.fieldApp(weChat).chromium)

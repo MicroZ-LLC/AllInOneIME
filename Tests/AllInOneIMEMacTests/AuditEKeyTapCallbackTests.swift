@@ -94,7 +94,6 @@ struct AuditEKeyTapCallbackTests {
 
     private func tapTrusted() -> Bool { false }
 
-    // Let detach overtake a pending enable if it can. If the two are serialized, finish the enable first.
     private enum TestPort {
         final class Stall: @unchecked Sendable {
             let enabling = DispatchSemaphore(value: 0)
@@ -111,7 +110,6 @@ struct AuditEKeyTapCallbackTests {
         static let enabled = OSAllocatedUnfairLock(initialState: true)
         static let waitOnDisabled = OSAllocatedUnfairLock(initialState: true)
         static let stallSlot = OSAllocatedUnfairLock(initialState: StallSlot())
-        /// The thread of each call, in order: "main", else the thread's name (FollowUpDETap.enableThread).
         static let calls = OSAllocatedUnfairLock(initialState: [String]())
 
         static func tapEnable(tap: CFMachPort, enable: Bool) {
@@ -178,7 +176,6 @@ struct AuditEKeyTapCallbackTests {
             case "tap-command-paste": commandPasteDuringStall()
             case "tap-reenable-stall": reenableStall()
             case "tap-queued", "tap-started": focus(queued: way == "tap-queued")
-            // Follow-up D/E's (Acceptance/FollowUpDEKeyTapTests.swift).
             case "tap-de-late-paste-during", "tap-de-late-paste-after", "tap-de-late-paste-same":
                 FollowUpDETap.latePaste(switching: String(way.dropFirst("tap-de-late-paste-".count)))
             case "tap-de-field-queued", "tap-de-field-started": FollowUpDETap.fieldChange(queued: way == "tap-de-field-queued")
@@ -199,7 +196,7 @@ struct AuditEKeyTapCallbackTests {
             Thread {
                 guard let event = CGEvent(source: nil) else { exit(3) }
                 _ = keyTap.callback(.tapDisabledByUserInput, event)
-                TestPort.enabling.signal()  // also allow a callback that queues re-enabling on the main thread
+                TestPort.enabling.signal()
                 done.signal()
             }.start()
             guard TestPort.enabling.wait(timeout: .now() + 3) == .success else { exit(3) }
@@ -317,12 +314,9 @@ struct AuditEKeyTapCallbackTests {
             OffMain.say("enabled", TestPort.enabled.withLock { $0 })
         }
 
-        // The mark at the tap is the only evidence of this post. Deliver the app's restamped copy
-        // immediately, before anything enqueued on the main thread can run.
         static func posted() {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true) else { exit(3) }
             event.flags = .maskControl
-            // A synthetic event can start at zero. Use the posting clock before the app restamps it.
             event.timestamp = UInt64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
             event.setIntegerValueField(.eventSourceUserData, value: PostedKeys.marker)
             OffMain.say("passed", keyTap.callback(.keyDown, event) != nil)
@@ -335,8 +329,6 @@ struct AuditEKeyTapCallbackTests {
             OffMain.say("duplicate", TerminalPaste.isOurs(key))
         }
 
-        // The client starts handling Return, then hangs until the tap has answered both key presses.
-        // Its eventual false answer comes too late for the tap to pass Return on.
         static func stuckClient() {
             let counts = OffMainCount()
             let done = DispatchSemaphore(value: 0)
@@ -424,8 +416,6 @@ struct AuditEKeyTapCallbackTests {
     import Carbon
     import InputMethodKit
 
-    /// A text field of `app` for follow-up D/E's ways. Asked which app it is in, it runs `whenAsked` first: an app slow
-    /// to answer over XPC, the input method's main thread waiting there.
     final class FollowUpDEField: NSObject, IMKTextInput {
         var document = ""
         let app: String
@@ -465,15 +455,11 @@ struct AuditEKeyTapCallbackTests {
         func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { FollowUpDETap.line }
     }
 
-    /// Follow-up D/E of 0.7.8's review (Acceptance/FollowUpDEKeyTapTests.swift): the real tap callback and KeyGuard, the
-    /// real controller answering the keys handed to it.
     @MainActor
     enum FollowUpDETap {
         static let line = NSRect(x: 420, y: 560, width: 1, height: 18)
-        /// What each key used here types (a synthetic CGEvent's characters would be the keyboard layout's).
         static let typed: [UInt16: String] = [0: "a", 9: "v", 36: "\r", 48: "\t", 53: "\u{1B}", 125: "\u{F701}"]
 
-        /// The key down of `code` as the app hands it over.
         static func keyDown(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
             let plain = typed[code] ?? ""
             let characters = code == 9 && modifiers == .control ? "\u{16}" : plain
@@ -484,9 +470,6 @@ struct AuditEKeyTapCallbackTests {
             return event
         }
 
-        /// A key at the tap answered as `keyAtTap` answers it, for `field`: IMK gives a controller made here no client
-        /// (`client()` is nil, so `keyAtTap` would leave every key), so `keyAtTap`'s gate is here, then `handleKeyDown`
-        /// at the tap.
         static func atTap(_ event: CGEvent, in field: IMKTextInput) -> Bool? {
             guard let controller = OffMain.controller else { return nil }
             let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
@@ -505,12 +488,6 @@ struct AuditEKeyTapCallbackTests {
             return controller.handleKeyDown(keyDown(code, modifiers), client: field)
         }
 
-        /// E1. Clipboard history's panel up in a field of one app, ⌃V again at the tap (the app's own paste: ⌘V here). The
-        /// main thread starts the handler at once; it then waits on the field (an app slow over XPC) until the tap gave up
-        /// on it and kept the key, ⌘Tab passing meanwhile. `switching`: "during", the field left and another app's field
-        /// activated (another controller, as IMK gives each app's) while the handler waits; "after", once the handler is
-        /// done with the key, before what it left for after it; "same", never. The app's paste key the handler asked
-        /// for is counted (`passPasteKey`, `passCommandV`, as the self-test counts them): nothing is posted.
         static func latePaste(switching: String) {
             UpdateController.shared.checksInBackground = false
             guard let controller = OffMain.controller,
@@ -542,9 +519,8 @@ struct AuditEKeyTapCallbackTests {
                 if stalled, switching == "after" { switchApps() }
                 return taken
             }
-            _ = controller.handle(keyDown(9, .control), client: field)  // ⌃V as the app hands it over: the panel opens
+            _ = controller.handle(keyDown(9, .control), client: field)
             OffMain.say("opened", OffMain.pump(3) { CandidatePanel.shared.isShowing && controller.session.clipboardShown })
-            // The handler's first call of the field once the session took ⌃V again (the panel gone): it waits there.
             field.whenAsked = {
                 guard !stalled, controller.atTap, !controller.session.clipboardShown else { return }
                 stalled = true
@@ -553,22 +529,18 @@ struct AuditEKeyTapCallbackTests {
             }
             Thread {
                 if TapCheck.took(9, flags: .maskControl) { counts.add("kept") }
-                if !TapCheck.took(48, flags: .maskCommand) { counts.add("tabPassed") }  // ⌘Tab: on to the system
+                if !TapCheck.took(48, flags: .maskCommand) { counts.add("tabPassed") }
                 tapGaveUp.signal()
                 counts.add("done")
             }.start()
             guard OffMain.pump(10, until: { counts.get("done") == 1 }) else { exit(3) }
-            OffMain.pump(1)  // what the handler left for after the key
+            OffMain.pump(1)
             OffMain.say("stalled", stalled)
             OffMain.say("timedOut", timedOut)
             for key in ["kept", "tabPassed", "switched", "pasteKeys"] { OffMain.say(key, counts.get(key)) }
             withExtendedLifetime((field, otherField, other)) {}
         }
 
-        /// E3. Two fields share the controller (a page's: one IMK client for all of them), something of ours that takes
-        /// keys shows in the first (`wantsKeys`), ⏎ at the tap. Accessibility tells another field of the app has the
-        /// focus (`fieldChanged`), with no activation from IMK: before the main thread got to the key (`queued`), or while
-        /// it answers it.
         static func fieldChange(queued: Bool) {
             UpdateController.shared.checksInBackground = false
             guard let controller = OffMain.controller else { exit(3) }
@@ -594,8 +566,6 @@ struct AuditEKeyTapCallbackTests {
             withExtendedLifetime(field) {}
         }
 
-        /// E7. Only the field's autocomplete suggestion shows (gray text after the caret: nothing that takes ⌘V); the main
-        /// thread stops answering as a letter is typed (asked, kept: no answer in time), then ⌘V, down and up.
         static func ghostCommandV() {
             UpdateController.shared.checksInBackground = false
             GhostOverlay.watchesPointer = false
@@ -609,22 +579,19 @@ struct AuditEKeyTapCallbackTests {
                         && !controller.composer.isCommandDraft)
             let counts = OffMainCount(), done = DispatchSemaphore(value: 0)
             Thread {
-                _ = TapCheck.took(0)  // "a", asked while the main thread is held
+                _ = TapCheck.took(0)
                 _ = TapCheck.took(0, down: false)
                 if keyTap.state.withLock({ $0.mainBehind }) { counts.add("behind") }
                 if !TapCheck.took(9, flags: .maskCommand) { counts.add("downPassed") }
                 if !TapCheck.took(9, down: false, flags: .maskCommand) { counts.add("upPassed") }
                 done.signal()
             }.start()
-            OffMain.say("finished", done.wait(timeout: .now() + 3) == .success)  // the main thread held, as in a hang
+            OffMain.say("finished", done.wait(timeout: .now() + 3) == .success)
             for key in ["behind", "downPassed", "upPassed"] { OffMain.say(key, counts.get(key)) }
             OffMain.say("recovered", OffMain.pump(3) { !keyTap.state.withLock { $0.mainBehind } })
             withExtendedLifetime(field) {}
         }
 
-        /// E7. A command not run yet that takes ⌘V (`pastesIntoCommand`) in Terminal; the main thread stops answering as ↓
-        /// is pressed (asked, kept: no answer in time), then ⌘V, down and up (kept from Terminal). Then the main thread
-        /// answers again. The clipboard the command would read: the test's (`readClipboard`), counted.
         static func commandVDelivered() {
             UpdateController.shared.checksInBackground = false
             guard let controller = OffMain.controller else { exit(3) }
@@ -644,23 +611,20 @@ struct AuditEKeyTapCallbackTests {
             KeyGuard.shared.attach(controller, wantsKeys: { controller.wantsKeysAtTap }) { atTap($0, in: field) }
             let done = DispatchSemaphore(value: 0)
             Thread {
-                _ = TapCheck.took(125)  // ↓, asked while the main thread is held
+                _ = TapCheck.took(125)
                 _ = TapCheck.took(125, down: false)
                 if keyTap.state.withLock({ $0.mainBehind }) { counts.add("behind") }
                 if !TapCheck.took(9, flags: .maskCommand) { counts.add("passed") }
                 if !TapCheck.took(9, down: false, flags: .maskCommand) { counts.add("passed") }
                 done.signal()
             }.start()
-            OffMain.say("finished", done.wait(timeout: .now() + 3) == .success)  // the main thread held, as in a hang
+            OffMain.say("finished", done.wait(timeout: .now() + 3) == .success)
             _ = OffMain.pump(3) { counts.get("reads") > 0 }
             OffMain.pump(0.3)
             for key in ["behind", "passed", "reads"] { OffMain.say(key, counts.get(key)) }
             OffMain.say("pasted", controller.composer.draft.contains(marker))
         }
 
-        /// E8. The tap made (a port of the test's, on a thread of its own as `makeTap` starts it), then fields attached
-        /// and detached on the main thread, one at a time and in quick succession: whether the tap ends up as the last of
-        /// them wants it each time, and the thread of each enable and disable.
         static func enableThread() {
             TestPort.waitOnDisabled.withLock { $0 = false }
             let (first, second) = (TapCheck.first, TapCheck.second)
@@ -685,7 +649,7 @@ struct AuditEKeyTapCallbackTests {
             settled.append(settles(false))
             attach(first)
             settled.append(settles(true))
-            KeyGuard.shared.detach(first)  // in quick succession: the last one counts
+            KeyGuard.shared.detach(first)
             attach(second)
             KeyGuard.shared.detach(second)
             attach(first)

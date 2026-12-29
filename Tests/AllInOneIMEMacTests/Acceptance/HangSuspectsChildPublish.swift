@@ -12,7 +12,6 @@ extension HangSuspectsChildSources {
             @Published var count = 0
         }
 
-        /// The reports a watch made: each one's text, the thread it was made on, whether that was the main thread.
         final class HangReports: @unchecked Sendable {
             struct Report {
                 var text: String
@@ -30,8 +29,6 @@ extension HangSuspectsChildSources {
             var said: String { reports.map { "[\($0.thread) main=\($0.onMain)] \($0.text.prefix(600))" }.joined(separator: " // ") }
         }
 
-        /// The sending stack's mark: this function's name is in the stack of every change it sends. Its own stack (the
-        /// symbols as this process resolves them) is handed back, to tell whether the name can be seen at all.
         @inline(never)
         func hangSuspectsOffMainSender(_ send: () -> Void) -> [String] {
             let own = Thread.callStackSymbols
@@ -50,14 +47,12 @@ extension HangSuspectsChildSources {
                 let publisher = probe.objectWillChange
                 let watch = OffMainPublishLog.watch(probe, report: { reports.add($0) })
 
-                // R5.1: changes on the main thread.
                 probe.shown = marker
                 for _ in 1...3 { publisher.send() }
                 DispatchQueue.main.async { publisher.send() }
                 hangSpin(0.4)
                 hangResult("r5.1.mainThreadNotReported", reports.reports.isEmpty, "reported: \(reports.said)")
 
-                // R5.2: one change off the main thread.
                 let own = HangBox<[String]>([])
                 let ran = hangOnThread(sender) { own.value = hangSuspectsOffMainSender { publisher.send() } }
                 hangSpin(0.3)
@@ -72,14 +67,12 @@ extension HangSuspectsChildSources {
                 hangResult("r5.4.noModelValues", first.map { !$0.text.contains(marker) } ?? false,
                            "the model held \(marker); reported: \(reports.said)")
 
-                // R5.3: many more, one after another and at once on several threads: still one report.
                 hangOnThread("aio-hang-suspects-more") {
                     for _ in 1...5 { publisher.send() }
                     DispatchQueue.concurrentPerform(iterations: 16) { _ in publisher.send() }
                 }
                 hangSpin(0.3)
                 hangResult("r5.3.oncePerWatch", reports.reports.count == 1, "\(reports.reports.count) reports: \(reports.said)")
-                // A watch of its own: once more (for it), however many follow; the first watch still once.
                 let again = HangReports()
                 let second = OffMainPublishLog.watch(probe, report: { again.add($0) })
                 hangOnThread("aio-hang-suspects-again") {
@@ -90,7 +83,6 @@ extension HangSuspectsChildSources {
                 hangResult("r5.3.eachWatchOnce", again.reports.count == 1 && reports.reports.count == 1,
                            "first watch \(reports.reports.count), second \(again.reports.count): \(again.said)")
 
-                // The default report: to the unified log.
                 let since = Date().addingTimeInterval(-1)
                 let logged = HangSuspectsLoggedModel()
                 let loggedPublisher = logged.objectWillChange

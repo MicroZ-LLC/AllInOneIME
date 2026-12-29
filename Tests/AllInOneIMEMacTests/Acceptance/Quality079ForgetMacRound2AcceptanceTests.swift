@@ -34,8 +34,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
         static let afterOn = "Asked by Alex Chen after Remember was on again"
         static let next = "Asked by Alex Chen after the launch"
 
-        /// Remember turned off with the delete failing (the questions' folder read-only), turned on again and saved (the
-        /// delete tried again fails too), the folder writable again; then the process ends as a quit does.
         static func onAgainAfterFailedDelete() {
             F.writeConfig(remember: true)
             F.seed([F.secret])
@@ -54,8 +52,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
             askedAfterOn()
         }
 
-        /// Remember turned off with the delete waiting in the questions' file queue (a write under way), turned on again
-        /// and saved; then the process ends at once (a crash), the delete never run.
         static func onAgainWhileQueuedThenCrash() {
             F.writeConfig(remember: true)
             F.seed([F.secret])
@@ -72,9 +68,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
             _exit(0)
         }
 
-        /// A question asked a moment after Remember was on again (over a second: the file keeps whole seconds), in the
-        /// questions file beside the forgotten one. Written there directly: today's store keeps none while the forget
-        /// isn't done; it stands for what a store keeping questions again, Remember on, would have written.
         static func askedAfterOn() {
             F.pump(1.2)
             let asked = QuestionHistory.Entry(question: afterOn, answer: "An answer from after", date: Date())
@@ -84,8 +77,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
             F.say("afterOnDisk", F.onDisk().contains(afterOn))
         }
 
-        /// The input method launched again: a forget left under way looked at first (`finishForgetAtLaunch`, as
-        /// `runServer` does), then the next question asked, kept as the input method keeps one.
         static func launchAfterOn() {
             F.useTemporaryICloud()
             F.say("rememberBefore", F.rememberSaved())
@@ -103,7 +94,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
             F.say("nextKept", F.pump(3) { F.onDisk().contains(next) })
         }
 
-        /// Launched once more: nothing of it undone.
         static func launchAgain() {
             F.useTemporaryICloud()
             QuestionHistoryStore.finishForgetAtLaunch()
@@ -164,9 +154,6 @@ struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
         typealias F = Forget
         static let stale = "A question a self-test run before left"
 
-        /// The user's: Remember on, iCloud sync on, a question kept; Remember turned off in Settings with the delete
-        /// waiting in the questions' file queue (a write under way) and the switch not saved yet; then the input method
-        /// ends at once (a crash).
         static func userForgetCutShort() {
             F.writeConfig(remember: true, sync: true)
             F.seed([F.secret])
@@ -179,11 +166,8 @@ struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
             _exit(0)
         }
 
-        /// A file's key in `usersFiles`: its path with the links in it followed (the home may be behind /var's).
         static func key(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
 
-        /// Every file in the user's config folder and in the app's data folder (the recent questions, the sync record and
-        /// its mark), by path: what the self-test must leave as it is.
         static func usersFiles() -> [String: Data] {
             let fm = FileManager.default
             var files: [String: Data] = [:]
@@ -198,11 +182,9 @@ struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
             return files
         }
 
-        /// The self-test starts: its setup as SelfTest.run has it, in a folder of its own where a run before left a
-        /// question; then whatever it set going is given its time.
         static func selfTestStarts() {
             let config = Config.userURL
-            let record = QuestionHistoryStore.forgetRecordURL  // beside the user's config: Config.defaultURL is still theirs
+            let record = QuestionHistoryStore.forgetRecordURL
             let mark = ICloudSync.State.defaultURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten")
             F.say("recordBefore", F.exists(record))
             let before = usersFiles()

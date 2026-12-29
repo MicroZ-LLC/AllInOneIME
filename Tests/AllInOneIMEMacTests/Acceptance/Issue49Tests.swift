@@ -138,10 +138,7 @@ enum Issue49Child {
 private enum Issue49Harness {
     static let swift = #"""
 
-// MARK: - Issue #49's child (in place of main.swift's dispatch)
-
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -162,7 +159,6 @@ MainActor.assumeIsolated {
         let interface = arguments[pair], query = arguments[pair + 1]
         config.uiLanguage = interface
         UIText.choice = interface
-        // As the sidebar searches (SettingsWindow: what is typed in its search field, with the window's config).
         let found = SettingsSpot.search(query, trigger: config.commandTrigger, config: config)
         print("FOUND\t\(interface)\t\(query)\t\(found.map(\.rawValue).joined(separator: ","))")
     }

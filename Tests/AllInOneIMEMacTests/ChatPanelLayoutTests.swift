@@ -73,11 +73,8 @@ struct ChatPanelLayoutTests {
     import Foundation
     import ObjectiveC
 
-    /// The rows drawn (`CandidateChatLook.drawRow`), in order, since last emptied.
     @MainActor enum Drawn { static var rows: [Int] = [] }
 
-    /// The parts of the panel's view marked to be drawn again (`setNeedsDisplay(_:)`, which `needsDisplay = true` goes
-    /// through too), since last emptied: recorded by swapping NSView's method for one that notes them, in this program only.
     @MainActor enum Invalidated {
         static var rects: [NSRect] = []
         static func record() {
@@ -91,11 +88,10 @@ struct ChatPanelLayoutTests {
     extension NSView {
         @objc func recordedNeedsDisplay(_ rect: NSRect) {
             if self is CandidateView { MainActor.assumeIsolated { Invalidated.rects.append(rect) } }
-            recordedNeedsDisplay(rect)  // swapped: NSView's own
+            recordedNeedsDisplay(rect)
         }
     }
 
-    /// The chat's own look, the rows it draws recorded (`Drawn`).
     struct RecordingLook: CandidateChatLook {
         let base = ChatPanelLook()
         var labelColumn: CGFloat { base.labelColumn }
@@ -138,8 +134,6 @@ struct ChatPanelLayoutTests {
             }
         }
 
-        /// A round as the presenter makes it: "You" and the question (under the round's name with more than one round),
-        /// "AI" and the answer, the versions: the latest round's numbered, an earlier one's on one line.
         static func round(_ number: Int, of count: Int, versions: [String], answer: String) -> [Row] {
             let latest = number == count, kind: Row.Kind = latest ? .translation : .original
             let asked = PanelModel.ChatLine.question(badge: "You", prefix: "Q: ", round: count > 1 ? "Round \(number)" : nil)
@@ -170,8 +164,6 @@ struct ChatPanelLayoutTests {
             return model
         }
 
-        /// A conversation of `count` rounds without versions, each answer picked by its round's number (the latest's
-        /// `latestLabel`, "" while it comes in), as the presenter makes it.
         static func answers(rounds count: Int, latestLabel: String? = nil) -> PanelModel {
             var rows: [Row] = []
             for number in 1...count {
@@ -212,7 +204,6 @@ struct ChatPanelLayoutTests {
             exit(failures == 0 ? 0 : 1)
         }
 
-        /// 40 rounds: only the rows in view are drawn; laid out again (a key typed), from the sizes kept.
         @MainActor static func drawn() {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
@@ -225,7 +216,6 @@ struct ChatPanelLayoutTests {
             let inView = view.model.rows.indices.filter { view.rowFrame($0)?.intersects(clip) ?? false }
             expect(clip.height > 0 && !Drawn.rows.isEmpty && Set(Drawn.rows) == Set(inView),
                    "only the rows in view drawn: \(Drawn.rows) of \(view.model.rows.count), in view \(inView)")
-            // The current round's answer: its size kept; laid out again with a key typed, from that size.
             let index = (view.model.chat?.current ?? 0) + 1
             let row = view.model.rows[index]
             let key = CandidateView.ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact,
@@ -238,7 +228,6 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// The answers a digit picks show it on a keycap; one no digit picks (the latest coming in) its badge.
         @MainActor static func digits() {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
@@ -258,13 +247,11 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// Where the panel goes: near the top of the main screen.
         @MainActor static var anchor: NSRect {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             return NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
         }
 
-        /// A mouse event of `type` at `point` (the view's), as AppKit makes one for the panel's window.
         @MainActor static func mouse(_ view: CandidateView, _ type: NSEvent.EventType, at point: NSPoint) -> NSEvent? {
             guard let window = view.window else { return nil }
             return NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [],
@@ -272,7 +259,6 @@ struct ChatPanelLayoutTests {
                                       eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
         }
 
-        /// The event handed to the view itself.
         @MainActor static func press(_ view: CandidateView, _ type: NSEvent.EventType, at point: NSPoint) {
             guard let event = mouse(view, type, at: point) else { return expect(false, "no window for \(type)") }
             switch type {
@@ -282,7 +268,6 @@ struct ChatPanelLayoutTests {
             }
         }
 
-        /// What the view tells of clicks and drags: the rows picked, the selections.
         @MainActor final class Told {
             var picked: [Int] = []
             var selected: [ChatTextSelection?] = []
@@ -295,13 +280,11 @@ struct ChatPanelLayoutTests {
             return told
         }
 
-        /// A point on the first line of row `index`'s text, `x` points into it, within the rows shown.
         @MainActor static func point(_ view: CandidateView, row index: Int, x: CGFloat) -> NSPoint {
             let frame = view.rowLayouts[index].textFrame, clip = view.rowsClip ?? view.bounds
             return NSPoint(x: frame.minX + x, y: max(frame.minY, clip.minY + 30) + 8)
         }
 
-        /// A long answer dragged over: laid out once, only its row redrawn, the selection told once, nothing picked.
         @MainActor static func drag() {
             let panel = CandidatePanel()
             let view = panel.view, told = listen(view)
@@ -314,8 +297,6 @@ struct ChatPanelLayoutTests {
             for step in 1...30 { press(view, .leftMouseDragged, at: NSPoint(x: start.x + CGFloat(step) * 6, y: start.y)) }
             expect(CandidateView.chatLayoutsMade <= 1, "laid out once for the press, not on each move: \(CandidateView.chatLayoutsMade)")
             expect(told.selected.isEmpty, "nothing told while dragging: \(told.selected)")
-            // A move: only the row marked to be drawn again (an offscreen window isn't drawn as the screen's are: what a
-            // display of that part draws, `drawsRow`, can't be seen here).
             let row = view.rowLayouts[index].frame
             Invalidated.rects = []
             press(view, .leftMouseDragged, at: NSPoint(x: start.x + 200, y: start.y))
@@ -329,7 +310,6 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// The conversation gone mid-drag (a plain panel in its place, or hidden): the drag goes with it.
         @MainActor static func gone() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -351,7 +331,6 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// Scrolled up with the wheel, the line's selection taken away by a drag's selection: the rows stay.
         @MainActor static func keep() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -422,8 +401,6 @@ struct ChatPanelLayoutTests {
             expect(!panel.view.showsLight, "no light once the panel is hidden")
         }
 
-        /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks
-        /// nothing; a click on version 2 picks it; the panel never key.
         @MainActor static func routed() {
             let panel = CandidatePanel()
             let view = panel.view, told = listen(view)
@@ -449,8 +426,6 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// A conversation of `count` rounds as the presenter makes it in Chinese (`chinese`) or English, its title `title`,
-        /// its button `button` (the presenter's `PanelPresenter.continueButton`).
         static func continuing(_ title: String, chinese: Bool, rounds count: Int, button: PanelModel.Chat.ContinueButton?) -> PanelModel {
             let (you, asked, said) = chinese ? ("你", "问：", "答：") : ("You", "Q: ", "A: ")
             let question = chinese ? "下周二的会改到几点比较好？" : "What time works best for next Tuesday's meeting?"
@@ -471,7 +446,6 @@ struct ChatPanelLayoutTests {
             return model
         }
 
-        /// The button: where it is, a click, VoiceOver's button, the tooltip; none without one. Rendered.
         @MainActor static func continueButton(_ output: URL?) {
             final class Told {
                 var handoff: [Int] = []
@@ -487,7 +461,6 @@ struct ChatPanelLayoutTests {
                                                hint: chinese ? "Claude Code（接着这个会话） · ⌘⏎ 看所有可以接着聊的地方"
                                                    : "Claude Code (this session) · ⌘⏎ for every place to continue")
             }
-            // A Claude model's answer goes on in Claude Code (owner 2026-12-15: the model's maker's CLI).
             let provider = { (chinese: Bool) in
                 PanelModel.Chat.ContinueButton(label: chinese ? "↗ 在 Claude Code 中继续" : "↗ Continue in Claude Code",
                                                accessibilityLabel: chinese ? "在 Claude Code 中继续" : "Continue in Claude Code",
@@ -510,7 +483,6 @@ struct ChatPanelLayoutTests {
                 expect(frame.maxX <= view.bounds.width - CandidateView.Metrics.padding + 0.5 && frame.minX >= header.minX + title + 8,
                        "\(name): at the right end, clear of the title (\(title) wide from \(header.minX)): \(frame) in \(view.bounds)")
                 expect(abs(frame.midY - (header.minY + line / 2)) <= 1.5, "\(name): on the title's line: \(frame) vs \(header)")
-                // A click through the application, as the window server's: the button's, no row picked, the panel not key.
                 (told.handoff, told.picked) = ([], [])
                 for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                     guard let event = mouse(view, type, at: NSPoint(x: frame.midX, y: frame.midY)) else { return expect(false, "no window") }
@@ -518,7 +490,6 @@ struct ChatPanelLayoutTests {
                 }
                 expect(told.handoff == [0] && told.picked.isEmpty, "\(name): a click goes on (handoff 0), picks nothing: \(told.handoff), \(told.picked)")
                 expect(!panel.isKeyWindow && NSApp.keyWindow !== panel, "\(name): the panel never key")
-                // VoiceOver: a button first, its label without the arrow, the hint as its help; pressing it does the same.
                 let element = view.accessibilityChildren()?.first as? NSAccessibilityElement
                 expect(element?.accessibilityRole() == .button && element?.accessibilityLabel() == button.accessibilityLabel
                        && element?.accessibilityHelp() == button.hint, "\(name): VoiceOver's button: \(String(describing: element))")
@@ -528,7 +499,6 @@ struct ChatPanelLayoutTests {
                        "\(name): the tooltip is the hint")
                 render(view, name, to: output)
             }
-            // None: nothing there, a click there picks nothing, no button for VoiceOver.
             panel.show(continuing("Claude · Round 2", chinese: false, rounds: 2, button: nil), anchor: anchor)
             expect(view.continueFrame() == nil, "no button")
             (told.handoff, told.picked) = ([], [])
@@ -542,14 +512,12 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// The panel sized to the current round, the earlier ones above it.
         @MainActor static func sizes(_ output: URL?) {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
             let panel = CandidatePanel()
             let view = panel.view
 
-            // One round: nothing above it, nothing scrolled; the line of input under the rows, above the footer.
             panel.show(chat(rounds: 1), anchor: anchor)
             let lastRow = view.rowFrame(view.model.rows.count - 1) ?? .zero
             expect(view.rowsShift == 0 && view.rowsClip == nil, "one round: nothing above it (\(view.rowsShift))")
@@ -558,27 +526,22 @@ struct ChatPanelLayoutTests {
             let oneHeight = panel.frame.height
             render(view, "chat-round-1", to: output)
 
-            // Three rounds: the panel as tall as the third (about as tall as round 1 alone, plus its start), the rows
-            // moved up by the first two, the current round's start at the top of the rows.
             panel.show(chat(rounds: 3), anchor: anchor)
             let current = view.model.chat?.current ?? 0
             let start = view.rowFrame(current)?.minY ?? -1
             let peek = CandidateView.ChatMetrics.fadeHeight
-            // (Under the fade where the panel has room for it: on a short screen the round alone fills it.)
             let below = start - (view.rowsClip?.minY ?? -100)
             expect(view.rowsShift > 0 && below > -0.5 && below < peek + 0.5,
                    "round 3 at the top of the rows, under the fade, rounds 1 and 2 above (shift \(view.rowsShift), start \(start), rows from \(view.rowsClip?.minY ?? -1))")
             expect(panel.frame.height < oneHeight + 60, "the panel sized to the current round: \(panel.frame.height) vs \(oneHeight) for one round")
             render(view, "chat-round-3", to: output)
 
-            // An earlier round's version highlighted (↑ from version 1): brought into view.
             let earlier = view.model.rows.lastIndex { $0.compact } ?? 0
             panel.show(chat(rounds: 3, highlighted: earlier), anchor: anchor)
             let frame = view.rowFrame(earlier) ?? .zero, clip = view.rowsClip ?? .zero
             expect(frame.minY >= clip.minY + peek - 0.5 && frame.maxY <= clip.maxY + 0.5, "the earlier version highlighted is in view, under the fade: \(frame) in \(clip)")
             render(view, "chat-round-3-earlier", to: output)
 
-            // The wheel moves them; typing brings the current round back.
             panel.show(chat(rounds: 3), anchor: anchor)
             let resting = view.rowsShift
             let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
@@ -588,7 +551,6 @@ struct ChatPanelLayoutTests {
             panel.show(chat(rounds: 3, typed: "shorter"), anchor: anchor)
             expect(scrolled < resting && view.rowsShift == resting, "scrolled up \(resting) → \(scrolled), typing brings it back: \(view.rowsShift)")
 
-            // A very long current round: no taller than the panel gets, its end in view.
             panel.show(chat(rounds: 2, long: true), anchor: anchor)
             expect(view.maxHeight.map { panel.frame.height <= $0 + 1 } ?? false, "a long round: capped at \(view.maxHeight ?? 0): \(panel.frame.height)")
             let end = view.rowFrame(view.model.rows.count - 1) ?? .zero
@@ -597,7 +559,6 @@ struct ChatPanelLayoutTests {
             panel.hide()
         }
 
-        /// The view as PNGs, light and dark, when a folder is given.
         @MainActor static func render(_ shown: CandidateView, _ name: String, to output: URL?) {
             guard let output else { return }
             try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

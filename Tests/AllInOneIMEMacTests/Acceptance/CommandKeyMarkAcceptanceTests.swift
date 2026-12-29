@@ -182,12 +182,6 @@ enum CommandKeyMarkChild {
 
     static let harness = #"""
 
-    // MARK: - CommandKeyMark child (in place of main.swift's dispatch)
-
-    /// A text field of `app`, as its app answers the input method: marked or inserted text goes in place of the
-    /// replacement range given, else of the marked text, else of the selection; the cursor after what went in (marked
-    /// text: where its selection puts it). Each call is kept, with whether it came during the key (`duringKey`).
-    /// `tellsNoRangeWhenEmpty`: empty, it tells no range and reads nothing back (WeChat's empty message box).
     final class MarkField: NSObject, IMKTextInput {
         struct Call {
             var duringKey: Bool
@@ -214,7 +208,6 @@ enum CommandKeyMarkChild {
 
         var markedText: String { marked.map { (text as NSString).substring(with: $0) } ?? "" }
 
-        /// The app types `characters` in place of the selection (or of the marked text).
         func typed(_ characters: String) {
             let at = put(characters, replacing: NSRange(location: NSNotFound, length: 0))
             (marked, selection) = (nil, NSRange(location: at.location + (characters as NSString).length, length: 0))
@@ -297,9 +290,6 @@ enum CommandKeyMarkChild {
             pump(seconds)
         }
 
-        /// A controller of English only, `trigger` the command trigger, the snippet `@bold` (`**{selection}**`) its own
-        /// command; Slack and WeChat told as Chromium or Electron apps (WeChat is: #193), TextEdit not. Slack and
-        /// TextEdit tell no password field; WeChat's Accessibility tells nothing (unknown); secure input is off.
         static func make(trigger: String) {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
                 print("FAIL no input controller")
@@ -324,12 +314,10 @@ enum CommandKeyMarkChild {
             _ = NSApplication.shared
             controller.selectionByAccessibility = false
             controller.chromiumApp = { $0 == slack || $0 == weChat }
-            controller.electronApp = { $0 == slack }  // Slack's tree woken as Slack's is, installed or not
+            controller.electronApp = { $0 == slack }
             AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in nil }
         }
 
-        /// `field` focused: the password field's answer in (`passwordField`: false; nil, WeChat's, Accessibility's
-        /// "can't tell"), English typed.
         static func focus(_ field: MarkField) {
             if field.app == weChat {
                 controller.passwordField = nil
@@ -352,9 +340,6 @@ enum CommandKeyMarkChild {
 
         static let codes: [Character: UInt16] = ["b": 11, "o": 31, "l": 37, "d": 2]
 
-        /// A key into `field` as its app hands it over, then the run loop's next turns: the app types it where the input
-        /// method doesn't take it, and WeChat where it took it and nothing was marked or put in during it. What it did,
-        /// told under `step` (only the last key of a step: its calls are all of the step's).
         static func press(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], into field: MarkField,
                           step: String, from first: Int? = nil, until arrived: () -> Bool = { true }) {
             guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
@@ -400,7 +385,6 @@ enum CommandKeyMarkChild {
             }
         }
 
-        /// "bold" typed into the draft, then Return.
         static func boldThenReturn(into field: MarkField) {
             let first = field.calls.count
             for (index, letter) in "bold".enumerated() {

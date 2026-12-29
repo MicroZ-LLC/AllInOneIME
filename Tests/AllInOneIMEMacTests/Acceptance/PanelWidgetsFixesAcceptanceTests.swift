@@ -237,9 +237,6 @@ private enum FixPanelChild {
 
     static let harness = #"""
 
-// MARK: - PanelWidgetsFixesAcceptanceTests' child (in place of main.swift's dispatch)
-
-/// "key<TAB>pass|fail<TAB>detail" for the test to read.
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     let said = detail().replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
     print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")
@@ -257,17 +254,14 @@ final class Gate { var closed = true }
     NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
 }
 
-/// The menu bar icon's frame over `screen`'s visible frame.
 func anchor(on screen: CGRect) -> CGRect { CGRect(x: screen.maxX - 260, y: screen.maxY, width: 22, height: 24) }
 
-/// The panel's window each time it was ordered in or out, at that moment (`isVisible` observed): visible, how tall.
 final class Orderings {
     var seen: [(visible: Bool, height: CGFloat)] = []
     var observations: [NSKeyValueObservation] = []
 }
 let orderings = Orderings()
 
-/// Dropped down in an invisible, click-through window, "seen" while ordered in; its orderings recorded.
 @MainActor func invisible(_ panel: FloatingPanel) {
     panel.prepareWindow = { window in
         window.alphaValue = 0
@@ -285,7 +279,6 @@ let orderings = Orderings()
     return stand
 }
 
-/// Many reminders and tasks: more than a short screen shows.
 @MainActor func crowded() -> PanelStandIns {
     let crowded = standIns()
     crowded.reminders += (1...14).map {
@@ -308,8 +301,6 @@ let orderings = Orderings()
     return []
 }
 
-/// Dropped down below `anchor`, its window looked at right away and then on every turn of the run loop for `seconds`:
-/// whether it was on screen, and how tall.
 @MainActor func showWatched(_ panel: FloatingPanel, below anchor: CGRect, for seconds: TimeInterval) -> [(visible: Bool, height: CGFloat)] {
     var seen: [(visible: Bool, height: CGFloat)] = []
     func look() {
@@ -329,7 +320,6 @@ let orderings = Orderings()
     return seen
 }
 
-// What VoiceOver finds in the panel's window: SwiftUI's accessibility nodes, asked by name.
 func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
 
 func nodes(_ node: NSObject, depth: Int = 0) -> [NSObject] {
@@ -342,7 +332,6 @@ func said(_ node: NSObject) -> String {
         .compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " ")
 }
 
-/// What it says and where it is on the screen, each node that says something.
 @MainActor func shown(_ panel: FloatingPanel) -> [(text: String, frame: CGRect)] {
     guard let window = panel.window else { return [] }
     return nodes(window).compactMap { node -> (text: String, frame: CGRect)? in
@@ -354,9 +343,6 @@ func said(_ node: NSObject) -> String {
 
 @MainActor func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { views($0) } }
 
-// MARK: 1. The week
-
-/// The Mac set (this child's locale) to start weeks on `expected`.
 @MainActor func systemCalendar(_ expected: Int) {
     let system = Calendar.current
     result("calendar.system", system.firstWeekday == expected,
@@ -373,8 +359,6 @@ func said(_ node: NSObject) -> String {
     let stored = store.stats.snapshot(for: .current).days.first.map { system.component(.weekday, from: $0.date) }
     result("calendar.store", stored == expected, "a store's week starts on \(String(describing: stored))")
 }
-
-// MARK: 5. The height rule
 
 @MainActor func heightRule() {
     var wrong: [String] = []
@@ -397,10 +381,7 @@ func said(_ node: NSObject) -> String {
     result("height.rule", wrong.isEmpty, wrong.prefix(8).joined(separator: "; "))
 }
 
-// MARK: 7. Sized before it's shown
-
 @MainActor func fitBeforeShown() {
-    // Nothing read yet (the reminders and the tasks held): nothing changes its height while it's watched.
     let gate = Gate()
     var holding = standIns().sources
     holding.reminderAccess = {
@@ -416,7 +397,6 @@ func said(_ node: NSObject) -> String {
     orderings.seen = []
     let seen = showWatched(panel, below: anchor(on: realScreen()), for: 1)
     let onScreen = seen.filter(\.visible)
-    // The moment it was ordered in (as it happened); else the first look after `show`.
     let orderedIn = orderings.seen.first { $0.visible }
     let first = (orderedIn ?? onScreen.first)?.height ?? 0
     let settled = panel.window?.frame.height ?? 0
@@ -430,8 +410,6 @@ func said(_ node: NSObject) -> String {
     panel.closeDropDown()
     gate.closed = false
 }
-
-// MARK: 5 and 6 on a short screen
 
 @MainActor func shortScreen() {
     let real = realScreen()
@@ -459,7 +437,6 @@ func said(_ node: NSObject) -> String {
     panel.closeDropDown()
 }
 
-/// Scrolled from one end to the other, the cards move and the refresh button doesn't.
 @MainActor func headerStays(_ panel: FloatingPanel, _ window: NSWindow) {
     func refresh() -> CGRect? { shown(panel).first { $0.text == "Refresh" }?.frame }
     let scrolls = window.contentView.map(views)?.compactMap { $0 as? NSScrollView }
@@ -489,8 +466,7 @@ func said(_ node: NSObject) -> String {
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
-    FloatingPanelView.glass = false  // an offscreen drawing has nothing behind it to blur
-    // As VoiceOver: SwiftUI's accessibility nodes are all there.
+    FloatingPanelView.glass = false
     _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
     switch arguments.first ?? "panel" {
     case "calendar":

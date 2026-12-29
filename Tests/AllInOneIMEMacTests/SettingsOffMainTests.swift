@@ -145,7 +145,6 @@ struct SettingsOffMainTests {
         enum SettingsOffMainChild {
             static func say(_ line: String) { print(line); fflush(stdout) }
 
-            /// Told once per kind: what changed off the main thread, with the thread's stack.
             static let told = NSLock()
             nonisolated(unsafe) static var kinds: Set<String> = []
             static func offMain(_ what: String) {
@@ -178,7 +177,6 @@ struct SettingsOffMainTests {
                 swizzle(#selector(NSWindow.setContentSize(_:)), #selector(NSWindow.offMain_setContentSize(_:)))
                 URLProtocol.registerClass(StubService.self)
                 let keychain = APIKeys.Keychain.inMemory()
-                // A session token as the service gives one ("v1.<payload>.<mac>"), made up.
                 _ = keychain.write(Provider.hosted.rawValue, "v1.eyJzdWIiOiJ0ZXN0LXVzZXIifQ.EXAMPLE", "AllInOneIME Cloud",
                                    HostedService.host ?? "", nil, Date())
                 APIKeys.keychain = keychain
@@ -255,8 +253,6 @@ struct SettingsOffMainTests {
                 }
             }
 
-            /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
-            /// reads nothing, Settings' own window becoming key reads it again.
             @MainActor static func becomingKey(_ model: SettingsModel) {
                 guard let settings = SettingsWindow.shared.window else { return say("FAIL no window") }
                 let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled],
@@ -282,8 +278,6 @@ struct SettingsOffMainTests {
                 say("READ own=\(model.config.typeOutMistakes != before)")
             }
 
-            /// Each model a window observes sent off the main thread (none shown: nothing else sees it), then what the
-            /// input method's log has of each.
             @MainActor static func watched(_ model: SettingsModel) {
                 let started = Date()
                 let marker = "made-up-request-\(UUID().uuidString)"
@@ -374,8 +368,6 @@ struct SettingsOffMainTests {
             }
         }
 
-        /// Every request answered here, a moment later, on the loading thread: the account's (`/me`) as the service answers
-        /// it, anything else with 404. Its path is told, nothing else.
         final class StubService: URLProtocol {
             override class func canInit(with request: URLRequest) -> Bool { true }
             override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

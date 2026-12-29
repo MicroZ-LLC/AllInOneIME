@@ -244,14 +244,10 @@ enum Settings121Child {
 private enum Settings121Harness {
     static let swift = #"""
 
-// MARK: - Settings121MacTests' child (in place of main.swift's dispatch)
-
-// Never the user's keychain: an in-memory one, and the settings look up no keys (as the self-test has it).
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
 MainActor.assumeIsolated {
-    // Never the user's config: the test's home.
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
@@ -260,7 +256,6 @@ MainActor.assumeIsolated {
     func name(_ tone: AIChoiceCard.Tone) -> String { tone == .inUse ? "inUse" : tone == .secondary ? "secondary" : "other" }
     func ids(_ choices: [AIChoice]) -> String { choices.map(\.id).joined(separator: ",") }
 
-    // Every kind of status a card may say.
     let statuses: [(String, AIStatus)] = [
         ("unknown", .unknown), ("signedIn", .signedIn), ("signedOut", .signedOut),
         ("notInstalled", .notInstalled(program: "kiro-cli")), ("cannotStart", .cannotStart),
@@ -272,7 +267,6 @@ MainActor.assumeIsolated {
         ("appleDeviceNotEligible", .apple(.deviceNotEligible)), ("appleNotEnabled", .apple(.appleIntelligenceNotEnabled)),
         ("appleModelNotReady", .apple(.modelNotReady)),
     ]
-    // What the Mac has: nothing set up (a fresh install's cards), everything set up, nothing looked at yet.
     let keyed: [Provider] = [.anthropic, .gemini, .openai]
     let macs: [(String, AIFacts)] = [
         ("unset", AIFacts(sessions: [.claude: .signedOut, .codex: .notInstalled, .antigravity: .cannotStart, .kiro: .notInstalled],
@@ -303,7 +297,6 @@ MainActor.assumeIsolated {
                 config.uiLanguage = interface
                 config.ai = chosen
                 let page = "\(interface)\t\(variant)\t\(chosen.id)"
-                // The page's cards: the grid, with the choices offered (as the page makes it).
                 let offered = AIChoice.groups(apple: facts.apple, keeping: chosen)
                 let grid = AIChoicesGrid(chosen: config.ai, groups: offered, status: { facts.status($0, config: config) }, pick: { _ in }, cancel: {})
                 print("OFFERED\t\(page)\t\(ids(offered.flatMap(\.choices)))")
@@ -322,8 +315,6 @@ MainActor.assumeIsolated {
                 }
             }
         }
-        // As the sidebar searches (SettingsWindow: what is typed in its search field, with the window's config): a fresh
-        // install, Chinese and English as inputs, AllInOneIME Cloud chosen.
         var config = Config.default
         config.setOrder([Language.chinese, .english])
         config.ai = .provider(.hosted)
@@ -334,7 +325,6 @@ MainActor.assumeIsolated {
         }
     }
 
-    // A click on a card: its pick is `SettingsModel.choose` (a model that writes nothing, in the test's home).
     UIText.choice = "en"
     let model = SettingsModel(persists: false)
     for choice in AIChoice.all {
@@ -343,7 +333,6 @@ MainActor.assumeIsolated {
                                  status: { facts.status($0, config: model.config) }, pick: { model.choose($0) }, cancel: {})
         grid.pick(choice)
         print("PICKED\t\(choice.id)\t\(model.config.ai.id)")
-        // The cards as the page shows them now.
         let now = model.config.ai
         let inUse = AIChoice.groups(apple: facts.apple, keeping: now).flatMap(\.choices).filter { card in
             AIChoiceCard.caption(model.aiFacts.status(card, config: model.config), chosen: card == now).tone == .inUse

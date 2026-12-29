@@ -167,8 +167,6 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 
     static let swift = #"""
 
-// MARK: - The child of TerminalPasteStopTests (in place of main.swift's dispatch)
-
 @_silgen_name("pastestop_on_post") func pasteStopOnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 
 let pasteStopCopied = "SECRET"
@@ -176,8 +174,6 @@ let pasteStopCopied = "SECRET"
 signal(SIGTERM, SIG_DFL)
 
 if arguments.first == "source" {
-    // The app the user copied in: its text handed over when read, `delay` seconds after being asked; copied anew at
-    // each SIGUSR1.
     final class PasteStopSource: NSObject, NSPasteboardItemDataProvider {
         let delay: TimeInterval
         init(delay: TimeInterval) { self.delay = delay }
@@ -212,7 +208,6 @@ if arguments.first == "source" {
 
 Platform.current.secrets = .inMemory()
 
-/// A terminal's text field (Terminal): it takes what is inserted, and tells no caret.
 final class PasteStopTerminal: NSObject, IMKTextInput {
     var typed = ""
 
@@ -242,8 +237,6 @@ final class PasteStopTerminal: NSObject, IMKTextInput {
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { NSRect(x: 420, y: 560, width: 1, height: 18) }
 }
 
-/// The general pasteboard, the test's named one; Paste from Other Apps: Allow; the terminal reading it 50 ms after each
-/// ⌘V.
 @MainActor
 enum PasteStopClipboard {
     static var pasteboard: NSPasteboard!
@@ -262,7 +255,7 @@ enum PasteStopClipboard {
         pasteStopOnPost { pointer in
             guard let pointer else { return }
             let event = Unmanaged<CGEvent>.fromOpaque(pointer).takeUnretainedValue()
-            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }  // V
+            guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 9 else { return }
             MainActor.assumeIsolated {
                 PasteStopClipboard.pasteKeys += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -324,7 +317,6 @@ enum PasteStopChild {
         startRound()
     }
 
-    /// The answer typed out, with what the user copied just put on the clipboard (not kept by an earlier round).
     static func startRound() {
         (round, terminal.typed) = (PasteStopRound(), "")
         (PasteStopClipboard.pasteKeys, PasteStopClipboard.terminalGot) = (0, [])
@@ -333,7 +325,6 @@ enum PasteStopChild {
         waitForPaste(until: Date().addingTimeInterval(20))
     }
 
-    /// Until the first line is typed and its line break's paste is keeping what was copied (its app asked for it).
     static func waitForPaste(until deadline: Date) {
         if terminal.typed == firstLine && sourceSaid("ASKED ") > askedBefore {
             stopTyping()
@@ -360,7 +351,6 @@ enum PasteStopChild {
             say("FAIL unknown stop \(stop)")
             exit(2)
         }
-        // The rest's paste kept, read and put back (0.5 s after the read).
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             MainActor.assumeIsolated {
                 round.pasteKeys = PasteStopClipboard.pasteKeys
@@ -372,7 +362,6 @@ enum PasteStopChild {
                     say("REPORT " + String(decoding: try! JSONEncoder().encode(done), as: UTF8.self))
                     exit(0)
                 }
-                // Copied anew, so the next round's paste waits on its app again.
                 let copies = sourceSaid("READY")
                 kill(sourcePID, SIGUSR1)
                 waitForCopy(after: copies, until: Date().addingTimeInterval(10))

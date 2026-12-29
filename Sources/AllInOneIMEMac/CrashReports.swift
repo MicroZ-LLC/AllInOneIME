@@ -7,7 +7,7 @@ public struct CrashReport: Sendable, Equatable {
     public var build: UUID?
 
     public func stack(readBy build: UUID?) -> [String] {
-        self.build == build ? stack : stack.filter { !UnnamedFrame.isOne($0) }
+        build != nil && self.build == build ? stack : stack.filter { !UnnamedFrame.isOne($0) }
     }
 }
 

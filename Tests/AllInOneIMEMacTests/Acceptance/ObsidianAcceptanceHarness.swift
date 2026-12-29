@@ -102,17 +102,16 @@ enum ObsidianChild {
 #include <string.h>
 #include <time.h>
 
-// Accessibility as the child sets it (see ObsidianAcceptanceHarness.swift). Elements are CFStrings.
 static pthread_mutex_t aio_lock = PTHREAD_MUTEX_INITIALIZER;
 static int aio_trusted = 1;
-static CFMutableDictionaryRef aio_values;    // "element\tattribute" -> value
-static CFMutableDictionaryRef aio_sleeping;  // app element -> CFNumber: seconds from the wake to awake (< 0: never)
-static CFMutableDictionaryRef aio_awake_at;  // app element -> CFNumber: the uptime it is awake from
-static CFMutableSetRef aio_manual;           // app elements AXManualAccessibility was set true on
-static CFMutableArrayRef aio_calls;          // "kind|element|attribute|value|main or off"
+static CFMutableDictionaryRef aio_values;
+static CFMutableDictionaryRef aio_sleeping;
+static CFMutableDictionaryRef aio_awake_at;
+static CFMutableSetRef aio_manual;
+static CFMutableArrayRef aio_calls;
 static CFTypeRef aio_hook_element, aio_hook_attribute, aio_hook_to_element, aio_hook_to_attribute, aio_hook_to_value;
-static CFMutableDictionaryRef aio_failing;   // "element\tattribute" -> CFNumber: copies still to fail with CannotComplete (< 0: all)
-static int aio_hook_armed = 0;               // off unless a test arms it: the first copy of one attribute moves another
+static CFMutableDictionaryRef aio_failing;
+static int aio_hook_armed = 0;
 static CFTypeRef aio_nth_element, aio_nth_attribute;
 static CFMutableDictionaryRef aio_nth_sets; static int aio_nth_left = 0;
 void (*aio_after_copy)(CFTypeRef, CFTypeRef) = NULL;
@@ -141,7 +140,6 @@ static CFStringRef aio_key(CFTypeRef element, CFStringRef attribute) {
     return CFStringCreateWithFormat(NULL, NULL, CFSTR("%@\t%@"), element, attribute);
 }
 
-// Under the lock: this copy fails while the element's attribute has failures left.
 static int aio_fails(CFTypeRef element, CFStringRef attribute) {
     CFStringRef key = aio_key(element, attribute);
     CFNumberRef left = CFDictionaryGetValue(aio_failing, key);
@@ -164,7 +162,6 @@ static CFStringRef aio_describe(CFTypeRef value) {
     return CFCopyDescription(value);
 }
 
-// Under the lock.
 static void aio_record(const char *kind, CFTypeRef element, CFStringRef attribute, CFTypeRef value) {
     CFStringRef described = aio_describe(value);
     CFStringRef line = CFStringCreateWithFormat(NULL, NULL, CFSTR("%s|%@|%@|%@|%s"), kind, element ? element : CFSTR("-"),
@@ -174,7 +171,6 @@ static void aio_record(const char *kind, CFTypeRef element, CFStringRef attribut
     CFRelease(described);
 }
 
-// Under the lock: an app's element that sleeps and isn't awake (yet).
 static int aio_asleep(CFTypeRef element) {
     if (!element || !CFDictionaryContainsKey(aio_sleeping, element)) return 0;
     CFNumberRef at = CFDictionaryGetValue(aio_awake_at, element);
@@ -221,7 +217,6 @@ void aio_ax_sleeps(const char *app, double wakeAfter) {
     pthread_mutex_unlock(&aio_lock);
 }
 void aio_ax_trusted(int on) { aio_trusted = on; }
-// Every call so far, a line each (malloc'd: the caller frees it).
 char *aio_ax_calls(void) {
     pthread_mutex_lock(&aio_lock);
     aio_init();
@@ -374,7 +369,6 @@ AXError AXUIElementPerformAction(AXUIElementRef element, CFStringRef action) {
     pthread_mutex_unlock(&aio_lock);
     return kAXErrorSuccess;
 }
-// No observer: an app's notifications aren't the stand-ins' to send.
 AXError AXObserverCreate(pid_t application, AXObserverCallback callback, AXObserverRef *outObserver) {
     if (outObserver) *outObserver = NULL;
     return kAXErrorCannotComplete;
@@ -390,7 +384,6 @@ AXError AXObserverRemoveNotification(AXObserverRef observer, AXUIElementRef elem
     return kAXErrorCannotComplete;
 }
 
-// No key posted, no key tap made.
 void CGEventPost(CGEventTapLocation tap, CGEventRef event) {}
 void CGEventPostToPid(pid_t pid, CGEventRef event) {}
 void CGEventPostToPSN(void *processSerialNumber, CGEventRef event) {}

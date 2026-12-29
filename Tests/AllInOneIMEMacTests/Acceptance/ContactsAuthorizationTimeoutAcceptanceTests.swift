@@ -112,7 +112,6 @@ extension CNContactStore {
         askedLock.unlock()
         print("ASKED true")
         fflush(stdout)
-        // Intentionally never invoke completionHandler: simulates an unanswered permission prompt.
     }
 }
 

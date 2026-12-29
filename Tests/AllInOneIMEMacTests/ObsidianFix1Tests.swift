@@ -161,8 +161,7 @@ enum ObsidianFix1Child {
     }
 
     static let ways = #"""
-/// An Electron app's field as its IMK client is (`ObsField`, wrapped): what is put in goes in a moment later, once the
-/// call has returned (Electron hands it to its page), so right after an insert the field still tells what it had.
+
 final class LateField: NSObject, IMKTextInput {
     let field: ObsField
     init(_ field: ObsField) { self.field = field }
@@ -200,10 +199,8 @@ final class LateField: NSObject, IMKTextInput {
 extension Obs {
     static let weChat = "com.tencent.xinWeChat"
 
-    /// The calls the field got from `from` on, joined.
     static func callsSince(_ from: Int) -> String { field.calls[from...].joined(separator: " | ") }
 
-    /// Results typed out at once, no typos; the keys handed over by the key tap (`atTap`: nothing marked).
     static func typesOut() {
         var config = controller.services.loadSettings()
         (config.typeOut, config.typeOutMistakes) = (true, false)
@@ -214,8 +211,6 @@ extension Obs {
         controller.atTap = true
     }
 
-    /// `hello` selected and told through IMK unreadable, Obsidian's tree asleep for good (no selection read anywhere),
-    /// results typed out (`typesOut`); "~bold" and ⏎.
     static func typeOut() {
         obsSleeps(app, -1)
         selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
@@ -234,10 +229,6 @@ extension Obs {
         say("logInsertedAtTheCaret", logLines().contains { $0.contains("inserted at the caret, selection not told") })
     }
 
-    /// `hello` selected in "hello world", told through IMK unreadable, Obsidian's tree awake: its element tells `hello`
-    /// selected (`told`) or no element (none read). What is put in goes in a moment later (`LateField`), results typed
-    /// out (`typesOut`). "~bold" ⏎ typed with no run loop turn between the keys: the selection read after "~" (answered
-    /// on the main queue) is still to come at ⏎, which is parked for it.
     static func parked(told: Bool) {
         if told {
             focus("obsidian-note", in: app, pid: pid)
@@ -267,8 +258,6 @@ extension Obs {
         say("logInsertedAtTheCaret", logs.contains { $0.contains("inserted at the caret, selection not told") })
     }
 
-    /// The tree woken as the field took the focus (the password field's read), telling no element; the "@" read a while
-    /// later timed. WeChat's and Obsidian's ways asked of the controller.
     static func awakeNoElement() {
         selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
         pump(0.3)
@@ -291,7 +280,6 @@ extension Obs {
         say("untoldEndElectron", controller.untoldSelectionEnd(in: electronField, key: true).map(ObsField.shown) ?? "nil")
     }
 
-    /// A draft typed in Obsidian's field, left and back (`meanwhile`), the controller made first (`setUp` after that).
     static func keptDraft(setUp: () -> Void = {}, meanwhile: () -> Void = {}) {
         make()
         setUp()
@@ -306,7 +294,6 @@ extension Obs {
         obsTrusted(1)
         switch way {
         case "slack-empty":
-            // Slack's empty message box: "\n", all of it selected, told through IMK and read back.
             selectionField(app: electron, tells: .readable, passwordField: .some(false))
             (field.text, field.selection) = ("\n", NSRange(location: 0, length: 1))
             bold()
@@ -317,8 +304,6 @@ extension Obs {
         case "parked-told", "parked-untold":
             parked(told: way == "parked-told")
         case "other-app-sys", "own-app-sys":
-            // #362: the system-wide focus is the focused application's own answer, so a field of Obsidian's process told
-            // system-wide is told by its own element too: its tree is awake there (asleep, nothing could tell it).
             if way == "other-app-sys" { obsSleeps(app, -1) }
             focus("sys-field", in: "sys", role: "AXTextArea", pid: way == "own-app-sys" ? pid : 1)
             selected("hello", at: NSRange(location: 0, length: 5), in: "sys-field")
@@ -332,7 +317,6 @@ extension Obs {
             focus("page", in: app, role: "AXWebArea", pid: pid)
             keptDraft()
         case "kept-element-no-field", "kept-no-element":
-            // An element told whose field can't be told (a subrole read that failed), or none at all, each time.
             let told = way == "kept-element-no-field"
             keptDraft(setUp: { DraftKeeper.shared.readers.fieldIdentity = { _ in FieldRead(field: nil, told: told) } })
         default:

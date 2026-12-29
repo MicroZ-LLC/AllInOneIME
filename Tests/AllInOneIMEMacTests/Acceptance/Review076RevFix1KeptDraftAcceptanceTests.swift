@@ -239,7 +239,6 @@ enum RF1 {
     static var panel: Bool { CandidatePanel.shared.isShowing }
     static var restored: Bool { !controller.session.keepsDraft && controller.composer.isComposing && panel }
 
-    /// "<identities>:<app>:<ax>": identities nil (none told both times), same ("A" both), other ("A", then "B").
     static func leaveAndReturn(_ identities: String, app: String, ax: Bool) {
         revfix1SetAX(ax ? 1 : 0)
         make()
@@ -268,7 +267,7 @@ enum RF1 {
         first.deactivateServer(firstField)
         say("keptOnLeave", first.session.keepsDraft)
         let other = second()
-        element.set(nil)  // Accessibility tells no element in the other app
+        element.set(nil)
         other.activateServer(secondField)
         pump(0.3)
         say("keptAfterSettle", first.session.keepsDraft)

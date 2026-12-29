@@ -81,7 +81,6 @@ private enum PanelHeightChild {
     import AppKit
     import Foundation
 
-    /// English mode's engine: librime in its ASCII mode, so every key of a command's text goes into the draft.
     final class EnglishMode: PinyinEngine {
         func processKey(_ keycode: Int32, mask: Int32) -> Bool { false }
         func takeCommit() -> String? { nil }
@@ -100,13 +99,10 @@ private enum PanelHeightChild {
             if !condition { failures += 1; print("FAIL: \(message())") }
         }
 
-        /// A paragraph as one is pasted into `@improve` (about 300 characters), and what the AI answers for it: three
-        /// English versions and the three default rewrites (润色, 简洁, 正式), each as long.
         static let paragraph = String(repeating: "这周我们把新版本的输入法交给了更多的同事试用，大家普遍觉得候选词更准了，但是在长句子里切换中英文的时候还是会卡一下，有时候候选框会挡住正在输入的那一行文字。", count: 4)
         static let version = String(repeating: "This week we gave the new version of the input method to more colleagues to try, and most of them felt that the candidates are more accurate, but switching between Chinese and English in long sentences still stalls a little. ", count: 3)
         static let rewrite = String(repeating: "本周新版输入法已交给更多同事试用，普遍反馈候选词更加准确；不过在长句中切换中英文时仍有短暂卡顿，候选框偶尔会遮住正在输入的文字。", count: 4)
 
-        /// "@improve " and the paragraph typed in English mode, ⏎, its results in: the panel the session shows for them.
         static func improved() -> PanelModel? {
             let c = Composer(engine: EnglishMode(), voiceEnabled: false, actionKey: .enter)
             c.setInputMode(.english)
@@ -126,7 +122,6 @@ private enum PanelHeightChild {
                 print("not started: \(started)")
                 return nil
             }
-            // Each line its own (the same text twice is shown once).
             let result = ConversionResult(
                 versions: ["In short: ", "To sum up: ", "Update: "].map { CandidateLine($0 + version) },
                 rewrites: zip(RewriteStyle.defaultNames, ["总的来说，", "简单说，", "现汇报如下："]).map {
@@ -147,7 +142,6 @@ private enum PanelHeightChild {
                 panel.show(model, anchor: caret)
                 let frame = panel.frame
                 let screen = CandidatePanel.screen(for: caret)?.visibleFrame ?? main
-                // The footer's top on the screen (the view's y goes down from the panel's top).
                 let footerTop = frame.maxY - panel.view.footerY
                 print("\(name): the panel \(frame) on the screen's \(screen); the footer's top at y \(footerTop)")
                 expect(frame.height <= screen.height,

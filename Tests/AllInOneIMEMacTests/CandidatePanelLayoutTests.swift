@@ -163,8 +163,6 @@ private enum LayoutChild {
         typealias Row = PanelModel.Row
         typealias Spans = [Int: ClosedRange<CGFloat>]
 
-        /// One @'s rows for 你好 as the presenter makes them (no numbers, an icon each, the command dimmed on the right),
-        /// seven of more (the list scrolls), while "nihao" is composed: its candidates on a line of their own.
         static var composing: PanelModel {
             func row(_ text: String, _ command: Command) -> Row {
                 Row(label: "", text: text, comment: "@" + command.name, kind: .candidate, icon: IconToken.command(command))
@@ -177,7 +175,6 @@ private enum LayoutChild {
                 detail: "1–7 / 9")
         }
 
-        /// The same once 你好 is picked: no line of candidates.
         static var picked: PanelModel {
             var model = composing
             model.candidates = nil
@@ -186,12 +183,10 @@ private enum LayoutChild {
         }
 
         static var screen: NSRect { NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900) }
-        /// A caret's line high on the screen (room below it), and one near its bottom (none: the panel goes above).
         static var high: NSRect { NSRect(x: screen.midX, y: screen.maxY - 150, width: 1, height: 20) }
         static var low: NSRect { NSRect(x: screen.midX, y: screen.minY + 40, width: 1, height: 20) }
         static let gap: CGFloat = 4
 
-        /// How far the candidates' line takes: its text and the space around it.
         static func room(_ line: NSRect) -> CGFloat { line.height + 2 * CandidateView.Metrics.rowInsetY }
 
         static func event(_ type: NSEvent.EventType, _ panel: CandidatePanel, at point: NSPoint) -> NSEvent {
@@ -199,13 +194,11 @@ private enum LayoutChild {
                                windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         }
 
-        /// The row the pointer at `point` (the view's, from its top) highlights.
         static func hovered(_ panel: CandidatePanel, at point: NSPoint) -> Int? {
             panel.view.mouseMoved(with: event(.mouseMoved, panel, at: point))
             return panel.view.hovered
         }
 
-        /// What a click at `point` picks.
         static func click(_ panel: CandidatePanel, at point: NSPoint) -> [Int] {
             var picked: [Int] = []
             panel.take(by: panel, .init(select: { picked.append($0) }, delete: nil, scroll: nil, chip: nil, handoff: nil))
@@ -213,7 +206,6 @@ private enum LayoutChild {
             return picked
         }
 
-        /// Where each row is, from the top of the panel: what the pointer highlights, moved down it a point at a time.
         static func spans(_ panel: CandidatePanel) -> Spans {
             var rows: Spans = [:]
             let view = panel.view
@@ -237,8 +229,6 @@ private enum LayoutChild {
             expect(panel.shows(view.model, anchor: anchor), "\(what): shown as it would be placed again")
         }
 
-        /// The panel on `side` of the caret at `anchor`, not over it, its rows all there one under the other, and the
-        /// candidates' line (if any) at the top, right under the text typed, on either side. The rows.
         @discardableResult
         static func placed(_ panel: CandidatePanel, at anchor: NSRect, _ side: CandidatePanel.Side, _ what: String) -> Spans {
             stands(panel, at: anchor, side, what)
@@ -274,7 +264,6 @@ private enum LayoutChild {
                 return expect(false, "the rows and the candidates' line are drawn")
             }
 
-            // A click on a row picks that row; the pointer over the candidates highlights nothing, and a click there picks nothing.
             let x = view.bounds.midX
             for (index, row) in rows {
                 expect(click(panel, at: NSPoint(x: x, y: (row.lowerBound + row.upperBound) / 2)) == [index], "a click on row \(index) picks it")
@@ -282,7 +271,6 @@ private enum LayoutChild {
             expect(hovered(panel, at: NSPoint(x: x, y: line.midY)) == nil, "the pointer over the candidates highlights no row")
             expect(click(panel, at: NSPoint(x: x, y: line.midY)).isEmpty, "a click on the candidates picks no row")
 
-            // The wheel over the candidates' line moves the list as anywhere on the panel.
             var steps: [Int] = []
             panel.take(by: panel, .init(select: nil, delete: nil, scroll: { steps.append($0) }, chip: nil, handoff: nil))
             let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
@@ -292,8 +280,6 @@ private enum LayoutChild {
                 expect(steps.count == 1 && steps[0] != 0, "the wheel moves the list: \(steps)")
             }
 
-            // Pinyin picked: the line goes, the panel shorter by it only, on the same side, the rows up by the line in it,
-            // all together. Below the caret its top stays under the caret; above it its bottom stays at the caret.
             panel.show(picked, anchor: anchor)
             expect(view.candidatesFrame == nil, "no candidates' line without pinyin")
             let after = placed(panel, at: anchor, side, "pinyin picked"), shorter = frame.height - panel.frame.height
@@ -309,13 +295,11 @@ private enum LayoutChild {
                 expect(click(panel, at: NSPoint(x: x, y: (row.lowerBound + row.upperBound) / 2)) == [index], "still: a click on row \(index) picks it")
             }
 
-            // Pinyin again: as it was.
             panel.show(model, anchor: anchor)
             expect(panel.frame == frame && spans(panel) == rows && view.candidatesFrame == line, "the same panel again: \(panel.frame) / \(frame)")
             panel.hide()
         }
 
-        /// With text selected, its line (the header) stays just above the rows: the candidates' line, the header, the rows.
         static func selection() {
             for side in [CandidatePanel.Side.below, .above] {
                 let anchor = side == .above ? low : high
@@ -332,7 +316,6 @@ private enum LayoutChild {
                 expect(header.maxY < first.lowerBound && first.lowerBound - header.maxY <= 2 * CandidateView.Metrics.rowInsetY + 1,
                        "\(side): the header just above the first row: \(header), \(first)")
                 expect(line.maxY < header.minY, "\(side): the candidates' line above the header: \(line), \(header)")
-                // Picked: the header and the rows as they were, but for the line.
                 panel.show(picked.with(header: model.header), anchor: anchor)
                 let shift = -room(line)
                 expect(view.headerFrame == header.offsetBy(dx: 0, dy: shift), "\(side): the header moves with the rows: \(String(describing: view.headerFrame))")
@@ -341,10 +324,6 @@ private enum LayoutChild {
             }
         }
 
-        /// A line with room under it for the panel without the candidates' line, not with it: the line puts it above, and
-        /// while typing on that line it stays there (pinyin picked, typed again, the caret moving along the line), its
-        /// bottom at the caret, instead of flipping with each key. On another line, or once it has hidden, where it goes is
-        /// decided again.
         static func steady() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -369,22 +348,18 @@ private enum LayoutChild {
                 expect(panel.frame.minY == bottom, "key \(key + 1): its bottom stays at the caret: \(panel.frame)")
                 expect(view.candidatesFrame == nil || view.candidatesFrame!.maxY <= view.footerY, "key \(key + 1): the candidates' line above the footer")
             }
-            // The caret further along the line (the pinyin typed before it): still above.
             let further = line.offsetBy(dx: 30, dy: 0)
             panel.show(composing, anchor: further)
             placed(panel, at: further, .above, "the caret further along the line")
-            // On another line, higher, with room under it: below.
             let higher = line.offsetBy(dx: 0, dy: tall + 40)
             panel.show(composing, anchor: higher)
             placed(panel, at: higher, .below, "another line, with room under it")
-            // Hidden, then up again on the first line: below, where the rows alone fit, as at first.
             panel.hide()
             panel.show(picked, anchor: line)
             placed(panel, at: line, .below, "up again after hiding")
             expect(panel.frame == belowFrame, "as at first: \(panel.frame) / \(belowFrame)")
             panel.hide()
 
-            // Too tall for either side: the side with more room (then moved onto the screen).
             let huge = NSSize(width: 300, height: screen.height)
             expect(CandidatePanel.placement(for: huge, anchor: low).side == .above, "too tall: above a caret near the bottom")
             expect(CandidatePanel.placement(for: huge, anchor: high).side == .below, "too tall: below a caret near the top")
@@ -419,14 +394,11 @@ private enum LayoutChild {
             panel.hide()
         }
 
-        /// Rows one under another, each on its number's keycap, the first highlighted, a footer; `pending` more on their way.
         static func column(_ texts: [String], pending: Int = 0) -> PanelModel {
             PanelModel(rows: texts.enumerated().map { Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate) },
                        highlighted: 0, footer: "⏎ do it · ↑↓ choose", pending: pending)
         }
 
-        /// The same candidates side by side (`PanelModel.horizontal`), as pinyin shows them in a row, without the footer:
-        /// as wide as they are.
         static func inARow(_ texts: [String]) -> PanelModel {
             var model = column(texts)
             model.horizontal = true
@@ -434,21 +406,17 @@ private enum LayoutChild {
             return model
         }
 
-        /// How big `model` is laid out on its own: in a panel that has never shown.
         static func natural(_ model: PanelModel) -> NSSize {
             let view = CandidateView()
             view.model = model
             return view.contentSize
         }
 
-        /// The panel shows `model` at `size`, laid out at that size itself (not only its window).
         static func shown(_ panel: CandidatePanel, _ size: NSSize, _ what: String) {
             expect(panel.frame.size == size && panel.view.contentSize == size && panel.view.bounds.size == size,
                    "\(what): \(size) (window \(panel.frame.size), laid out \(panel.view.contentSize), view \(panel.view.bounds.size))")
         }
 
-        /// Every row reaches the panel's right side, as at a natural width: the pointer just inside it is on the row, just
-        /// past it (in the padding) on none.
         static func across(_ panel: CandidatePanel, _ what: String) {
             let right = panel.view.bounds.width - CandidateView.Metrics.padding
             let rows = spans(panel)
@@ -462,8 +430,6 @@ private enum LayoutChild {
             }
         }
 
-        /// The owner's example: `@` needs a little, `@t` more, `@tr` and `@tra` less: the panel stays as wide as at `@t`,
-        /// its height following the rows, its rows across all of it, until it hides; the next `@` starts at its own width.
         static func width() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -493,14 +459,12 @@ private enum LayoutChild {
             across(panel, "kept, one row")
             expect(panel.frame.minX == first.minX && panel.frame.maxY == first.maxY, "no sideways jump, its top under the caret: \(panel.frame)")
 
-            // Hidden (Esc, a pick), then up again: as wide as its rows need.
             panel.hide()
             panel.show(short, anchor: anchor)
             shown(panel, shortSize, "up again after hiding")
             expect(panel.frame == first, "as at first: \(panel.frame) / \(first)")
             across(panel, "up again")
 
-            // The rows on their way: their bars as long for the kept width as for a natural one.
             let waiting = column(["你好"], pending: 2)
             func bars() -> CGFloat? { view.subviews.first?.frame.width }
             panel.hide()
@@ -519,7 +483,6 @@ private enum LayoutChild {
                 expect(false, "the bars of the rows on their way are drawn")
             }
 
-            // One @'s rows with pinyin being composed: the candidates' line shorter, the panel as wide.
             panel.hide()
             panel.show(composing, anchor: anchor)
             let wide = natural(composing)
@@ -536,7 +499,6 @@ private enum LayoutChild {
             across(panel, "one @, kept")
             panel.hide()
 
-            // Near the screen's right edge: placed as any panel that wide (moved left onto the screen), not past it.
             let edge = NSRect(x: screen.maxX - 60, y: high.minY, width: 1, height: 20)
             panel.show(short, anchor: edge)
             panel.show(long, anchor: edge)
@@ -547,8 +509,6 @@ private enum LayoutChild {
             panel.hide()
         }
 
-        /// The pinyin candidates in a row: a longer line widens the panel, a shorter one leaves it as wide (its height the
-        /// line's), the candidates where they were; once hidden, as wide as its candidates need.
         static func row() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -578,9 +538,6 @@ private enum LayoutChild {
             panel.hide()
         }
 
-        /// An @question conversation as the presenter makes it (0.7.8: drawn as a chat, `PanelModel.chat`): `rounds` rounds,
-        /// "You" and the question (under the round's name), "AI" and the answer (picked by its round's number), the panel
-        /// sized to the latest round, the next question's line at the bottom, selected (no row highlighted).
         static func chat(rounds: Int) -> PanelModel {
             var rows: [Row] = []
             for round in 1...rounds {
@@ -597,7 +554,6 @@ private enum LayoutChild {
             return model
         }
 
-        /// The same while its next question's pinyin is composed: the rows as they were, the candidates on a line of their own.
         static func asking(_ chat: PanelModel) -> PanelModel {
             var model = chat
             model.input = PanelModel.Input(text: "nihao", caret: 5)
@@ -608,10 +564,6 @@ private enum LayoutChild {
             return model
         }
 
-        /// A conversation (drawn as a chat, as it ships) while its next question's pinyin is composed, on either side of
-        /// the caret: its rows stay where they are, the candidates' line under its next question's line, just above the
-        /// footer, on either side (the owner's mock-up, 0.7.8); the panel keeps its side, its edge at the caret and its
-        /// left, never narrower. One much longer than the panel is tall is as tall as its latest round, which is in view.
         static func conversation() {
             for side in [CandidatePanel.Side.below, .above] {
                 let anchor = side == .above ? low : high
@@ -634,20 +586,16 @@ private enum LayoutChild {
                 expect(side == .below ? panel.frame.maxY == frame.maxY : panel.frame.minY == frame.minY,
                        "\(side): its edge stays at the caret: \(panel.frame) / \(frame)")
                 expect(spans(panel) == rows, "\(side): the rows where they were: \(spans(panel)) / \(rows)")
-                // The pinyin picked: the line goes, the rows as at first.
                 panel.show(plain, anchor: anchor)
                 expect(view.candidatesFrame == nil && spans(panel) == rows && panel.frame.minX == frame.minX, "\(side): the rows as at first")
                 panel.hide()
 
-                // A long conversation: as tall as its latest round, no taller than the panel gets; with the line too, its
-                // latest answer in view.
                 let long = chat(rounds: 40)
                 panel.show(long, anchor: anchor)
                 let tall = panel.frame
                 expect(view.maxHeight.map { tall.height <= $0 + 1 } ?? false && tall.height < frame.height + 60,
                        "\(side): as tall as its latest round: \(tall) / two rounds \(frame)")
                 panel.show(asking(long), anchor: anchor)
-                // (Wider only if the candidates' line needs it: a panel that shows only widens.)
                 expect(panel.frame.minX == tall.minX && panel.frame.width >= tall.width
                        && (side == .below ? panel.frame.maxY == tall.maxY : panel.frame.minY == tall.minY),
                        "\(side): a long conversation keeps its place: \(panel.frame) / \(tall)")
@@ -665,9 +613,6 @@ private enum LayoutChild {
     }
 
     extension Layout {
-        /// Where an @question conversation can go on, on top: its title, then each choice its key on a small keycap (the
-        /// footer's) and its name, three a line with five, all above the rows. The pointer over one highlights it and no
-        /// row; a click on it goes on there by its place, as its ⌘digit would, and picks no row.
         static func handoff() {
             let panel = CandidatePanel()
             let view = panel.view
@@ -699,7 +644,6 @@ private enum LayoutChild {
                 view.mouseDown(with: event(.leftMouseDown, panel, at: point))
                 expect(digits == [digit] && picked.isEmpty, "a click on ⌥\(digit) goes on there, no row picked: \(digits) \(picked)")
             }
-            // Gone again (Esc): nothing of them left to click, the answers still are.
             panel.show(chat(rounds: 2), anchor: high)
             expect(view.handoffTargets.isEmpty && spans(panel)[3] != nil, "without them, the answers as before")
             panel.hide()
@@ -707,8 +651,6 @@ private enum LayoutChild {
     }
 
     extension Layout {
-        /// The pinyin line "d w z d w da", its caret at `caret` (nil: not drawn), over the candidates in a row: clicks a
-        /// point right of each boundary, past either end and on a candidate, and says what each was taken for.
         static func caret() {
             for caret in [12, 5, nil] {
                 let panel = CandidatePanel()
@@ -720,7 +662,6 @@ private enum LayoutChild {
                 var carets: [Int] = [], picked: [Int] = []
                 panel.take(by: panel, .init(select: { picked.append($0) }, delete: nil, scroll: nil, chip: nil, handoff: nil,
                                             caret: { carets.append($0) }))
-                // The line as drawn (`CandidateView.inputLine`: the caret narrowed to its stroke), from the panel's padding.
                 let left = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX
                 let y = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 8
                 func x(_ k: Int) -> CGFloat {
@@ -728,7 +669,6 @@ private enum LayoutChild {
                     if let caret, k > caret { drawn.insert("▏", at: drawn.index(drawn.startIndex, offsetBy: caret)) }
                     return left + CandidateView.inputLine(drawn).size().width
                 }
-                // The caret drawn is no wider than its stroke and a little room: the letter after it close by.
                 if let caret { expect(x(caret + 1) - x(caret) < CandidateView.inputLine(String(text.dropFirst(caret).prefix(1))).size().width + 4, "a narrow caret") }
                 for k in [0, 1, 3, 5, 6, 11, 12] {
                     carets = []
@@ -748,8 +688,6 @@ private enum LayoutChild {
     }
 
     extension Layout {
-        /// 20 syllables of pinyin, wider than the line's box: it wraps after the last word that fits (with its space).
-        /// Clicks just right of boundaries on the second line and on the first, and right of the first line's end.
         static func caretWrapped() {
             let text = "wo jin tian xia wu yao qu chao shi mai yi xie dong xi ran hou hui jia zuo fan"
             for caret in [text.count, 30] {
@@ -762,7 +700,6 @@ private enum LayoutChild {
                 panel.take(by: panel, .init(select: nil, delete: nil, scroll: nil, chip: nil, handoff: nil, caret: { carets.append($0) }))
                 let drawn = String(text.prefix(caret)) + "▏" + String(text.dropFirst(caret))
                 func width(_ part: String) -> CGFloat { CandidateView.inputLine(part).size().width }
-                // The characters on the first line, its last space too: the most whole words that fit in the box.
                 var first = 0
                 for words in 1...20 {
                     let line = drawn.split(separator: " ").prefix(words).joined(separator: " ")
@@ -774,7 +711,6 @@ private enum LayoutChild {
                 let left = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX
                 let top = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY
                 let height = CandidateView.inputLine("w").size().height
-                // A boundary of the line drawn (its "▏" left out) as one of the text's.
                 func boundary(_ drawnIndex: Int) -> Int { drawnIndex > caret ? drawnIndex - 1 : drawnIndex }
                 for k in [0, 1, 4, 10, 25, secondLine.count - 1] where k < secondLine.count && !secondLine.prefix(k).hasSuffix("▏") {
                     carets = []
@@ -787,7 +723,6 @@ private enum LayoutChild {
                     view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: left + width(String(firstLine.prefix(k))) + 1, y: top + height / 2)))
                     expect(carets == [boundary(k)], "caret \(caret): the first line at \(k): \(carets)")
                 }
-                // Right of the first line's end, under the box's edge: where it wraps (after its last letter or its space).
                 carets = []
                 view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: left + CandidateView.Metrics.maxTextWidth - 2, y: top + height / 2)))
                 expect(carets.count == 1 && [boundary(first - 1), boundary(first)].contains(carets[0]), "caret \(caret): right of the first line: \(carets)")
@@ -800,7 +735,6 @@ private enum LayoutChild {
     }
 
     extension Layout {
-        /// The key hints off: a footer of only its detail ("1–7 / 9") laid out and drawn, as tall as with its keys.
         static func detail() {
             var paged = column(["one", "two", "three"])
             paged.detail = "1–7 / 9"
@@ -818,16 +752,12 @@ private enum LayoutChild {
     }
 
     extension Layout {
-        /// A list of `count` rows, each a few lines long, under a title, with a footer, `highlighted` chosen.
         static func long(_ count: Int, highlighted: Int) -> PanelModel {
             let text = String(repeating: "A long line that wraps onto a few lines of the panel, as an @improve result does. ", count: 4)
             return PanelModel(rows: (0..<count).map { Row(label: "\($0 % 10)", text: "\($0) " + text, kind: .translation) },
                               highlighted: highlighted, header: ["The title"], footer: "⏎ do it · ↑↓ choose · Esc as typed")
         }
 
-        /// A vertical list taller than the screen: the panel no taller than the screen less its margins, on it on either
-        /// side of the caret, the title and the footer in it; the highlighted row wholly in view as ↑↓ move it down to
-        /// the last and up to the first, the rows moving by as little as that takes. One that fits is laid out as before.
         static func tall() {
             let margin = CandidateView.Metrics.screenMargin
             for anchor in [high, low] {
@@ -848,20 +778,17 @@ private enum LayoutChild {
                     expect(panel.frame == frame, "the panel stays put with row \(index): \(panel.frame) / \(frame)")
                 }
                 expect(shifts.first == 0 && shifts[39] > 0 && shifts.last == 0, "down to the last and back up to the first: \(shifts)")
-                // ↓ from the first row moves nothing until a row is past the bottom; the rows then move by about a row.
                 let steps = zip(shifts, shifts.dropFirst()).map { $1 - $0 }
                 expect(steps.allSatisfy { abs($0) <= 120 }, "the rows move a row at a time: \(steps)")
                 expect(shifts[1] == 0, "the second row was in view already: \(shifts)")
                 panel.hide()
             }
-            // One that fits: the screen's height changes nothing.
             let view = CandidateView()
             view.model = long(3, highlighted: 2)
             let free = (view.contentSize, view.rowFrame(2), view.footerY)
             view.screenHeight = screen.height
             expect(view.contentSize == free.0 && view.rowFrame(2) == free.1 && view.footerY == free.2 && view.rowsShift == 0,
                    "a list that fits as before: \(view.contentSize) / \(free.0)")
-            // A short screen: no taller than it, the highlighted row in view.
             view.screenHeight = 300
             expect(view.contentSize.height <= 300 - 2 * margin && view.contentSize.height < free.0.height,
                    "no taller than a short screen: \(view.contentSize)")
@@ -914,7 +841,6 @@ private enum LayoutChild {
     extension Layout {
         static func near(_ a: [CGFloat], _ b: [CGFloat]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-6 } }
 
-        /// Where a status line of `text` alone has its baseline, from its top: as it is with the mark's room before it.
         static func baseline(_ text: String) -> CGFloat {
             let storage = NSTextStorage(string: text, attributes: [.font: CandidateView.Fonts.status])
             let layout = NSLayoutManager(), container = NSTextContainer(size: NSSize(width: 1000, height: 1000))
@@ -924,14 +850,6 @@ private enum LayoutChild {
             return layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + layout.location(forGlyphAt: 0).y
         }
 
-        /// Voice input's sound bars. Listening: at the rhythm's start (phase 0) the first bar at 45 % of its height and
-        /// each next one further up (it is where the one before was 0.15 s earlier), all between 45 % and full height,
-        /// the rhythm 1.1 s long; following the loudness, silence low and still (30 %), loud near full height. Recognizing:
-        /// still at 45 %. Reduce Motion: still at full height. At 2× and the status's 13 points: each bar 4 pixels wide, 2
-        /// apart, its sides on whole pixels, all centered on one pixel line, as tall as the profile (6, 13, 19, 11, 5)
-        /// says, the tallest 14 points (the text's size and a point more). On the panel: over the status line's room for
-        /// them, centered on the middle of the text's capitals, the line no taller for them (in Chinese as in English),
-        /// moving only while the panel shows, gone once voice is over.
         static func bars() {
             let start = VoiceBars.shares(listening: true, time: 0)
             expect(abs(start[0] - 0.45) < 1e-6 && zip(start, start.dropFirst()).allSatisfy { $0 < $1 }, "phase 0: \(start)")
@@ -1213,7 +1131,6 @@ private enum LayoutChild {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.prohibited)
-            // A conversation as it ships (review of 0.7.8): drawn as a chat, as the input method sets it.
             CandidateView.chatLook = ChatPanelLook()
             switch scenario {
             case "below": Layout.run(above: false)

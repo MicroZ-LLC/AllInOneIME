@@ -153,8 +153,6 @@ enum ReviewUI076Process {
 private enum ReviewUI076AppHarness {
     static let swift = #"""
 
-// MARK: - ReviewUI076AcceptanceTests child (in place of main.swift's dispatch)
-
 struct StubAppleModel: AppleModelBackend {
     var availability: AppleModelAvailability
     var contextSize: Int { 4096 }
@@ -295,8 +293,6 @@ enum ReviewUI076Child {
         UserDefaults(suiteName: home.appendingPathComponent("defaults-\(UUID().uuidString)").path) ?? .standard
     }
 
-    // MARK: Item 21 — Input menu language links & SettingsSpot.page
-
     static func checkItem21(home: URL) {
         emit("21_OUTPUT_PAGE", SettingsSpot.outputLanguages.page.rawValue)
         emit("21_INPUT_PAGE", SettingsSpot.inputLanguages.page.rawValue)
@@ -338,7 +334,6 @@ enum ReviewUI076Child {
             }
         }
 
-        // Exercise showPreferences(_:) end-to-end with the menu items produced by makeMenu().
         var config = Config.default
         config.uiLanguage = "en"
         writeConfig(config, to: url)
@@ -364,8 +359,6 @@ enum ReviewUI076Child {
         }
     }
 
-    // MARK: Item 22 — Start step 3 (connect an AI, since 0.7.7's Permissions) UI & StartModel.aiReady transitions
-
     static func checkItem22(home: URL) {
         emit("22_GOOGLE_ENABLED", HostedService.googleEnabled ? "1" : "0")
         let ours = InputSourceRegistrar.sourceID
@@ -380,8 +373,8 @@ enum ReviewUI076Child {
             writeConfig(config, to: url)
             UIText.choice = lang
             let model = StartModel(defaults: freshDefaults(in: home), ourSourceID: ours)
-            model.start(currentSourceID: ours) // step 2, Permissions
-            model.permissionsDone() // step 3, connect an AI
+            model.start(currentSourceID: ours)
+            model.permissionsDone()
             let settings = SettingsModel(configURL: url, persists: false)
             let (window, _) = host(StartView(model: model, settings: settings), size: NSSize(width: 560, height: 440))
             let titles = buttons(in: window)
@@ -393,7 +386,6 @@ enum ReviewUI076Child {
             window.close()
         }
 
-        // Direct StartModel.aiReady transitions at step 1, step 2 (Permissions), step 3 (connect an AI), step 4.
         func trace(_ block: (StartModel) -> Void) -> Int {
             let model = StartModel(defaults: freshDefaults(in: home), ourSourceID: ours)
             block(model)
@@ -405,7 +397,6 @@ enum ReviewUI076Child {
         emit("22_STEP3_AIREADY_TRUE", "\(trace { $0.start(currentSourceID: ours); $0.permissionsDone(); $0.aiReady(true) })")
         emit("22_STEP4_AIREADY_FALSE", "\(trace { $0.start(currentSourceID: ours); $0.permissionsDone(); $0.later(); $0.aiReady(false) })")
 
-        // Exercise AIFacts.status(config.ai, config: config).isReady -> StartModel.aiReady for every AI type.
         func stepAfter(choice: AIChoice, facts: AIFacts, awsProfile: String = "default") -> Int {
             var config = Config.default
             config.awsProfile = awsProfile
@@ -436,8 +427,6 @@ enum ReviewUI076Child {
         emit("22_HOSTED_READY", "\(stepAfter(choice: .provider(.hosted), facts: AIFacts(hostedSignedIn: true)))")
         emit("22_HOSTED_SIGNEDOUT", "\(stepAfter(choice: .provider(.hosted), facts: AIFacts(hostedSignedIn: false)))")
     }
-
-    // MARK: Item 23 — Start step 1 updates when input source is added
 
     static func checkItem23(home: URL) {
         emit("23_KEYBOARD_URL", StartView.keyboardSettings?.absoluteString ?? "")
@@ -483,12 +472,9 @@ enum ReviewUI076Child {
         }
     }
 
-    // MARK: Item 24 — provider note in both languages
-
     static func checkItem24(home: URL) {
         let url = home.appendingPathComponent("item24-config.json")
 
-        // 1. Provider note via tr in both languages and with custom trigger.
         for lang in ["en", "zh"] {
             UIText.choice = lang
             UIText.commandTrigger = "@"
@@ -499,7 +485,6 @@ enum ReviewUI076Child {
         }
         UIText.commandTrigger = "@"
 
-        // 2. Settings → AI with a CLI chosen & no faster AI.
         for lang in ["en", "zh"] {
             Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
             var config = Config.default
@@ -513,7 +498,6 @@ enum ReviewUI076Child {
             model.refreshKeys()
             emit("24_\(lang)_NOFAST_FASTCONFIG_NIL", model.fastConfig == nil ? "1" : "0")
 
-            // Rendered Settings → AI has the CLI note behind the ⓘ of its title.
             Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
             let (aiWindow, aiView) = host(SettingsView(model: model, page: .ai, assistant: AssistantModel()), size: NSSize(width: 900, height: 700))
             emit("24_\(lang)_AI_HEADER_TEXT", texts(in: aiWindow).joined(separator: "\n"))

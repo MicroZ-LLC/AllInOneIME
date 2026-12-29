@@ -103,9 +103,6 @@ private enum PanelChild {
 
     static let harness = #"""
 
-// MARK: - PanelWidgetsAcceptanceTests' child (in place of main.swift's dispatch)
-
-/// "key<TAB>pass|fail<TAB>detail" for the test to read.
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     let said = detail().replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
     print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")
@@ -125,7 +122,6 @@ struct CannotRead: LocalizedError { var errorDescription: String? { "The list ca
     return CGRect(x: screen.maxX - 260, y: screen.maxY, width: 22, height: 24)
 }
 
-/// Dropped down in an invisible, click-through window; it's "seen" while its window is ordered in.
 @MainActor func dropDown(_ panel: FloatingPanel) {
     panel.prepareWindow = { window in
         window.alphaValue = 0
@@ -146,7 +142,6 @@ struct CannotRead: LocalizedError { var errorDescription: String? { "The list ca
     return false
 }
 
-/// Loaded, and the tasks' replies read: nothing more changes by itself.
 @MainActor func settled(_ panel: FloatingPanel) -> Bool {
     guard loaded(panel), case let .list(rows) = panel.tasks else { return false }
     return rows.allSatisfy { $0.reply != nil }
@@ -158,7 +153,6 @@ struct CannotRead: LocalizedError { var errorDescription: String? { "The list ca
     return stand
 }
 
-/// The panel's view drawn offscreen at its width and the height it measured: more than one flat color was drawn.
 @MainActor func draw(_ panel: FloatingPanel, _ name: String) {
     _ = spin(1.5) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
     _ = spin(0.15)
@@ -181,7 +175,6 @@ struct CannotRead: LocalizedError { var errorDescription: String? { "The list ca
            "\(Int(view.bounds.width))x\(Int(view.bounds.height)), \(painted) painted, \(colors.count) colors")
 }
 
-// What VoiceOver finds in the panel's window: SwiftUI's accessibility nodes, asked by name.
 func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
 
 func nodes(_ node: NSObject, depth: Int = 0) -> [NSObject] {
@@ -199,8 +192,6 @@ func said(_ node: NSObject) -> String {
     return nodes(window).map { ($0, said($0)) }.filter { !$0.text.isEmpty }
 }
 
-/// A click (the mouse down and up, sent to the panel's window) in the middle of the row whose words start with `text`
-/// (a row's, not its check circle's "Complete …"), found where VoiceOver finds it.
 @MainActor func click(_ text: String, in panel: FloatingPanel) -> Bool {
     guard let window = panel.window, let node = spoken(panel).first(where: { $0.text.hasPrefix(text) })?.node,
           let frame = (ax(node, "accessibilityFrame") as? NSValue)?.rectValue, !frame.isEmpty else { return false }
@@ -214,7 +205,6 @@ func said(_ node: NSObject) -> String {
     return true
 }
 
-/// The action named `name` (the right-click menu's Remove, also VoiceOver's) of the row that says `text`.
 @MainActor func act(_ name: String, on text: String, in panel: FloatingPanel) -> Bool {
     for (node, _) in spoken(panel).filter({ $0.text.contains(text) }) {
         let actions = (ax(node, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []
@@ -244,8 +234,6 @@ func said(_ node: NSObject) -> String {
                                 spoken: "\(title), from the sources", count: count, unit: "commands", days: [2, 5, 7])
 }
 
-/// Never dropped down, then dropped down, closed, reopened, closed by a display change: nothing of it runs while it's
-/// not down.
 @MainActor func lifecycle() {
     let stand = standIns()
     let panel = FloatingPanel(sources: stand.sources)
@@ -264,7 +252,6 @@ func said(_ node: NSObject) -> String {
     panel.closeDropDown()
 }
 
-/// The sample, in English: what it shows, the week card, the rows' clicks and Remove.
 @MainActor func sample() {
     let stand = standIns()
     var asked = 0
@@ -293,7 +280,6 @@ func said(_ node: NSObject) -> String {
     let none = spoken(panel).map(\.text)
     result("week.none", panel.weekStats == nil && !none.contains { $0.contains("commands this week, from the sources") }, "\(none)")
 
-    // Clicks, and Remove as the right-click menu and VoiceOver do it (one action, `swipeable`'s).
     _ = spin(3) { settled(panel) }
     _ = spin(0.3)
     let noteTitle = "Weekly meeting notes"
@@ -315,7 +301,6 @@ func said(_ node: NSObject) -> String {
     _ = spin(0.5)
     result("row.taskRemoved", removedTask && !taskIDs(panel).contains("e5f6a7b8") && taskIDs(panel).contains("a1b2c3d4"),
            "acted \(removedTask), tasks \(taskIDs(panel))")
-    // A row swiped open: a click elsewhere only closes it; its Remove removes it.
     panel.showSwiped(.note("x-coredata://sample/p2"))
     let shownBefore = stand.shownNotes
     _ = spin(0.3)
@@ -329,7 +314,6 @@ func said(_ node: NSObject) -> String {
     panel.closeDropDown()
 }
 
-/// The sample in Chinese, dark.
 @MainActor func darkChinese() {
     UIText.choice = "zh"
     NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -344,7 +328,6 @@ func said(_ node: NSObject) -> String {
 }
 
 @MainActor func states() {
-    // Loading: nothing read yet.
     let gate = Gate()
     var holding = standIns().sources
     holding.reminderAccess = {
@@ -419,7 +402,6 @@ func said(_ node: NSObject) -> String {
     many.closeDropDown()
 }
 
-/// On a screen whose visible part is 600 pt tall: the sample's panel capped under it.
 @MainActor func shortScreen() {
     let real = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
     let short = CGRect(x: real.minX, y: real.maxY - 600, width: real.width, height: 600)
@@ -432,7 +414,6 @@ func said(_ node: NSObject) -> String {
     sample.closeDropDown()
 }
 
-/// `Sparkline` stays for the This Week card: its points across, the highest value the highest.
 @MainActor func sparklineStays() {
     let points = Sparkline.points([1, 3, 2], in: CGSize(width: 100, height: 40))
     result("sparkline.stays", points.count == 3 && points[0].x < points[1].x && points[1].x < points[2].x
@@ -442,10 +423,8 @@ func said(_ node: NSObject) -> String {
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
-    FloatingPanelView.glass = false  // an offscreen drawing has nothing behind it to blur
-    // The glass see-through (nothing behind it, as `--showcase` draws it over its backdrop).
+    FloatingPanelView.glass = false
     FloatingPanelView.behind = (NSImage(size: NSSize(width: 1, height: 1)), .zero)
-    // As VoiceOver: SwiftUI's accessibility nodes are all there.
     _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
     lifecycle()
     sample()

@@ -81,7 +81,6 @@ private enum ReadingChild {
         static let candidate = "我是一个中国人"
         static let tooLong = "[wo shi yi ge zhong guo ren, wo ai wo de zu guo he ta de ren min]"
 
-        /// Candidates side by side, the first highlighted, as pinyin shows them in a row.
         static func strip(_ rows: [(String, String)]) -> PanelModel {
             var model = PanelModel(rows: rows.enumerated().map { Row(label: "\($0.offset + 1)", text: $0.element.0, comment: $0.element.1, kind: .candidate) },
                                    highlighted: 0, footer: "")
@@ -96,13 +95,11 @@ private enum ReadingChild {
             return panel
         }
 
-        /// The part of a cell beside its number keycap: the two cells compared are candidates 2 and 3, so their keycaps differ.
         static func beside(_ layout: CandidateView.RowLayout) -> NSRect {
             NSRect(x: layout.labelFrame.maxX, y: layout.frame.minY,
                    width: layout.frame.maxX - layout.labelFrame.maxX, height: layout.frame.height)
         }
 
-        /// The pixels of `rect` of `view`, as it draws them.
         static func pixels(_ view: NSView, _ rect: NSRect) -> (width: Int, height: Int, bytes: [UInt8])? {
             guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
             view.cacheDisplay(in: rect, to: rep)
@@ -111,7 +108,6 @@ private enum ReadingChild {
         }
 
         static func toolong() {
-            // Cell 2 has the reading too long to fit beside the candidate; cell 3 the same candidate with none.
             var model = strip([("你", "[ni]"), (candidate, tooLong), (candidate, ""), ("好", "")])
             model.highlighted = nil
             let panel = shown(model)
@@ -119,11 +115,9 @@ private enum ReadingChild {
             let layouts = view.rowLayouts
             expect(layouts.count == 4, "four cells laid out: \(layouts.count)")
             guard layouts.count == 4 else { return }
-            // The premise: the candidate alone fits its cell (no cut), and it is narrower than the cell allows.
             expect(layouts[2].cut == nil, "the premise: the candidate alone fits: cut \(String(describing: layouts[2].cut))")
             expect(layouts[2].textFrame.width < CandidateView.Metrics.maxCellTextWidth,
                    "the premise: the candidate alone is narrower than a cell: \(layouts[2].textFrame.width)")
-            // R10.1, R10.2: the reading not drawn, the candidate in full: drawn as its twin without a reading.
             expect(layouts[1].cut == nil, "R10.1: the cell with the long reading is cut (the reading cut with …): \(String(describing: layouts[1].cut))")
             expect(layouts[1].textFrame.size == layouts[2].textFrame.size,
                    "R10.1: the cell with the long reading is \(layouts[1].textFrame.size), its twin without one \(layouts[2].textFrame.size)")
@@ -137,7 +131,6 @@ private enum ReadingChild {
             } else {
                 expect(false, "the cells could not be rendered")
             }
-            // Must not change: the row still holds the reading (VoiceOver reads it).
             expect(view.model.rows[1].comment == tooLong, "the row keeps its reading: \(view.model.rows[1].comment)")
             panel.hide()
         }
@@ -149,9 +142,7 @@ private enum ReadingChild {
             let layouts = panel.view.rowLayouts
             expect(layouts.count == 4, "four cells laid out: \(layouts.count)")
             guard layouts.count == 4 else { return }
-            // R10.2: a candidate wider than the cell alone is cut, as today.
             expect(layouts[1].cut != nil, "R10.2: the long candidate is cut with …: \(layouts[1].textFrame.width)")
-            // R10.3: a reading that fits is drawn: its cell is wider than its twin's without one, and nothing is cut.
             expect(layouts[2].cut == nil && layouts[2].textFrame.width > layouts[3].textFrame.width,
                    "R10.3: the short reading is drawn: \(layouts[2].textFrame.width) vs \(layouts[3].textFrame.width)")
             panel.hide()
