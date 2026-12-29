@@ -37,6 +37,7 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
     }
 
     static let harness = #"""
+
     struct FieldDropLayout: KeyTranslator {
         func translate(usage: UInt16, _ modifiers: KeyModifiers, state: inout UInt32, deadKeys: Bool) -> String {
             let before = state

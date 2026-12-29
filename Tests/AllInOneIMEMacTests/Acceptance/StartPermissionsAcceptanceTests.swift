@@ -354,6 +354,7 @@ enum StartPermissionsChild {
     }
 
     static let harness = #"""
+
 MainActor.assumeIsolated {
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path

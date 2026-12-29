@@ -243,6 +243,7 @@ enum Settings121Child {
 
 private enum Settings121Harness {
     static let swift = #"""
+
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 

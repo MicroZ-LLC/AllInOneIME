@@ -131,6 +131,7 @@ struct KeptDraftControllerTests {
     }
 
     static let harness = #"""
+
     final class KeptElement: @unchecked Sendable {
         private let lock = NSLock()
         private var name: String?

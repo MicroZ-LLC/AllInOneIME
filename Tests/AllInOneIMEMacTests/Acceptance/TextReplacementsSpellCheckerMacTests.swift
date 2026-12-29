@@ -121,6 +121,7 @@ enum SpellCheckerChild {
 
 private enum SpellCheckerHarness {
     static let swift = #"""
+
 final class SpellCheckerLetters: PinyinEngine {
     private var input = ""
     private var pending: String?

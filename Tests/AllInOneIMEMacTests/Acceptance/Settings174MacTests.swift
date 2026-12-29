@@ -212,6 +212,7 @@ private enum Settings174Child {
     }
 
     static let harness = #"""
+
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 MainActor.assumeIsolated {

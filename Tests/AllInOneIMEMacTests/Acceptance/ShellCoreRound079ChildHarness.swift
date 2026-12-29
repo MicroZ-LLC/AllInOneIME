@@ -1,6 +1,7 @@
 extension ShellCoreRound079Child {
 
     static let swift = #"""
+
 import ObjectiveC
 
 signal(SIGTERM, SIG_DFL)

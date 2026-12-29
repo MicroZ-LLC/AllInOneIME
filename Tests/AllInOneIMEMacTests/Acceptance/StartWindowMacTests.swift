@@ -259,6 +259,7 @@ enum StartWindowChild {
 
 private enum StartWindowHarness {
     static let swift = #"""
+
 MainActor.assumeIsolated {
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
@@ -383,6 +384,7 @@ enum StartInstallerChild {
     }
 
     static let harness = #"""
+
 print("PROBE\t" + tr("取消", "Cancel"))
 for (name, fresh) in [("fresh", true), ("update", false)] {
     let arguments = Installer.settingsAppArguments(fresh: fresh)

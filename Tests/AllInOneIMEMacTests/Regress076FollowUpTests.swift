@@ -29,6 +29,7 @@ enum Regress076FollowUpChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let harness = #"""
+
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 

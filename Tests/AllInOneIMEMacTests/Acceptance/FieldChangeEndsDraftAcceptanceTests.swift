@@ -91,6 +91,7 @@ struct FieldChangeEndsDraftAcceptanceTests {
     }
 
     static let harness = #"""
+
     final class FieldChangeEngine: PinyinEngine {
         let dictionary = ["nihao": ["你好", "拟好"], "wo": ["我", "窝"]]
         var input = ""

@@ -101,6 +101,10 @@ class Embedded(unittest.TestCase):
     def test_a_programs_comments_are_found(self):
         self.assertEqual(self.comments(PROGRAM), ["// MARK: child", "/// Doc.", "// gone", "/* gone */", "// gone"])
 
+    def test_an_escaped_line_break_ends_a_comment(self):
+        src = 'let s = """\n    import Foundation // a\\nprint(42) // b\n    let value:/* c */ Int = 1\n    """\n'
+        self.assertEqual(self.comments(src), ["// a\\", "// b", "/* c */"])
+
     def test_a_raw_literal(self):
         src = 'let s = #"""\n    let a = "\\(b) // c" // \\#(d)\n    let r = "\\\\" // e\n    """#\n'
         self.assertEqual(self.comments(src), ["// \\#(d)", "// e"])

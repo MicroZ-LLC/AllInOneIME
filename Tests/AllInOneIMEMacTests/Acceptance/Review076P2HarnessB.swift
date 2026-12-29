@@ -1,5 +1,6 @@
 extension Review076P2Harness {
     static let swiftB = #"""
+
         static func words() {
             _ = NSApplication.shared
             write(Config.default, to: home.appendingPathComponent("words-config.json"))

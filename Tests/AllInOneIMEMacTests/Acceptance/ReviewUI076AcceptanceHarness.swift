@@ -152,6 +152,7 @@ enum ReviewUI076Process {
 
 private enum ReviewUI076AppHarness {
     static let swift = #"""
+
 struct StubAppleModel: AppleModelBackend {
     var availability: AppleModelAvailability
     var contextSize: Int { 4096 }

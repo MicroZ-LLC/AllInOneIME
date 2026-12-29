@@ -119,6 +119,7 @@ private enum CommonOrderChild {
     }
 
     static let harness = #"""
+
 MainActor.assumeIsolated {
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {

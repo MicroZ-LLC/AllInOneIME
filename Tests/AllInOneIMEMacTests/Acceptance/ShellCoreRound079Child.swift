@@ -115,6 +115,7 @@ enum ShellCoreRound079Child {
     }
 
     static let extraStubs = #"""
+
 static CFMutableDictionaryRef l2_errors;
 static CFStringRef l2_slow_element;
 static double l2_slow_seconds;

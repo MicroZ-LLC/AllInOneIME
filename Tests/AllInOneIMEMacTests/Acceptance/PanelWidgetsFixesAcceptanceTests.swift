@@ -236,6 +236,7 @@ private enum FixPanelChild {
     }
 
     static let harness = #"""
+
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     let said = detail().replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
     print("\(key)\t\(ok ? "pass" : "fail")\t\(said)")

@@ -150,6 +150,7 @@ enum Issue53Child {
 
 private enum Issue53Harness {
     static let swift = #"""
+
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 

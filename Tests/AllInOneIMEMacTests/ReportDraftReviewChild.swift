@@ -1,5 +1,6 @@
 enum ReportDraftReviewChild {
     static let ways = #"""
+
     @MainActor
     final class ReportPages {
         var opened: [String] = []

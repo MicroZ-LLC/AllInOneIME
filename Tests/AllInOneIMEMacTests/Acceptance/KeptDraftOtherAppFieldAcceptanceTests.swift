@@ -157,6 +157,7 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
     """#
 
     static let pollHarness = #"""
+
     final class OtherAppFront: @unchecked Sendable {
         private let lock = NSLock()
         private var process: pid_t?

@@ -1,6 +1,7 @@
 extension ObsidianChild {
 
     static let swift = #"""
+
 import OSLog
 
 signal(SIGTERM, SIG_DFL)

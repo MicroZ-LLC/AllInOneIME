@@ -1,5 +1,6 @@
 extension Review076P2Harness {
     static let swiftC = #"""
+
         static func cli(_ provider: Provider, autocomplete: Bool = true) -> Config {
             var config = Config.default
             config.uiLanguage = "en"

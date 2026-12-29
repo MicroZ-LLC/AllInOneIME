@@ -293,9 +293,12 @@ def embedded_text(src, literal):
         if i in spans:
             i = spans[i]
         elif src.startswith(escape, i):
-            for k in range(i - start, i - start + len(escape)):
+            after = i + len(escape)
+            for k in range(i - start, after - start):
                 text[k] = "\0"
-            i += len(escape) + 1
+            if src[after:after + 1] in ("n", "r"):
+                text[after - start] = "\n"
+            i = after + 1
         else:
             i += 1
     return "".join(text)
@@ -313,8 +316,8 @@ def find_embedded(src):
             removed, _, _ = find_comments(text)
         except LexError:
             continue
-        found += [(literal[0] + s, literal[0] + e) for s, e, _ in removed
-                  if text[:s][-1:] != ":" and not text.startswith("////", s)]
+        found += [(literal[0] + s, literal[0] + e) for s, e, kind in removed
+                  if (kind == "block" or text[:s][-1:] != ":") and not text.startswith("////", s)]
     return found
 
 

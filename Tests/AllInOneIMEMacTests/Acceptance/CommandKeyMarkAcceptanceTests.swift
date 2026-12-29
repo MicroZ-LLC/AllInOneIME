@@ -181,6 +181,7 @@ enum CommandKeyMarkChild {
     }
 
     static let harness = #"""
+
     final class MarkField: NSObject, IMKTextInput {
         struct Call {
             var duringKey: Bool

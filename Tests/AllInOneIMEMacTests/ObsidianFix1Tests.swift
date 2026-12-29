@@ -161,6 +161,7 @@ enum ObsidianFix1Child {
     }
 
     static let ways = #"""
+
 final class LateField: NSObject, IMKTextInput {
     let field: ObsField
     init(_ field: ObsField) { self.field = field }

@@ -1,5 +1,6 @@
 extension Review076P2Harness {
     static let swiftA = #"""
+
     struct P2AppleModel: AppleModelBackend {
         var availability: AppleModelAvailability { .appleIntelligenceNotEnabled }
         var contextSize: Int { 4096 }

@@ -224,6 +224,7 @@ enum ControllerOffMainChild {
     }
 
     static let harness = #"""
+
     final class OffMainField: NSObject, IMKTextInput {
         var document = ""
         private(set) var told = ""

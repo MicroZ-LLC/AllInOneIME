@@ -37,6 +37,7 @@ struct Quality079ForgetMacFieldAcceptanceTests {
     }
 
     static let ways = #"""
+
     final class ForgetHeldModel: AppleModelBackend, @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: [AsyncThrowingStream<AppleModelSnapshot, Error>.Continuation] = []

@@ -166,6 +166,7 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     static let swift = #"""
+
 @_silgen_name("pastestop_on_post") func pasteStopOnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 
 let pasteStopCopied = "SECRET"

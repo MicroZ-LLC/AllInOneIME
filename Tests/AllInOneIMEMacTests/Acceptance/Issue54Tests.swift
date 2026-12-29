@@ -214,6 +214,7 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     static let swift = #"""
+
 @_silgen_name("issue54_on_post") func issue54OnPost(_ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void)
 @_silgen_name("issue54_hold") func issue54Hold(_ flags: UInt64)
 @_silgen_name("issue54_flag_reads") func issue54FlagReads() -> Int64

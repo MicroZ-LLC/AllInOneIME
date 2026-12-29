@@ -14,6 +14,7 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
     static let swift = swiftA + swiftB + Review076RevFix1bHarness.swift
 
     static let swiftA = #"""
+
 signal(SIGTERM, SIG_DFL)
 Platform.current.secrets = .inMemory()
 

@@ -136,6 +136,7 @@ enum Quality079ForgetMacChild {
     }
 
     static let base = #"""
+
     Platform.current.secrets = .inMemory()
     MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 

@@ -1,6 +1,7 @@
 extension WebViewApps079SelectionChild {
 
     static let swift = #"""
+
 import ObjectiveC
 
 signal(SIGTERM, SIG_DFL)

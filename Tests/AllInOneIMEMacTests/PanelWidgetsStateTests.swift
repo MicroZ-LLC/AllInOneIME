@@ -99,6 +99,7 @@ enum PanelWidgetsStateChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let harness = #"""
+
 import SwiftUI
 
 final class Hold { var on = true }

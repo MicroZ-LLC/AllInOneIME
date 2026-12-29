@@ -206,6 +206,7 @@ enum Settings075Child {
 
 private enum Settings075Harness {
     static let swift = #"""
+
 MainActor.assumeIsolated {
     let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
     guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path) else {
