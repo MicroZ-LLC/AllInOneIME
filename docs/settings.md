@@ -140,7 +140,7 @@ touches a key.
 
 All settings are stored in `~/.config/allinoneime/config.json`; after a change, the next translation uses the new settings, with no restart. 0.6.7 renamed and removed none of them. Settings no longer shows some unless they're set to something other than their default: `maxTokens`, `temperature`, `timeoutSeconds` and a provider's `effort` (Thinking), the `redaction` kinds, `iCloudSync`'s `settings`, `jargon` and `learnedWords`, `suggestionsInsert` `"id"`, `clipboardHistoryLimit` and `notifiesUpdates`; then their row shows, with Restore Default. An app's settings other than `noAI`, `suggestionsInsert` and `suggestions` (Off in "In these apps") show under Previous per-app settings, with Remove. They work either way. The newer keys:
 
-`pinyinScheme` (how pinyin is typed) is in the README: [Typing Chinese](../README.md#typing-chinese-zhuyin-wubi-86-and-quick).
+`pinyinScheme` (how pinyin is typed) is in [Typing Chinese](typing-chinese.md).
 
 | Key | What it does | Default |
 |---|---|---|
@@ -195,6 +195,10 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `pluginPreferences` | Plugins' preferences other than passwords, by plugin and name: `{"github": {"repos": "octo-org/octo-repo"}}`; never synced through iCloud Drive (a password preference is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `{}` |
 | `unconfirmedCommands` | The `suggestions` custom commands that came from another Mac through iCloud and still await Allow on this one, each by its `name` and the `argv` it came with: none of them runs here. Allow (or editing or deleting it here) takes it off the list; its program changed on another Mac puts it back. Written by sync and Settings; this Mac's own, never synced | `[]` |
 | `notes` | Where `@note` saves (Settings → Commands → Take a note): `{"destination": "folder", "folder": "~/Vault/Inbox"}`, or `"notion"` with the page or database Test found; never synced through iCloud Drive (the token is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `destination: "notes"` |
+| `provider` | The AI service: `"hosted"` (AllInOneIME Cloud), `"anthropic"`, `"gemini"`, `"openai"` (OpenAI and compatible services), `"bedrock"` or `"apple"` (Apple Intelligence on this Mac) | a new install: `"hosted"` |
+| `anthropic`, `gemini`, `openai` | Each service's own `model`, `baseURL`, `effort` and `temperature`, all optional: `{"model": "…", "baseURL": "https://…"}` | the service's defaults |
+| `awsProfile`, `region`, `modelId` | Amazon Bedrock: the AWS profile, the region (`null`: the profile's) and the model or inference profile ID | `"default"`, `null`, Claude Haiku 4.5 |
+| `temperature`, `timeoutSeconds` | The temperature (`null` sends none) and how long to wait for an answer, in seconds | `0.3`, `15` |
 | `maxTokens` | The most output tokens an AI request may answer with, 200–4000; Settings shows it only when it isn't the default. A file's `1000`, the default before 0.6.7, reads as the new default | `2000` |
 | `redaction` | Hide sensitive information from the AI (see Privacy): `{"enabled": true, "phones": false, "customWords": ["Phoenix"]}`; each detector (`emails`, `phones`, `cards`, `keys`, `ips`) is on unless set to `false` (Settings then shows it, with Restore Default) | `enabled: true` for a new install; a config file without the key stays `enabled: false` |
 

@@ -2,6 +2,16 @@
 
 # Installation details
 
+Running it needs macOS 14 or later. The installer is universal: it works on Macs with
+Apple silicon and Intel. So far it has only been tested on macOS 27 on Apple silicon (the Intel build only through its self-test under Rosetta).
+
+1. Download `AllInOneIME-<version>.dmg` from [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) or [allinoneime.com](https://allinoneime.com/download) (nowhere else) and open it.
+2. Double-click "Install AllInOneIME" in it and click Install. The input method goes into `~/Library/Input Methods`
+   and "AllInOneIME Settings" into `~/Applications`. For this user only; no administrator password needed.
+3. The installer is signed with a Developer ID and notarized by Apple, so the first time macOS only asks whether to open
+   an app downloaded from the internet: click Open. (Versions before 0.6.3 weren't notarized: each had to be allowed
+   once in System Settings → Privacy & Security → Open Anyway.)
+
 Then add it to your input sources once yourself (macOS lets only you add an input method; on a fresh install the
 installer's last dialog says where, and the start's first step shows this step, with a button that opens Keyboard
 settings): System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME (it

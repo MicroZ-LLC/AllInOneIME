@@ -61,21 +61,24 @@ struct QuestionSessionMacAcceptanceTests {
         return all
     }
 
-    @Test func theReadmeTellsHowToOpenEachSession() throws {
-        let readme = try read("README.md")
-        let section = try #require(readme.range(of: "To open the session yourself").map { String(readme[$0.lowerBound...].prefix(1500)) })
+    @Test func theQuestionPagesTellHowToOpenEachSession() throws {
+        let english = try read("docs/question.md")
+        let section = try #require(english.range(of: "To open the session yourself").map { String(english[$0.lowerBound...].prefix(1500)) })
         #expect(section.contains("claude-session") && section.contains("claude --resume AllInOneIME"), "Claude Code")
         #expect(section.contains("codex resume AllInOneIME"), "Codex")
         #expect(section.contains("antigravity-session") && (section.contains("agy --continue") || section.contains("agy --conversation")),
                 "Antigravity")
         #expect(!section.contains("gemini-session") && !section.contains("gemini --resume"), "Gemini CLI's session is gone")
         #expect(section.contains("kiro-session") && section.contains("kiro-cli chat --resume"), "Kiro CLI")
-        let chinese = try read("README.zh-CN.md")
+        let readme = try read("README.md")
+        #expect(!readme.contains("gemini-session") && !readme.contains("gemini --resume"), "README.md: Gemini CLI's session is gone")
+        let chinese = try read("docs/zh-CN/question.md")
         for needle in ["claude --resume AllInOneIME", "codex resume AllInOneIME", "antigravity-session", "kiro-session", "kiro-cli chat --resume"] {
-            #expect(chinese.contains(needle), "README.zh-CN.md: \(needle)")
+            #expect(chinese.contains(needle), "docs/zh-CN/question.md: \(needle)")
         }
-        #expect(chinese.contains("agy --continue") || chinese.contains("agy --conversation"), "README.zh-CN.md: agy")
-        #expect(!chinese.contains("gemini-session"), "README.zh-CN.md: Gemini CLI's session is gone")
+        #expect(chinese.contains("agy --continue") || chinese.contains("agy --conversation"), "docs/zh-CN/question.md: agy")
+        #expect(!chinese.contains("gemini-session"), "docs/zh-CN/question.md: Gemini CLI's session is gone")
+        #expect(try !read("README.zh-CN.md").contains("gemini-session"), "README.zh-CN.md: Gemini CLI's session is gone")
     }
 
     @Test func nothingLooksAtTheSignInAtLaunch() throws {

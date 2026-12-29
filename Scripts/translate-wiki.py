@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Translates the wiki's English pages into its Chinese pages with Claude, so the wiki is written in English only.
 #
-#   python3 Scripts/translate-wiki.py WIKI_DIR [--page Commands] [--force] [--dry-run]
+#   python3 Scripts/translate-wiki.py WIKI_DIR [--page FAQ] [--force] [--dry-run]
 #
 # WIKI_DIR is a clone of https://github.com/MicroZ-LLC/AllInOneIME.wiki.git. Run from this repository: the app's own
 # Chinese UI wording (`tr("中文", "English")` in Sources and the core's Sources, in its checkout: Scripts/core-dir.sh) and
@@ -28,12 +28,6 @@ MODEL = "claude-opus-5-5"
 PAGES = {
     "Home": "首页",
     "Installation-and-Troubleshooting": "安装与排查",
-    "Commands": "命令",
-    "Settings-and-Configuration": "设置与配置",
-    "Voice-Input": "语音输入",
-    "Rewrite-Styles-and-Jargon": "改写风格与黑话库",
-    "Privacy": "隐私",
-    "Development": "开发",
     "FAQ": "常见问题",
 }
 

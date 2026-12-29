@@ -52,7 +52,7 @@ AllInOneIME Cloud、Apple 设备端模型或别的模型回答的，去这台 Ma
 OpenAI 自己的 GPT 模型按 128,000，别的模型按大约 32,000。输入法自己的会话没见过的几轮（别处回答的，或保存的）也这样告诉它。
 对话按第一个问题存在「最近的问题」里，版本也一起存着（第一轮和最近 20 轮），选出来就能看到同样的几行，接着聊。
 
-让本机的 CLI（Claude Code、Codex、Antigravity 或 Kiro CLI）回答 `@question`：见 README 里的[@question 用输入法自己的会话](../../README.zh-CN.md#question-用输入法自己的会话新)。
+让本机的 CLI（Claude Code、Codex、Antigravity 或 Kiro CLI）回答 `@question`：见下面的[@question 用输入法自己的会话](#question-用输入法自己的会话新)。
 
 ## 最近的问题（新）
 
@@ -68,3 +68,38 @@ OpenAI 自己的 GPT 模型按 128,000，别的模型按大约 32,000。输入�
   下次启动时会先删完，再列出或同步问题。在那之前又打开的话，它就保持打开，AllInOneIME 重新启动后也一样，之后问的问题照常保存。
   用设置搜索里的「修改：…」
   （见[设置](settings.md#设置新)）关掉时保留已存的，这样撤销能原样恢复（预览里会说明）；「忘掉（N）」删掉已存的。
+
+## @question 用输入法自己的会话（新）
+
+设置 →「AI」里选用哪个 AI（当前的 AI 显示在一行里，点「更换 ▾」显示所有 AI 的卡片，按连接方式分组，点一下就选）：在「用你的订阅」里选 Claude Code、Codex、Antigravity（Google Antigravity 的 CLI，`agy`）或 Kiro CLI（配置里的 `questionBackend`），`@question` 就在输入法自己的这个 CLI 会话里回答。
+（Gemini CLI 不再是其中之一：它不再支持个人 Google 账号，Google 让个人用户改用 Antigravity；选过它的配置在装了 `agy` 时改用 Antigravity，没装时用它的 AI 服务。`@agent` 照样可以交给 Gemini CLI。）
+会话是输入法为所有输入框留着的一个长期运行的 Claude Code（`claude -p`，stream JSON）、Codex（`codex app-server`）、Antigravity（`agy acp --agent allinoneime`）或 Kiro CLI（`kiro-cli acp`）进程，
+在它自己的文件夹里（`~/Library/Application Support/AllInOneIME/claude-session`、`codex-session`、`antigravity-session` 或 `kiro-session`，有它自己的说明：CLAUDE.md、AGENTS.md、Antigravity 的 agent 或 Kiro 的 steering），
+用那个 CLI 自己的账号登录：Claude、ChatGPT、Google 或 Kiro 订阅、公司账号，或者 Amazon Bedrock 上的 Claude Code（用 `~/.claude/settings.json` 里的服务设置），
+用登录 shell 的 PATH 和那个 CLI 要读的变量（`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GEMINI_API_KEY`、`GOOGLE_CLOUD_PROJECT` 等）。不用 API key。Antigravity 的会话用它的快速模型（Gemini 3.8 Flash，低思考：大约 2 秒出第一个字，用它默认的模型要 5–8 秒）。候选框里的每个 `@question` 对话在会话里都是一个新对话（新的 Claude Code session id、新的 Codex thread 或 ACP session），追问接着这个对话：agent 记得这个对话前面几轮，不记得以前的对话，一个问题也不会带上以前所有的问题。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页），此外只有你勾上的 MCP 服务器提供的读取：不能读、列出或改动这台 Mac 上的文件，不能运行命令，
+不能用那个 CLI 的扩展、插件或 App，也不能启动别的 agent，什么都不请求你批准；MCP 服务器只用你在 AI 的「模型和连接」→「MCP 服务器」里勾上的（Claude Code、Codex、Kiro CLI）：设置里列出那个 CLI 自己配置里的服务器（Claude Code 的 `.claude.json`、Codex 的 `config.toml`、Kiro 的 `~/.kiro/settings/mcp.json`，只读不写），默认都不勾；勾上的服务器只把它的**只读**工具交给会话（`readOnlyHint` 为 true 的工具；会发送、写入、修改东西的，或者没说明的，一律不给），勾上时和每次打开这一页时列出，存在配置的 `sessionMCP` 里（只属于这台 Mac，不同步；存的是上次列出的只读工具，服务器的工具变了，下次打开这一页时重新列出）；只有勾上的服务器会启动，而且只在网页工具开着时（Claude Code：`--tools WebSearch,WebFetch`；
+Codex：不给它运行命令和读写文件的环境，`CODEX_EXEC_SERVER_URL=none`，并关掉它的 MCP 服务器、App 和 agent；Antigravity：一个只有网页搜索（`search_web`）、没有 MCP 服务器的 agent，
+加上 `antigravity-session/.agents` 里的一个 hook，在别的工具运行前就拒绝它，它请求的每个权限也都拒绝；Antigravity 没有打开网页的工具，所以只能搜索；Kiro CLI：一个只有 `web_search` 和 `web_fetch` 的 agent）。
+问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别处：
+这个对话里会话只能打开你自己打的网址（问题和追问里的），一个都没打就关掉网页工具。对粘贴或听写进来的文字运行的 AI 命令，
+它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算。Claude Code 只能打开那些网址所在的网站
+（`WebFetch(domain:…)`，不能搜索）；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具
+（Codex `web_search="disabled"`，Antigravity 和 Kiro CLI 用一个没有工具的 agent），进程会换上这样的设置重新启动。在终端里接着聊（⌘⏎）时，就不再是这个会话，而是你自己设置的那个 CLI：
+在那个对话上的一个普通的交互式会话，用你自己的规则（你的 CLAUDE.md、AGENTS.md、GEMINI.md 或 Kiro steering；Antigravity 的 hook 在那里不起作用）、设置和权限提示，
+你允许它用的所有工具，以及你的 MCP 服务器、扩展和插件：对话里要它做什么，就和你自己的任何会话一样由那个 CLI 和你决定（问题里有不是你打的文字时也一样）。只发现在问的这个问题，像发给 AI 服务时一样隐藏敏感信息（见「隐私」），
+问 AllInOneIME 本身的问题时再带上使用指南的几段。要问 `@question` 时才启动（打了或选了 `@question`，或单个 @ 里高亮的是「问 AI」那一行；只打魔法键不启动，
+不用 AI 的 App 里和安全输入时也不启动），那时就准备好一个新对话（Codex 和 ACP agent 在已有的进程里开，Claude Code 用新的 session id 重新启动进程），回答不用等；闲置 15 分钟后结束，之后的追问接着它的对话。
+和用别的 AI 一样，对话没有轮数限制，⌘⏎ 最先列出在终端里接着同一个对话聊（`claude --resume`、`codex resume`、`agy --conversation`、`kiro-cli chat --resume-id`；点一下标题上的「↗ 在 Claude 中继续」直接就去）；选项下面的「重新开始」开一个新对话。一个对话从不同时有两个进程：⌘⏎ 先结束会话自己的进程并等它结束（半秒还没结束就强制结束），终端里的 CLI 运行时拿着这个对话的锁（`<会话文件夹>/locks/<id>.lock` 上的 `lockf`，等输入法的锁放开才开始），从此这个对话归终端：下一个 `@question`（交接时打的 @ 也一样）在这里开新对话，不会接着交出去的那个。退出或更新 AllInOneIME 时所有会话的进程都会结束，重新启动后也不会接着以前的对话。
+各个 CLI 装没装、登没登录，由设置 →「AI」检查（`claude auth status`、Codex 的账号、Antigravity 在钥匙串里的登录或它的设置——不为此启动它、`kiro-cli whoami`）：页面显示时查正在用的那个，别的只在选择时（点了「更换 ▾」以后）查，在那里选 CLI 时也查；查到的结果会留着，已登录的留到退出 AllInOneIME，别的留一分钟，在这之前再显示这一页也不会再运行 CLI；启动时和问问题时都不查。选中的那个有问题来时直接用；原来没登录、后来查到已登录的，下一个问题会重新启动它的会话进程。
+CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你之前设置好的 AI 服务（填了 key、有 AWS profile、登录了 AllInOneIME 云），没有就用这台 Mac 上的 Apple Intelligence（能用时）；
+两个都没有时，改写和翻译也交给会话，会慢一些，每个请求都是单独的一个对话，没有网页工具（排在正在回答的问题后面等多久都不会进 `@question` 的对话）。续写不跟着这个选择走：不管选了哪个 AI，它总是用 AllInOneIME 云，要登录；没登录时续写关闭，也没有别的 AI 顶替它。设置里在选中的 CLI 下面写着用的是哪个，「AI」标题右边那行写着 `@question` 用 CLI。
+会话回答不了时（没装、没登录、启动不了、没法只读网页、用量到上限、AWS 登录过期、30 秒内没反应、30 秒后还在回答之前的问题，或 CLI 回答之前先压缩对话：Claude Code 的 `compact_boundary` 或 compacting 状态、Codex 的上下文压缩，不等它），马上由这个更快的 AI 回答，候选框里写着原因（没有的话问题失败，写着原因）；
+启动不了的 CLI，在重新检查之前设置 →「AI」都这样显示。候选框顶上的标题写着是谁回答的：那个 CLI（Claude、Codex、Antigravity、Kiro）或模型；底部在 CLI 的对话从这个回答开始是新的（第一个问题，或重启后没能接上原来的对话，它不知道前面几轮）时写「新对话」；CLI 报告了用量时写这一轮用的 token 数（`12k tokens`）。回答 3 分钟没有动静，或按 Esc 后 5 秒还没停，会话的进程就结束，下一个问题重新启动它。
+以前的配置（没有 `questionBackend`）还是用它原来的 AI 服务。
+
+自己打开这个会话、看它的记录（在终端里，每个 agent 一行）：
+
+- Claude Code：`cd ~/Library/Application\ Support/AllInOneIME/claude-session && claude --resume AllInOneIME`（每个对话都叫 AllInOneIME；Claude Code 只在会话自己的文件夹里按名字找，同名的不止一个时会列出来让你选）。
+- Codex：`codex resume AllInOneIME`（它的 thread 名叫 AllInOneIME）；在 `codex-session` 里运行 `codex resume` 也列得出来。
+- Antigravity：`cd ~/Library/Application\ Support/AllInOneIME/antigravity-session && agy --continue`（Antigravity 不能从外面给对话起名，它自己给每个对话起标题；这个文件夹里的就是输入法的，在那里 `/resume` 能列出来）。
+- Kiro CLI：`cd ~/Library/Application\ Support/AllInOneIME/kiro-session && kiro-cli chat --resume`（Kiro CLI 也不能起名：这个文件夹里最近的那个就是）。

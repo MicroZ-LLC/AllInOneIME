@@ -36,7 +36,7 @@ struct WubiRepositoryTests {
     }
 
     @Test func theDocumentationNamesIt() throws {
-        #expect(try read("README.md").contains("**Wubi 86**") && read("README.md").contains(#"`"wubi86"` for Wubi 86"#))
-        #expect(try read("README.zh-CN.md").contains("**五笔 86**") && read("README.zh-CN.md").contains(#"五笔 86 写 `"wubi86"`"#))
+        #expect(try read("docs/typing-chinese.md").contains("**Wubi 86**") && read("docs/typing-chinese.md").contains(#"`"wubi86"` for Wubi 86"#))
+        #expect(try read("docs/zh-CN/typing-chinese.md").contains("**五笔 86**") && read("docs/zh-CN/typing-chinese.md").contains(#"五笔 86 写 `"wubi86"`"#))
     }
 }
