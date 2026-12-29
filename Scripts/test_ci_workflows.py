@@ -1228,9 +1228,114 @@ class MacBuildLockTests(unittest.TestCase):
                 self.assertTrue([x for x in self.log() if x.startswith("make test-mac held=lock-")], self.log())
                 self.assertFalse((self.runner / "on-screen-tests/on-screen-tests.txt").exists())
 
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.work, env=dict(os.environ, **GIT_ENV), check=True,
+                              capture_output=True, text=True).stdout.strip()
+
     def test_pr_rules_runs_the_lock_scripts_tests(self):
         recipe = re.search(r"(?m)^pr-rules:.*\n((?:\t.*\n)+)", (ROOT / "Makefile").read_text()).group(1)
         self.assertIn("python3 -B Scripts/test_mac_build_lock.py", recipe)
+
+
+class TestedTreeTests(unittest.TestCase):
+    TREES = "allinoneime/tested-trees"
+
+    def setUp(self):
+        self.lock = MacBuildLockTests("test_pr_rules_runs_the_lock_scripts_tests")
+        self.lock.setUp()
+        self.addCleanup(self.lock.doCleanups)
+        self.work, self.tools = self.lock.work, self.lock.tmp / "tools"
+        self.records = self.tools / self.TREES
+        self.lock.executable(self.work / LOCK, stub_lock("lock"))
+        self.lock.executable(self.work / "Scripts/tested-tree.sh", (ROOT / "Scripts/tested-tree.sh").read_text())
+        self.lock.executable(self.lock.bin / "swift", """#!/bin/sh
+if [ "$1" = --version ]; then echo "${STUB_TOOLCHAIN:-Swift 6}"; exit 0; fi
+echo "swift $*" >> "$STUB_LOG"
+cat "$STUB_SCREEN"
+""")
+        self.lock.executable(self.lock.bin / "sw_vers", "#!/bin/sh\necho 27A1\n")
+        self.lock.executable(self.lock.bin / "make", STUB_MAKE)
+        (self.work / "Scripts/on-screen-tests.txt").write_text("TestA\n")
+        self.lock.git("init", "-q")
+        self.commit("one")
+
+    def commit(self, text):
+        (self.work / "a.txt").write_text(text)
+        self.lock.git("add", "-A")
+        self.lock.git("commit", "-q", "--allow-empty", "-m", text)
+
+    def outcome(self, event, screen="unlocked", status="0", toolchain="Swift 6"):
+        """Whether make test-mac ran in this run of the step, and the step's exit code."""
+        (self.lock.tmp / "log").write_text("")
+        (self.lock.tmp / "screen").write_text(screen + "\n")
+        ran = self.lock.run_step("make test-mac", GITHUB_EVENT_NAME=event, RUNNER_TOOL_CACHE=str(self.tools),
+                                 STUB_STATUS=status, STUB_TOOLCHAIN=toolchain)
+        return any(line.startswith("make test-mac") for line in self.lock.log()), ran.returncode
+
+    def test_the_push_of_files_a_pull_request_passed_with_is_not_tested_again(self):
+        self.assertEqual(self.outcome("pull_request"), (True, 0))
+        self.lock.git("commit", "-q", "--allow-empty", "-m", "Merge")
+        self.assertEqual(self.outcome("push"), (False, 0))
+
+    def test_a_push_without_a_record_is_tested(self):
+        self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_pull_request_and_a_manual_run_are_always_tested(self):
+        self.assertEqual(self.outcome("pull_request"), (True, 0))
+        for event in ("pull_request", "workflow_dispatch"):
+            self.assertEqual(self.outcome(event), (True, 0), event)
+
+    def test_a_filter_from_the_runners_environment_skips_no_test(self):
+        (self.lock.tmp / "screen").write_text("unlocked\n")
+        ran = self.lock.run_step("make test-mac", GITHUB_EVENT_NAME="pull_request", RUNNER_TOOL_CACHE=str(self.tools),
+                                 TEST_SKIP="TestB")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        made, = [line for line in self.lock.log() if line.startswith("make test-mac")]
+        self.assertTrue(made.endswith(" skip="), made)
+
+    def test_only_a_pull_requests_run_is_recorded(self):
+        for event in ("push", "workflow_dispatch"):
+            with self.subTest(event=event):
+                self.assertEqual(self.outcome(event), (True, 0))
+                self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_push_with_any_other_file_is_tested(self):
+        self.outcome("pull_request")
+        self.commit("two")
+        self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_push_with_another_toolchain_is_tested(self):
+        self.outcome("pull_request")
+        self.assertEqual(self.outcome("push", toolchain="Swift 7"), (True, 0))
+
+    def test_a_failed_run_is_not_recorded(self):
+        self.assertNotEqual(self.outcome("pull_request", status="2")[1], 0)
+        self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_run_that_skipped_the_on_screen_tests_is_not_recorded(self):
+        self.assertEqual(self.outcome("pull_request", screen="locked"), (True, 0))
+        self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_record_older_than_three_days_does_not_count(self):
+        self.outcome("pull_request")
+        record, = self.records.iterdir()
+        old = record.stat().st_mtime - 5 * 86400
+        os.utime(record, (old, old))
+        self.assertEqual(self.outcome("push"), (True, 0))
+
+    def test_a_checkout_with_changes_is_neither_recorded_nor_skipped(self):
+        self.outcome("pull_request")
+        (self.work / "a.txt").write_text("changed")
+        self.assertEqual(self.outcome("push"), (True, 0))
+        shutil.rmtree(self.records)
+        self.assertEqual(self.outcome("pull_request"), (True, 0))
+        self.assertFalse(self.records.exists())
+
+    def test_no_script_to_ask_means_the_tests_run(self):
+        self.outcome("pull_request")
+        self.lock.git("rm", "-q", "--cached", "Scripts/tested-tree.sh")
+        (self.work / "Scripts/tested-tree.sh").unlink()
+        self.assertEqual(self.outcome("push"), (True, 0))
 
 
 if __name__ == "__main__":
