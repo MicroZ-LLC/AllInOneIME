@@ -45,7 +45,7 @@ by `revision:` to the end: the pipeline refuses `exact:`.
    symbols, without which that build's crash reports name no functions. The Quality run of the release commit builds the same in the
    same folder and keeps its symbols for 90 days (`release-parts`, the artifact `symbols-…`). The UUIDs
    differ even between two builds of the same commit, so before the second click check that the code is the same: `Scripts/code-hashes.py`
-   with the executables of the candidate's two apps must print the hashes that `code.txt` in their `.dSYM`s has. Save what it
+   with the executables of the candidate's three apps (the input method, Settings and the installer) must print the hashes that `code.txt` in their `.dSYM`s has. Save what it
    prints as `shipped-code.txt` beside the `.dSYM`s, so that `Scripts/symbolicate.py` takes the shipped build's crash reports, and
    keep that folder elsewhere for good. What it signs is pinned in
    its `pins.json`: a change of the provisioning profile, the entitlements, the apps' binaries or the disk image's files needs a pull request there first.
