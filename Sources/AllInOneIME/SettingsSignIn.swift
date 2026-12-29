@@ -77,6 +77,12 @@ extension SettingsModel {
         }
     }
 
+    func nowSignedIn(_ account: HostedAccount) {
+        accountRefresh?.cancel()
+        self.account = account
+        accountError = nil
+    }
+
     func signOut() {
         accountRefresh?.cancel()
         do {

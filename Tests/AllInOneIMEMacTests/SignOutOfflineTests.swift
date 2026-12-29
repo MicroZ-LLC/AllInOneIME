@@ -27,6 +27,13 @@ struct SignOutOfflineTests {
         }
     }
 
+    @Test func aLateAnswerForTheEarlierSignInDoesntReplaceTheNewOne() throws {
+        let lines = try lines()
+        for answer in ["unreachable", "answered"] {
+            #expect(lines.contains("AGAIN \(answer) asked=true opened=1 email=a@example.org error=false"), "\(answer): \(lines)")
+        }
+    }
+
     @Test func aReachableServiceShowsTheEmailAndNobodySignedInSeesTheSignInOnly() throws {
         let lines = try lines()
         #expect(lines.contains("REACHABLE email=true signOut=1 signIn=0"), "\(lines)")
@@ -47,7 +54,12 @@ struct SignOutOfflineTests {
         import AppKit
         import SwiftUI
 
-        final class CloudWire: URLProtocol {
+        func stop(_ why: String) -> Never {
+            SettingsOffMainChild.say("FAIL " + why)
+            _exit(2)
+        }
+
+        final class CloudWire: URLProtocol, @unchecked Sendable {
             struct Way { var reachable = false, delay: TimeInterval = 0, asked = 0 }
             private static let lock = NSLock()
             nonisolated(unsafe) private static var way = Way()
@@ -62,7 +74,12 @@ struct SignOutOfflineTests {
                     Self.way.asked += 1
                     return Self.way
                 }
-                Thread.sleep(forTimeInterval: way.delay)
+                DispatchQueue.global().asyncAfter(deadline: .now() + way.delay) { [self] in
+                    if !Self.lock.withLock({ stopped }) { answer(way) }
+                }
+            }
+
+            private func answer(_ way: Way) {
                 guard way.reachable, let url = request.url,
                       let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil) else {
                     client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
@@ -73,7 +90,8 @@ struct SignOutOfflineTests {
                 client?.urlProtocolDidFinishLoading(self)
             }
 
-            override func stopLoading() {}
+            private var stopped = false
+            override func stopLoading() { Self.lock.withLock { stopped = true } }
         }
 
         struct SignOutPlace: View {
@@ -169,6 +187,23 @@ struct SignOutOfflineTests {
                 window.close()
             }
 
+            static func signInAgain(_ model: SettingsModel) {
+                URLProtocol.unregisterClass(CloudWire.self)
+                SignInPage.standIn()
+                URLProtocol.registerClass(CloudWire.self)
+                for (answer, reachable) in [("unreachable", false), ("answered", true)] {
+                    let window = begin(model, reachable: reachable, delay: 3), opened = SignInPage.opened
+                    let asked = CloudWire.now.asked == 1 && model.account == nil && model.accountError == nil
+                    model.signIn(.email)
+                    pump(0.3)
+                    SignInPage.end(.success)
+                    pump(5)
+                    say("AGAIN \(answer) asked=\(asked) opened=\(SignInPage.opened - opened) "
+                        + "email=\(model.account?.email ?? "none") error=\(model.accountError != nil)")
+                    window.close()
+                }
+            }
+
             static func run(_ model: SettingsModel) {
                 _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
                 URLProtocol.registerClass(CloudWire.self)
@@ -196,6 +231,7 @@ struct SignOutOfflineTests {
                 window = begin(model, signedIn: false, reachable: true)
                 say("NOBODY \(counts(window))")
                 window.close()
+                signInAgain(model)
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
                 for known in [false, true] {
                     window = begin(model, reachable: known)

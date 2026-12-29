@@ -421,7 +421,7 @@ final class SettingsModel: ObservableObject {
                 }
                 do {
                     let idToken = try await signIn.idToken(for: code)
-                    self.account = try await HostedAccount.signIn(idToken: idToken)
+                    self.nowSignedIn(try await HostedAccount.signIn(idToken: idToken))
                     if choosing { self.choose(.provider(.hosted)) }
                     self.signedIn(atTheSwitch: !choosing)
                     self.cloudAccountChanged()
