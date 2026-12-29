@@ -2,8 +2,8 @@
 # Which of the quality gate's test jobs a change needs (quality.yml's `changes` job): reads the paths it changed, one a
 # line, from a checkout of it, and prints `mac=true|false` and `update=true|false` for $GITHUB_OUTPUT. mac: the macOS
 # shell's tests (`make test-mac`, mac-test on the Mac mini), which also run the pinned core's tests that need the input
-# method or the Mac mini; update: the updater's end-to-end test too (`make update-test`, Scripts/test-update.sh, in
-# mac-test). The core's own tests run in the Core repository's gate, on its own pull requests: a change here reaches the
+# method or the Mac mini; update: the updater's end-to-end test too (`make update-test`, Scripts/test-update.sh, the
+# job update-test on GitHub's machine). The core's own tests run in the Core repository's gate, on its own pull requests: a change here reaches the
 # core only through its pin (Package.swift, Package.resolved). A path counts for
 #   - neither: the docs nobody's tests read (docs/, AGENTS.md, CLAUDE.md);
 #   - mac: anything else: Sources/, Tests/, Scripts/, Resources/, the files the shell's tests read (README.md,
