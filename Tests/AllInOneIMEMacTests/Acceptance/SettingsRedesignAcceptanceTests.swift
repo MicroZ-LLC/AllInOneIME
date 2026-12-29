@@ -288,6 +288,41 @@ struct SettingsRedesignAcceptanceTests {
         #expect(try Self.texts("addedBack.\(tile.id)", language) == ["true", "false"], "Add Back at the top, still removed")
     }
 
+    @Test(arguments: presets, Names.languages)
+    func removeInTheOpenEditorAsksTheSameQuestionAndCancelLeavesTheCommand(_ tile: (id: String, name: String), _ language: String) throws {
+        let question = try Self.texts("editor.\(tile.id).cancelled", language), same = try Self.texts("asks.\(tile.id)", language)
+        #expect(question == same, "the editor: \(question), the tile: \(same)")
+        let steps = try Self.texts("editor.\(tile.id).cancelled.steps", language)
+        #expect(steps == ["false", "false", "true", "false"], "removed by the click, removed while it asks, Cancel pressed, removed after: \(steps)")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func removeInTheOpenEditorRemovesOnceConfirmed(_ tile: (id: String, name: String), _ language: String) throws {
+        let steps = try Self.texts("editor.\(tile.id).confirmed.steps", language)
+        #expect(steps == ["false", "false", "true", "true"], "removed by the click, removed while it asks, Remove pressed, removed after: \(steps)")
+    }
+
+    @Test(arguments: ["plugin:calculator", "plugin:rates", "unloaded:broken-plugin", "none"], Names.languages)
+    func onlyTheTileOfThePluginBeingInstalledOffersNoRemoval(_ busy: String, _ language: String) throws {
+        let remove = Words("Remove…", "移除…").text(language), name = busy.components(separatedBy: ":").last ?? busy
+        let sections = try (0...2).map { try Self.texts("offers.installing.\(name).\($0)", language).map(Self.fields) }
+        #expect(busy == "none" || sections.joined().contains { $0[0] == busy }, "\(busy) has no tile")
+        for (heading, tiles) in sections.enumerated() {
+            for tile in tiles {
+                let wanted = heading > 0 || tile[0] == "add" || tile[0] == busy ? [] : [remove]
+                #expect(Array(tile.dropFirst()) == wanted, "\(tile[0]) offers \(tile.dropFirst())")
+            }
+        }
+    }
+
+    @Test(arguments: ["calculator", "rates", "broken-plugin", "none"], Names.languages)
+    func onlyThePluginBeingUpdatedHasItsRemoveButtonDisabled(_ busy: String, _ language: String) throws {
+        for plugin in ["calculator", "define"] {
+            let enabled = try Self.texts("installing.\(busy).top.\(plugin)", language)
+            #expect(enabled == ["\(plugin != busy)"], "\(plugin)'s Remove… is enabled: \(enabled)")
+        }
+    }
+
     @Test(arguments: Names.languages)
     func theSearchOfCommandsCoversEveryKindAndScriptsToo(_ language: String) throws {
         for (query, tile) in [("translate", "builtin:translate"), ("lunch", "own:lunch"), ("calculator", "plugin:calculator"), ("rates", "plugin:rates")] {
