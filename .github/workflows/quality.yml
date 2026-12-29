@@ -355,7 +355,8 @@ jobs:
           AWS_CONFIG_FILE: /nonexistent/aws-config
           AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
         run: |
-          base=$(git rev-parse --verify "origin/$PR_BASE^{commit}")
+          # The branch only: a tag named origin/... must not win.
+          base=$(git rev-parse --verify "refs/remotes/origin/$PR_BASE^{commit}")
           script=$RUNNER_TEMP/check-pr-rules.py
           git show "$base:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
             || { echo "::error::Scripts/check-pr-rules.py could not be read at $base"; exit 1; }

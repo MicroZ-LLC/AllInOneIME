@@ -522,6 +522,7 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         (work / "Scripts/check-pr-rules.py").write_text("the PR's checker")
         git("commit", "-qam", "head")
         head = git("rev-parse", "HEAD")
+        git("tag", "origin/release-0.7.9", head)
         (tools / "python3").write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$STUB_LOG"\nexit "$STUB_STATUS"\n')
         (tools / "python3").chmod(0o755)
         step, = [x for x in steps(self.raw_jobs["repro-check"]) if "repro --base" in x]
@@ -538,6 +539,18 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
                 self.assertIn(f"-I -B {runner}/check-pr-rules.py repro --base {base} --head {head} --tests A/one, B/two ", log)
                 self.assertEqual((runner / "check-pr-rules.py").read_text(), "base checker")
+
+    def test_the_updaters_job_runs_make_update_test_and_its_failure_fails_the_job(self):
+        step, = [x for x in steps(self.raw_jobs["update-test"]) if "make update-test" in x]
+        for status in ("0", "2"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory(prefix="ci-update.") as folder:
+                make, log = Path(folder, "make"), Path(folder, "log")
+                make.write_text(STUB_MAKE)
+                make.chmod(0o755)
+                ran = bash(run_script(step), dict(STUB_LOG=str(log), STUB_STATUS=status, STUB_HELD="", TEST_SKIP=""),
+                           cwd=folder, path=folder)
+                self.assertEqual(ran.returncode, int(status), ran.stdout + ran.stderr)
+                self.assertEqual(log.read_text().splitlines(), ["make update-test held=no skip="])
 
     def test_an_empty_checker_on_the_base_fails_the_reproduction(self):
         ran, log, _, _, _ = self.reproduction(checker="")

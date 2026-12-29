@@ -461,7 +461,7 @@ class Policy(unittest.TestCase):
         self.assertIn('git rev-parse --verify --quiet "origin/', follow_up)
         self.assertIn('origin/${BASE:-mainline}', follow_up)
         # The base's commit is read once, before any of the PR's code runs, and no copy of the PR's stands in.
-        self.assertIn('base=$(git rev-parse --verify "origin/$PR_BASE^{commit}")', repro)
+        self.assertIn('base=$(git rev-parse --verify "refs/remotes/origin/$PR_BASE^{commit}")', repro)
         self.assertIn('git show "$base:Scripts/check-pr-rules.py"', repro)
         self.assertIn('--base "$base" --head "$HEAD_SHA"', repro)
         self.assertNotIn("cp Scripts/check-pr-rules.py", repro)
