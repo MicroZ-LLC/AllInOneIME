@@ -84,6 +84,15 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 
 ## Features
 
+### New in 0.8.0
+
+- **[`@agent` in Slack](docs/guide/commands/agent.md)**: Claude Code works in the background and puts its answer back into the message box, for you to read and send. In other apps, click the finished task to go back to where you asked, and the answer shows beside the caret.
+- **[Chinese after the magic key](docs/guide/features/typing-chinese.md)** is typed as everywhere else, and ⏎ puts letters in as they are, so an English word fits into a Chinese sentence without switching. Letters such as `xswl` that you put in with ⏎ are remembered.
+- **Pinyin typed by mistake in English**: select the letters, press the magic key, and ⏎ turns them into Chinese, on this Mac, without AI.
+- **[Lock the keyboard](docs/guide/features/clean-keyboard.md)** (from the menu bar panel) to clean it, and hold the lock on the screen for 3 seconds to unlock.
+- **[Settings](docs/settings.md)** is five pages with less on each, and a small ⓘ says what a feature is for.
+- **A new look** for the command panel, the menu bar panel and Settings, with a caret that casts a soft light.
+
 | Feature | What it does |
 |---|---|
 | [One @](docs/commands.md#one--say-what-you-want-new) | Type the magic key and anything; the list says what ⏎ does with it, the likeliest first. |
@@ -104,11 +113,12 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 | [Autocomplete](docs/input.md#autocomplete-beta-new) | The rest of the sentence shows in gray after the caret, and Tab puts it in (beta). |
 | [Suggestions and Code](docs/input.md#suggestions-and-code-new) | Rows from plugins, and from the language you code in, as you type. |
 | [Clipboard history](docs/input.md#clipboard-history-new) | ⌃V shows the text and images you copied lately and puts in the one you choose. |
-| [Settings](docs/settings.md) | Six pages, a field to say what to change, and the config file. |
+| [Settings](docs/settings.md) | Five pages, a field to say what to change, and the config file. |
 | [Per-app settings](docs/settings.md#per-app-settings-new) | No AI in an app, and what a suggestion row inserts there. |
 | [Sync through iCloud](docs/settings.md#sync-through-icloud-new) | Your settings, jargon list, commands and learned words the same on all your Macs. |
 | [This week's stats](docs/settings.md#this-weeks-stats-new) | How much you used AllInOneIME this week, and a picture of it to share. |
 | [Menu bar panel](docs/settings.md#menu-bar-panel) | Reminders, notes, the week and your background tasks under the menu bar icon. |
+| [Keyboard lock](docs/guide/features/clean-keyboard.md) | No key does anything while you clean the keyboard; hold the lock on the screen for 3 seconds to unlock. |
 
 ### Typing Chinese: Zhuyin, Wubi 86 and Quick
 
@@ -286,9 +296,10 @@ by `revision:` to the end: the pipeline refuses `exact:`.
 4. Start the pipeline for that commit: `gh workflow run release.yml -R MicroZ-LLC/AllInOneIME-release -f version=<version>
    -f commit=<the release commit>`. Its first job checks all of the above and that no issue labelled `release-blocker` is
    open; `python3 tools/release.py status <version>`, in a checkout of that repository, lists beforehand what it would
-   refuse. It builds with `make release-parts`, which also leaves the build's
-   debug symbols in its checkout's `build/AllInOneIME-<version>-symbols.zip`: keep that file with the run, since only it
-   names the functions in that build's crash reports. What it signs is pinned in its `pins.json`: a change of the provisioning
+   refuse. It builds with `make release-parts` and keeps no debug
+   symbols, without which that build's crash reports name no functions. The Quality run of the release commit builds the same in the
+   same folder and keeps its symbols for 90 days (`release-parts`, the artifact `symbols-…`), and its log has the apps' UUIDs. Before
+   the second click, check that the candidate's (`dwarfdump --uuid`) are the same, and keep the symbols elsewhere for good. What it signs is pinned in its `pins.json`: a change of the provisioning
    profile, the entitlements, the apps' binaries or the disk image's files needs a pull request there first.
 5. The first click, about 50 minutes later, is the owner's: approve `1-sign-rc` on GitHub Mobile. The pipeline signs and
    notarizes the apps and the disk image, and checks them.

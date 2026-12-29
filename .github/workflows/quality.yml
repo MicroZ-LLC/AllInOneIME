@@ -391,17 +391,38 @@ jobs:
         run: |
           [ -d "$DEVELOPER_DIR" ] || { echo "::error::The image has no $DEVELOPER_DIR: the pipeline's pins.json names it too"; exit 1; }
           xcodebuild -version
+      # The folder the release pipeline builds in: a path can end up in a binary, and the same binary has the same symbols.
+      - name: The app, in the pipeline's folder
+        run: |
+          APP_DIR="$(dirname "$(dirname "$GITHUB_WORKSPACE")")/AllInOneIME-release/AllInOneIME-release/app"
+          mkdir -p "$(dirname "$APP_DIR")"
+          cp -R . "$APP_DIR"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
       - name: The packages, as pinned
         timeout-minutes: 10
+        working-directory: ${{ env.APP_DIR }}
         run: swift package resolve --force-resolved-versions
       - name: make deps
         timeout-minutes: 20
+        working-directory: ${{ env.APP_DIR }}
         run: make deps
       - name: make release-parts
         timeout-minutes: 75
+        working-directory: ${{ env.APP_DIR }}
         run: make release-parts PARTS_DIR="$RUNNER_TEMP/parts"
       - name: The parts, by name
+        working-directory: ${{ env.APP_DIR }}
         run: Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"
+      # The pipeline keeps no symbols. Its apps are this build's when their UUIDs are the same: compare them before a release.
+      - name: The apps' UUIDs, which the pipeline's have to match
+        run: find "$RUNNER_TEMP/parts" -path "*/Contents/MacOS/*" -type f -exec dwarfdump --uuid {} +
+      - name: Keep the symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-${{ github.run_attempt }}
+          path: ${{ env.APP_DIR }}/build/AllInOneIME-*-symbols.zip
+          if-no-files-found: error
+          retention-days: 90
       - name: Say that it failed
         if: failure()
         run: echo "::warning::make release-parts failed with the release pipeline's Xcode. It doesn't block; look at it before a release."
