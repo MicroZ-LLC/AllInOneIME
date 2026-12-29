@@ -9,7 +9,7 @@ extension SessionServices {
     @MainActor
     private static let wordsHeld = EnglishWords.Held()
 
-    private static let currencyRates = CurrencyRatesStore(file: CorePaths.dataDir.appendingPathComponent("currency-rates.json")) {
+    private static let ratesOnDisk = CurrencyRatesStore(file: CorePaths.dataDir.appendingPathComponent("currency-rates.json")) {
         try await CurrencyRatesStore.fromExchangeRateAPI()
     }
 
@@ -101,7 +101,7 @@ extension SessionServices {
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }
-        services.currencyRates = currencyRates
+        services.currencyRates = ratesOnDisk
         services.accountMail = { AccountMail.current() }
         services.systemAnswersSums = { app in
             guard #available(macOS 15, *), let app else { return false }
