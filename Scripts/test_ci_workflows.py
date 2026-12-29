@@ -369,7 +369,8 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         self.assertLess(ids.index("checkout"), ids.index("bootstrap"))
         self.assertLess(ids.index("bootstrap"), ids.index("bootstrap-clean"))
         self.assertEqual(len([x for x in self.mac_steps() if re.search(r"(?m)^\s*bash +\"?\$\{?(script|RUNNER_TEMP)", run_script(x))]), 1)
-        self.assertNotIn("repro-check", self.jobs)
+        self.assertIn("xcode-27", self.jobs["repro-check"])
+        self.assertIn("xcode-27", self.jobs["update-test"])
 
     def test_the_checkout_runs_when_the_script_is_present_and_the_bootstrap_when_it_is_absent(self):
         self.assertEqual(condition(by_id(self.mac_steps(), "checkout")), "steps.trusted.outputs.script == 'present'")
@@ -475,32 +476,142 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         self.assertNotIn("x-access-token", mac)
         self.assertNotIn("git submodule", mac)
 
-    def test_make_test_mac_and_repro_share_the_job_after_the_checkout(self):
+    def test_make_test_mac_comes_after_the_checkout(self):
         mac = self.jobs["mac-test"]
         self.assertIn("make test-mac", mac)
-        self.assertIn("check-pr-rules.py", mac)
-        self.assertRegex(mac, r"(?s)python3 -I -B \"\$script\" repro ")
         position = lambda needle: mac.index(needle)
         self.assertLess(position(CHECKOUT), position("make test-mac"))
-        self.assertLess(position(CHECKOUT), position("repro --base"))
 
-    def test_repro_step_still_needs_follow_up_check_not_a_draft_and_runs_after_failure(self):
-        mac = self.jobs["mac-test"]
-        repro_steps = [s for s in steps(mac) if "repro --base" in s or "REPRO_TESTS" in s]
-        self.assertTrue(repro_steps)
-        condition = "\n".join(s for s in repro_steps if re.search(r"(?m)^\s+if:", s))
+    def test_repro_check_needs_follow_up_check_and_not_a_draft_and_runs_whatever_mac_test_says(self):
+        job = self.jobs["repro-check"]
+        condition = re.search(r"(?m)^    if:(.*)$", job).group(1)
         self.assertIn("!cancelled()", condition)
-        self.assertIn("follow-up-check.outputs.repro", condition)
-        self.assertIn("draft", condition)
-        self.assertIn("follow-up-check", re.search(r"(?m)^    needs:.*$", mac).group(0))
+        self.assertIn("needs.follow-up-check.outputs.repro == 'true'", condition)
+        self.assertIn("!github.event.pull_request.draft", condition)
+        self.assertIn("needs.follow-up-check.outputs.draft != 'true'", condition)
+        self.assertEqual(re.search(r"(?m)^    needs:(.*)$", job).group(1).strip(), "follow-up-check")
 
-    def test_mac_job_name_draft_rule_and_outputs_stay(self):
+    def test_the_jobs_moved_to_github_only_read_and_keep_no_token(self):
+        for name in ("update-test", "repro-check"):
+            with self.subTest(job=name):
+                job = self.raw_jobs[name]
+                self.assertEqual(job_permissions(job), {"contents": "read"})
+                self.assertNotIn("github.token", job)
+                self.assertNotIn("secrets.", job)
+                self.assertIn("persist-credentials: false", job)
+                self.assertNotIn("continue-on-error", job)
+
+    BASES = {"mainline": True, "release-0.8": True, "release-0.8.1": True, "release-experimental": False,
+             "release-0.8.1/x": False, "release-": False, "main": False, "": False}
+
+    def test_the_gate_fails_for_any_other_base_whatever_ran(self):
+        """BASE is the pull request's (or a manual run's input), PR_BASE the pull request's that a manual run found."""
+        self.assertRegex(self.text, r"(?m)^  BASE: \$\{\{ github\.base_ref \|\| inputs\.base \}\}")
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        docs_only = dict(MAC="skipped", NEEDS_MAC="false")
+        for base, good in self.BASES.items():
+            for given in (dict(BASE=base, PR_BASE=""), dict(BASE="", PR_BASE=base), dict(BASE=base, PR_BASE=base)):
+                for scope in ({}, docs_only):
+                    with self.subTest(given=given, scope=scope):
+                        ran = bash(script, self.gate_env(**given, **scope))
+                        self.assertEqual(ran.returncode == 0, good or base == "", ran.stdout + ran.stderr)
+
+    def test_the_gate_fails_for_a_found_pull_request_whose_base_is_not_known(self):
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        for number, base, good in (("12", "", False), ("12", "release-0.8.1", True), ("", "", True)):
+            with self.subTest(number=number, base=base):
+                ran = bash(script, self.gate_env(PR_NUMBER=number, PR_BASE=base, MAC="skipped", NEEDS_MAC="false"))
+                self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
+
+    def test_the_gate_fails_when_the_pull_request_got_another_base_since(self):
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        for now, good in (("release-0.8.1", True), ("mainline", False)):
+            with self.subTest(now=now):
+                ran = bash(script, self.gate_env(BASE="release-0.8.1", PR_NUMBER="12", PR_BASE=now))
+                self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
+
+    def test_the_reproduction_fetches_the_dependencies_again_only_for_other_pins(self):
+        for pin, moved, again in (("1", None, False), ("2", None, True), ("2", "2", True), ("1", "2", False)):
+            with self.subTest(pin=pin, moved=moved):
+                ran, log, _, _, _ = self.reproduction(head_pin=pin, moved_pin=moved)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                wanted = 'rm -rf "$ALLINONEIME_THIRDPARTY" && make deps' if again else "make deps"
+                self.assertTrue(log.rstrip("\n").endswith(f"--prepare {wanted}"), log)
+
+    def test_the_reproduction_refuses_another_base(self):
+        ran, log, _, _, _ = self.reproduction(base_name="release-experimental")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIsNone(log)
+
+    def reproduction(self, status="0", checker="base checker", base_name="release-0.7.9", head_pin="1", moved_pin=None):
+        """repro-check's step in a checkout whose head changed the checker: what python3 was run with, and on what."""
+        tmp = Path(tempfile.mkdtemp(prefix="ci-repro."))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        work, tools, runner = tmp / "work", tmp / "bin", tmp / "runner"
+        for folder in (work / "Scripts", tools, runner):
+            folder.mkdir(parents=True)
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=work, env=dict(os.environ, **GIT_ENV), check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q")
+        (work / "Scripts/check-pr-rules.py").write_text(checker)
+        (work / "Makefile").write_text("PACK_VERSION := 1\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        base = git("rev-parse", "HEAD")
+        git("update-ref", f"refs/remotes/origin/{base_name}", base)
+        (work / "Scripts/check-pr-rules.py").write_text("the PR's checker")
+        (work / "Makefile").write_text(f"PACK_VERSION := {head_pin}\n")
+        git("commit", "-qam", "head")
+        head = git("rev-parse", "HEAD")
+        git("tag", f"origin/{base_name}", head)
+        if moved_pin:
+            git("checkout", "-q", "-b", "moved", base)
+            (work / "Makefile").write_text(f"PACK_VERSION := {moved_pin}\n")
+            git("commit", "-qam", "the base moved on")
+            git("update-ref", f"refs/remotes/origin/{base_name}", "HEAD")
+        (tools / "python3").write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$STUB_LOG"\nexit "$STUB_STATUS"\n')
+        (tools / "python3").chmod(0o755)
+        step, = [x for x in steps(self.raw_jobs["repro-check"]) if "repro --base" in x]
+        ran = bash(run_script(step), dict(PR_BASE=base_name, HEAD_SHA=head, REPRO_TESTS="A/one, B/two",
+                                          RUNNER_TEMP=str(runner), STUB_LOG=str(tmp / "log"), STUB_STATUS=status),
+                   cwd=work, path=str(tools))
+        log = (tmp / "log").read_text() if (tmp / "log").exists() else None
+        return ran, log, base, head, runner
+
+    def test_the_reproduction_runs_with_the_bases_checker_and_its_failure_fails_the_job(self):
+        for status in ("0", "1"):
+            with self.subTest(status=status):
+                ran, log, base, head, runner = self.reproduction(status)
+                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
+                self.assertIn(f"-I -B {runner}/check-pr-rules.py repro --base {base} --head {head} --tests A/one, B/two ", log)
+                self.assertEqual((runner / "check-pr-rules.py").read_text(), "base checker")
+
+    def test_the_updaters_job_runs_make_update_test_and_its_failure_fails_the_job(self):
+        step, = [x for x in steps(self.raw_jobs["update-test"]) if "make update-test" in x]
+        for status in ("0", "2"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory(prefix="ci-update.") as folder:
+                make, log = Path(folder, "make"), Path(folder, "log")
+                make.write_text(STUB_MAKE)
+                make.chmod(0o755)
+                ran = bash(run_script(step), dict(STUB_LOG=str(log), STUB_STATUS=status, STUB_HELD="", TEST_SKIP=""),
+                           cwd=folder, path=folder)
+                self.assertEqual(ran.returncode, int(status), ran.stdout + ran.stderr)
+                self.assertEqual(log.read_text().splitlines(), ["make update-test held=no skip="])
+
+    def test_an_empty_checker_on_the_base_fails_the_reproduction(self):
+        ran, log, _, _, _ = self.reproduction(checker="")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIsNone(log)
+
+    def test_mac_job_name_and_draft_rule_stay(self):
         mac = self.jobs["mac-test"]
         self.assertIn('name: "Quality gate: mac-test"', mac)
         self.assertIn("[self-hosted, macmini-ci]", mac)
         self.assertIn("!github.event.pull_request.draft", mac)
-        self.assertRegex(mac, r"(?m)^    outputs:\n(?:      .*\n)*?      repro")
-        self.assertRegex(self.jobs["gate"], r"mac-test\.outputs\.repro|repro-result|REPRO")
+        self.assertIn("needs.changes.outputs.mac == 'true'", mac)
 
     def test_triggers_still_include_the_pr_events_the_gate_needs(self):
         head = trigger_section(self.text)
@@ -512,12 +623,11 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         needs = re.search(r"(?m)^    needs:\s*\[(.*?)\]", gate)
         self.assertIsNotNone(needs)
         listed = [n.strip() for n in needs.group(1).split(",")]
-        for name in ("lint", "changes", "follow-up-check", "mac-test"):
+        for name in ("lint", "changes", "follow-up-check", "mac-test", "update-test", "repro-check"):
             self.assertIn(name, listed)
-        self.assertNotIn("repro-check", listed)
         self.assertIn('name: Quality gate', gate)
         self.assertIn("always()", gate)
-        for variable in ("LINT", "CHANGES", "FOLLOW_UP", "MAC"):
+        for variable in ("LINT", "CHANGES", "FOLLOW_UP", "MAC", "UPDATE", "REPRO"):
             self.assertIn(variable, gate)
         self.assertIn("passed", gate)
 
@@ -565,30 +675,6 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 self.assertNotRegex(step, r"(?m)^\s*\. +\"?(\./)?Scripts/", name)
             running = by_id(steps(jobs(raw(name))[next(k for k in jobs(raw(name)) if k in ("mac-test", "review"))]), "checkout")
             self.assertRegex(code(running), r"(?m)bash \"?\$\{?(script|RUNNER_TEMP)", name)  # the downloaded copy runs
-
-    # R7: the repro steps need the checkout to have succeeded.
-    def test_the_checkout_step_has_an_id_and_the_repro_steps_need_its_success(self):
-        mac = self.raw_jobs["mac-test"]
-        checkout = by_id(steps(mac), "checkout")
-        ident = step_id(checkout)
-        self.assertNotEqual(ident, "repro")
-        repro = [x for x in steps(mac) if "follow-up-check.outputs.repro" in step_if(x)]
-        self.assertEqual(len(repro), 2, "the deps-location step and the repro test step")
-        self.assertIn("repro --base", "\n".join(repro))
-        for step in repro:
-            condition = step_if(step)
-            self.assertIn(f"steps.{ident}.outcome == 'success'", condition, step.split("\n", 1)[0])
-            self.assertIn("steps.bootstrap-clean.outcome == 'success'", condition, step.split("\n", 1)[0])
-            self.assertRegex(condition, r"\(\s*steps\.checkout\.outcome == 'success'\s*\|\|\s*steps\.bootstrap-clean\.outcome == 'success'\s*\)")
-            self.assertNotIn("steps.bootstrap.outcome", condition)  # a bootstrap that left the tree dirty is not enough
-            self.assertIn("!cancelled()", condition)  # still after a failed make test-mac
-            self.assertNotRegex(condition, r"(?<![\w.])success\(\)")
-            self.assertNotRegex(condition, r"(?<![\w.!])always\(\)")
-            self.assertIn("needs.follow-up-check.outputs.repro == 'true'", condition)
-            self.assertIn("draft", condition)
-            self.assertLess(mac.index(CHECKOUT), mac.index(step))
-            self.assertLess(mac.index("id: bootstrap-clean"), mac.index(step))
-        self.assertNotIn("steps.repro.outcome", "".join(step_if(x) for x in repro))
 
     # R6: the scope step and the gate.
     def scope_step(self):
@@ -662,7 +748,8 @@ class QualityTests(TrustedMixin, unittest.TestCase):
 
     def gate_env(self, **given):
         case = dict(FORK="false", CHANGES="success", LINT="success", MAC="success", NEEDS_MAC="true",
-                    NEEDS_UPDATE="false", DRAFT="false", FOLLOW_UP="success", REPRO="skipped", NEEDS_REPRO="false")
+                    NEEDS_UPDATE="false", UPDATE="skipped", DRAFT="false", FOLLOW_UP="success", REPRO="skipped",
+                    NEEDS_REPRO="false")
         case.update(given)
         return case
 
@@ -670,7 +757,7 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         self.assertEqual(len(steps(self.jobs["gate"])), 1)
         script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
         self.assertTrue(script)
-        for given in ({}, {"NEEDS_UPDATE": "true"}, {"MAC": "skipped", "NEEDS_MAC": "false"}):
+        for given in ({}, {"NEEDS_UPDATE": "true", "UPDATE": "success"}, {"MAC": "skipped", "NEEDS_MAC": "false"}):
             with self.subTest(good=given):
                 ran = bash(script, self.gate_env(**given))
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
@@ -681,12 +768,14 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                         ran = bash(script, self.gate_env(**{name: bad}, **given))
                         self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         for given in ({"MAC": "failure"}, {"LINT": "failure"}, {"CHANGES": "failure"}, {"FOLLOW_UP": "failure"},
-                      {"FORK": "true"}, {"MAC": "skipped"}, {"REPRO": "failure", "NEEDS_REPRO": "true"}):
+                      {"FORK": "true"}, {"MAC": "skipped"}, {"REPRO": "failure", "NEEDS_REPRO": "true"},
+                      {"REPRO": "skipped", "NEEDS_REPRO": "true"}, {"UPDATE": "failure", "NEEDS_UPDATE": "true"},
+                      {"UPDATE": "cancelled", "NEEDS_UPDATE": "true"}, {"UPDATE": "skipped", "NEEDS_UPDATE": "true"}):
             with self.subTest(bad=given):
                 self.assertNotEqual(bash(script, self.gate_env(**given)).returncode, 0)
 
     def test_the_gate_fails_for_no_mac_tests_with_the_updaters_test_needed(self):
-        """N3: the updater's test is a step of mac-test, which a change with mac=false skips: that scope is
+        """N3: what the updater's test covers always needs the Mac tests: a scope with mac=false and update=true is
         inconsistent, so the gate fails whatever the jobs' results say."""
         script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
         for mac in ("skipped", "success"):
@@ -698,7 +787,8 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         for needs, update in (("true", "true"), ("true", "false"), ("false", "false")):
             with self.subTest(needs=needs, update=update):
                 mac = "skipped" if needs == "false" else "success"
-                ran = bash(script, self.gate_env(MAC=mac, NEEDS_MAC=needs, NEEDS_UPDATE=update))
+                ran = bash(script, self.gate_env(MAC=mac, NEEDS_MAC=needs, NEEDS_UPDATE=update,
+                                                  UPDATE="success" if update == "true" else "skipped"))
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
 
 
@@ -1126,10 +1216,6 @@ STUB_MAKE = """#!/bin/sh
 echo "make $* held=${STUB_HELD:-no} skip=${TEST_SKIP:-}" >> "$STUB_LOG"
 exit "${STUB_STATUS:-0}"
 """
-STUB_PYTHON = """#!/bin/sh
-echo "python3 held=${STUB_HELD:-no} $*" >> "$STUB_LOG"
-exit "${STUB_STATUS:-0}"
-"""
 
 
 class MacBuildLockTests(unittest.TestCase):
@@ -1175,16 +1261,16 @@ class MacBuildLockTests(unittest.TestCase):
         self.assertEqual(lines[1:-1], [line.replace("HOLD", hold) for line in expected])
         self.assertEqual(lines[-1], f"free {hold}")
 
-    def test_the_job_waits_at_most_90_minutes_per_step_and_three_waits_leave_two_hours_for_the_tests(self):
+    def test_the_job_waits_at_most_90_minutes_which_leaves_two_hours_for_the_tests(self):
         head = self.job.split("\n    steps:\n", 1)[0]
         env = re.search(r"(?m)^    env:\n((?:      .*\n)+)", head + "\n")
         self.assertIsNotNone(env, "mac-test has no job-level env")
         wait, = re.findall(r'(?m)^      MAC_BUILD_LOCK_WAIT: "(\d+)"', env.group(1))
         limit, = re.findall(r"(?m)^    timeout-minutes: (\d+)$", head)
         waiting = [step for step in steps(self.job) if "mac-build-lock.sh" in (run_script(step) or "")]
-        self.assertEqual(len(waiting), 3, "the steps that wait for the lock")
-        self.assertLessEqual(len(waiting) * int(wait) / 60 + 120, int(limit), "three waits and two hours of tests")
-        self.assertEqual((wait, limit), ("5400", "420"))
+        self.assertEqual(len(waiting), 1, "the steps that wait for the lock")
+        self.assertLessEqual(int(wait) / 60 + 120, int(limit), "the wait and two hours of tests")
+        self.assertEqual((wait, limit), ("5400", "240"))
 
     def test_the_screen_is_checked_under_the_same_hold_right_before_make_test_mac(self):
         for screen, skip, record in (("unlocked", "", "ran"), ("locked", "TestA|TestB", "skipped")):
@@ -1204,85 +1290,9 @@ class MacBuildLockTests(unittest.TestCase):
                 self.assertTrue([x for x in self.log() if x.startswith("make test-mac held=lock-")], self.log())
                 self.assertFalse((self.runner / "on-screen-tests/on-screen-tests.txt").exists())
 
-    def test_make_update_test_runs_under_the_lock_and_its_failure_fails_the_step(self):
-        self.executable(self.work / LOCK, stub_lock("lock"))
-        self.executable(self.bin / "make", STUB_MAKE)
-        for status in ("0", "2"):
-            with self.subTest(status=status):
-                (self.tmp / "log").write_text("")
-                ran = self.run_step("make update-test", STUB_STATUS=status)
-                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
-                self.assert_one_hold(self.log(), ["make update-test held=HOLD skip="])
-
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.work, env=dict(os.environ, **GIT_ENV), check=True,
                               capture_output=True, text=True).stdout.strip()
-
-    def reproduction(self, base_lock, status="0", broken_git=False):
-        """The step in a checkout whose head and working tree each have a lock script of their own, which skips."""
-        shutil.rmtree(self.work)
-        (self.work / "Scripts").mkdir(parents=True)
-        (self.tmp / "log").write_text("")
-        (self.tmp / "output").write_text("")
-        self.git("init", "-q")
-        (self.work / "Scripts/check-pr-rules.py").write_text("base checker\n")
-        if base_lock is not None:
-            self.executable(self.work / LOCK, base_lock)
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "base")
-        base = self.git("rev-parse", "HEAD")
-        self.executable(self.work / LOCK, "#!/bin/bash\necho pr-lock >> \"$STUB_LOG\"\nexit 0\n")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "head")
-        head = self.git("rev-parse", "HEAD")
-        self.executable(self.work / LOCK, "#!/bin/bash\necho workspace-lock >> \"$STUB_LOG\"\nexit 0\n")
-        self.executable(self.bin / "python3", STUB_PYTHON)
-        if broken_git:
-            self.executable(self.bin / "git", f'#!/bin/sh\ncase "$*" in *mac-build-lock*) exit 128 ;; esac\n'
-                                              f'exec "{shutil.which("git")}" "$@"\n')
-        ran = self.run_step("The PR's reproduction tests", BASE_SHA=base, HEAD_SHA=head, REPRO_TESTS="SomeTests/one",
-                            REPRO_PREPARE="make deps", STUB_STATUS=status)
-        return ran, base, head
-
-    def assert_checked(self, line, base, head):
-        self.assertIn(f"-I -B {self.runner}/check-pr-rules.py repro --base {base} --head {head} "
-                      "--tests SomeTests/one ", line)
-        self.assertTrue(line.endswith("--prepare make deps"), line)
-
-    def test_the_reproduction_runs_under_the_bases_copy_of_the_lock_script(self):
-        for status in ("0", "1"):
-            with self.subTest(status=status):
-                ran, base, head = self.reproduction(stub_lock("base-lock"), status=status)
-                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
-                lines = self.log()
-                self.assertEqual(len(lines), 3, lines)
-                self.assertTrue(lines[0].startswith("take base-lock-"), lines)
-                hold = lines[0].split()[1]
-                self.assertTrue(lines[1].startswith(f"python3 held={hold} "), lines)
-                self.assert_checked(lines[1], base, head)
-                self.assertEqual((self.runner / "mac-build-lock.sh").read_text(), stub_lock("base-lock"))
-                self.assertEqual("result=passed" in (self.tmp / "output").read_text(), status == "0")
-
-    def test_a_base_without_the_lock_script_runs_the_reproduction_without_the_lock_and_says_so(self):
-        for status in ("0", "1"):
-            with self.subTest(status=status):
-                ran, base, head = self.reproduction(None, status=status)
-                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
-                self.assertIn("::notice::", ran.stdout)
-                lines = self.log()
-                self.assertEqual(len(lines), 1, lines)
-                self.assertTrue(lines[0].startswith("python3 held=no "), lines)
-                self.assert_checked(lines[0], base, head)
-                self.assertEqual("result=passed" in (self.tmp / "output").read_text(), status == "0")
-
-    def test_an_unreadable_or_empty_lock_script_of_the_base_fails_the_reproduction(self):
-        for label, base_lock, broken in (("empty", "", False), ("git fails", stub_lock("base-lock"), True),
-                                         ("git fails, no script", None, True)):
-            with self.subTest(label):
-                ran, _, _ = self.reproduction(base_lock, broken_git=broken)
-                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-                self.assertEqual(self.log(), [])
-                self.assertNotIn("result=passed", (self.tmp / "output").read_text())
 
     def test_pr_rules_runs_the_lock_scripts_tests(self):
         recipe = re.search(r"(?m)^pr-rules:.*\n((?:\t.*\n)+)", (ROOT / "Makefile").read_text()).group(1)
