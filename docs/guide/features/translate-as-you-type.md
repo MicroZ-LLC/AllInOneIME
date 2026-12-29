@@ -20,4 +20,5 @@ You are chatting in another language and do not want to type a command each time
 - Click the language on the small chip to translate into another one.
 - `⇧⏎` puts in what you typed, untranslated.
 - Switching to another app turns it off.
+- Holding `Shift` turns it on by accident? Turn off **Translate as You Type (hold Shift 1 second)** in **Settings → Typing → Input languages**. The ⓘ beside it plays a short demo.
 - This feature is a prototype.

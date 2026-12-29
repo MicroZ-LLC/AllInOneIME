@@ -3,7 +3,7 @@ import AllInOneIMEMac
 import Foundation
 
 enum FeatureDemo: String, CaseIterable {
-    case magicKey, autocomplete, voice, clipboard, hideSensitive
+    case magicKey, autocomplete, voice, clipboard, hideSensitive, translate
 
     static let size = CGSize(width: 296, height: 166)
     static let rest: TimeInterval = 1.2
@@ -15,6 +15,7 @@ enum FeatureDemo: String, CaseIterable {
         case .voice: return 4.6
         case .clipboard: return 4.2
         case .hideSensitive: return 5.6
+        case .translate: return TranslateDemo.plays
         }
     }
 
@@ -25,6 +26,7 @@ enum FeatureDemo: String, CaseIterable {
         case .voice: return 1.8
         case .clipboard: return 2.6
         case .hideSensitive: return 2.8
+        case .translate: return TranslateDemo.still
         }
     }
 
@@ -43,6 +45,7 @@ enum FeatureDemo: String, CaseIterable {
         case .voice: return tr("按住 fn 说话，松开成字", "Hold fn and talk; let go, and it's text")
         case .clipboard: return tr("找回之前复制的内容", "Bring back something you copied earlier")
         case .hideSensitive: return tr("先遮住邮箱、电话、卡号，再发给 AI", "Emails, phone and card numbers are covered before the AI sees them")
+        case .translate: return tr("按住 Shift 1 秒，打的字就译好上屏", "Hold Shift for a second, and what you type goes in translated")
         }
     }
 

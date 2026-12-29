@@ -36,6 +36,7 @@ struct SettingsRedesignAcceptanceTests {
     static let voice = Words("Voice typing", "语音输入"), clipboard = Words("Clipboard history", "剪贴板历史")
     static let layout = Words("Candidate layout", "候选排列")
     static let hideSensitive = Words("Hide sensitive information before sending", "发送前隐藏敏感信息")
+    static let translate = Words("Translate as You Type (hold Shift 1 second)", "边打边译（长按 Shift 1 秒）")
     static let modelAndConnection = Words("Model and Connection", "模型和连接")
 
     static func more(_ title: Words) -> Words { Words("More settings for \(title.english)", "\(title.chinese)的更多设置") }
@@ -86,7 +87,7 @@ struct SettingsRedesignAcceptanceTests {
     func theFeaturesHaveTheirHelpButtonsWithASentenceAsTheHint(_ language: String) throws {
         for (page, titles) in [("common", [Self.magicKey, Self.autocomplete, Self.voice, Self.clipboard]), ("autocomplete", [Self.autocomplete]),
                                ("voice", [Self.voice]), ("clipboard", [Self.clipboard]), ("candidates", [Self.layout]),
-                               ("privacy", [Self.hideSensitive]), ("advanced", [Words("Type results out", "逐字上屏")]),
+                               ("inputs", [Self.translate]), ("privacy", [Self.hideSensitive]), ("advanced", [Words("Type results out", "逐字上屏")]),
                                ("aiCommands", [Words("Remember recent questions", "记住最近的问题")])] {
             let helps = try Self.helps(page, language)
             for title in titles {
@@ -116,16 +117,17 @@ struct SettingsRedesignAcceptanceTests {
         }
     }
 
-    @Test(arguments: ["magicKey", "autocomplete", "voiceInput", "clipboardHistory", "hideSensitive", "keyHints"], Names.languages)
+    @Test(arguments: ["magicKey", "autocomplete", "voiceInput", "clipboardHistory", "hideSensitive", "translateAsYouType", "keyHints"], Names.languages)
     func pressingAHelpButtonOpensItsPopover(_ spot: String, _ language: String) throws {
         #expect(try Self.texts("bubble.\(spot).opens", language) == ["true", "true"], "closed before, open after")
         #expect(try Self.texts("drawn.bubble.\(spot)", language).contains { $0.count >= 5 }, "the popover has no sentence")
     }
 
     @Test(arguments: Names.languages)
-    func fiveFeaturesPlayADemo(_ language: String) throws {
+    func sixFeaturesPlayADemo(_ language: String) throws {
         let demos = try Self.texts("demos", language)
-        #expect(Set(demos) == ["magicKey", "autocomplete", "voiceInput", "clipboardHistory", "hideSensitive"] && demos.count == 5, "\(demos)")
+        let wanted: Set = ["magicKey", "autocomplete", "voiceInput", "clipboardHistory", "hideSensitive", "translateAsYouType"]
+        #expect(Set(demos) == wanted && demos.count == 6, "\(demos)")
     }
 
     @Test(arguments: Names.languages)

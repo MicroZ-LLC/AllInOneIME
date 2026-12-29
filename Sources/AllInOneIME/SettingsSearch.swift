@@ -5,7 +5,7 @@ extension SettingsSpot {
     var page: SettingsPage {
         switch self {
         case .magicKey, .candidateLayout, .clipboardHistory, .autocomplete, .voiceInput: return .common
-        case .inputLanguages, .switchKey: return .inputs
+        case .inputLanguages, .switchKey, .translateAsYouType: return .inputs
         case .keyHints: return .candidates
         case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements, .codingLanguage: return .language
         case .personalDictionaries, .englishWords, .removedCandidates: return .words
@@ -106,6 +106,7 @@ extension SettingsSpot {
         case .candidateLayout: return tr("候选排列", "Candidate layout")
         case .keyHints: return tr("显示按键提示", "Show key hints")
         case .switchKey: return UIText.switchKeyLabel
+        case .translateAsYouType: return UIText.translateAsYouTypeLabel
         case .useSelection: return tr("使用选中的文字", "Use the selected text")
         case .configFile: return tr("配置文件", "Config file")
         case .rimeFolder: return tr("Rime 用户目录", "Rime user folder")
@@ -154,6 +155,7 @@ extension SettingsSpot {
                       "A random number made on this Mac, so we can count installs. Nothing else is sent.")
         case .typeOut: return Self.typeOutNote
         case .keyHints: return UIText.keyHintsHelp()
+        case .translateAsYouType: return UIText.translateAsYouTypeHelp()
         case .useSelection: return Self.useSelectionNote
         case .rimeFolder: return tr("学到的词和你自己的 Rime 设置", "Learned words and your own Rime settings")
         case .troubleshoot:
@@ -236,6 +238,7 @@ extension SettingsSpot {
         case .candidateLayout: return "candidate layout horizontal vertical 候选 排列 横排 竖排"
         case .keyHints: return "key hints shortcuts footer keys bottom hide smaller 按键 提示 快捷键 底部 隐藏 候选框"
         case .switchKey: return "switch key shift caps lock capslock capitals chinese english input language 切换 中英文 大写锁定 大写 输入语言"
+        case .translateAsYouType: return "translate as you type hold shift long press live translation turn off 边打边译 边打边翻译 长按 按住 翻译 关闭"
         case .useSelection: return "selection selected text restore default 选中 文字 恢复默认"
         case .configFile: return "config file json 配置文件"
         case .rimeFolder: return "rime folder 目录"

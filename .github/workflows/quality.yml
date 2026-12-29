@@ -5,7 +5,8 @@
 # guards run in the Core repository's own Quality gate (MicroZ-LLC/AllInOneIME-Core), on its pull requests: a change
 # here reaches the core only through its pin (Package.swift, Package.resolved). A pull request runs mac-test only when
 # its change can affect it (the `changes` job, Scripts/test-scope.sh: docs/ alone doesn't); a push to mainline
-# or a release branch runs it always. mac-test also runs the updater end to end (`make update-test`, offline) when the
+# or a release branch runs it always, but for `make test-mac` when these very files passed it on this Mac in their pull
+# request (Scripts/tested-tree.sh). mac-test also runs the updater end to end (`make update-test`, offline) when the
 # change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
 # on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the
 # core's Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*, which the weekly health report (health.yml)
@@ -259,10 +260,20 @@ jobs:
           export ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
+          # A merge's push has the very files its pull request was tested with, when nothing else merged in between: they
+          # aren't tested twice (the owner's OK, 2026-12-29). Only a push looks (a pull request always runs its tests), only for the same files,
+          # toolchain and macOS, and only a pull request's run whose on-screen tests ran too is recorded
+          # (Scripts/tested-tree.sh). When in doubt, the tests run. The updater's test, lint and the gate are as for any other push.
+          export TESTED_TREES="$RUNNER_TOOL_CACHE/allinoneime/tested-trees"
+          if [ "$GITHUB_EVENT_NAME" = push ] && Scripts/tested-tree.sh passed "$TESTED_TREES"; then
+            echo "::notice::These files passed make test-mac on this Mac already, in their pull request: not run again."
+            exit 0
+          fi
           # One hold of the lock for the screen check and the tests: the screen can lock during the wait. The file is
           # written after `make test-mac` passed (a failed run says nothing about them). exec: a cancelled job signals
           # only this shell, and the lock script has to get that to stop waiting.
           exec Scripts/mac-build-lock.sh bash -e -c '
+            unset TEST_SKIP   # every test runs, but for what the lines below skip
             on_screen=ran
             if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
               on_screen=skipped
@@ -273,6 +284,9 @@ jobs:
             fi
             make test-mac
             echo "$on_screen" > "$ON_SCREEN_FILE"
+            if [ "$on_screen" = ran ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              Scripts/tested-tree.sh keep "$TESTED_TREES" || echo "These tested files were not recorded: a push of them is tested again."
+            fi
           '
       - name: make update-test, offline
         # The updater end to end (Scripts/test-update.sh): a temporary install, a test server on 127.0.0.1, the apps
