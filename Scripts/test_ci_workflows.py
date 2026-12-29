@@ -501,7 +501,27 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 self.assertIn("persist-credentials: false", job)
                 self.assertNotIn("continue-on-error", job)
 
-    def reproduction(self, status="0", checker="base checker"):
+    BASES = {"mainline": True, "release-0.8": True, "release-0.8.1": True, "release-experimental": False,
+             "release-0.8.1/x": False, "release-": False, "main": False, "": False}
+
+    def test_every_pull_request_goes_into_mainline_or_a_release_branch(self):
+        job = self.raw_jobs["follow-up-check"]
+        step = by_id(steps(job), "base")
+        self.assertEqual(condition(step), "github.event_name == 'pull_request' || inputs.base != ''")
+        self.assertEqual(steps(job)[0], step)
+        for base, good in self.BASES.items():
+            with self.subTest(base=base):
+                ran = bash(run_script(step), dict(BASE=base))
+                self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
+        gate = re.search(r"(?m)^    needs:\s*\[(.*?)\]", self.jobs["gate"]).group(1)
+        self.assertIn("follow-up-check", gate)
+
+    def test_the_reproduction_refuses_another_base(self):
+        ran, log, _, _, _ = self.reproduction(base_name="release-experimental")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIsNone(log)
+
+    def reproduction(self, status="0", checker="base checker", base_name="release-0.7.9"):
         """repro-check's step in a checkout whose head changed the checker: what python3 was run with, and on what."""
         tmp = Path(tempfile.mkdtemp(prefix="ci-repro."))
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -518,15 +538,15 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         git("add", "-A")
         git("commit", "-q", "-m", "base")
         base = git("rev-parse", "HEAD")
-        git("update-ref", "refs/remotes/origin/release-0.7.9", base)
+        git("update-ref", f"refs/remotes/origin/{base_name}", base)
         (work / "Scripts/check-pr-rules.py").write_text("the PR's checker")
         git("commit", "-qam", "head")
         head = git("rev-parse", "HEAD")
-        git("tag", "origin/release-0.7.9", head)
+        git("tag", f"origin/{base_name}", head)
         (tools / "python3").write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$STUB_LOG"\nexit "$STUB_STATUS"\n')
         (tools / "python3").chmod(0o755)
         step, = [x for x in steps(self.raw_jobs["repro-check"]) if "repro --base" in x]
-        ran = bash(run_script(step), dict(PR_BASE="release-0.7.9", HEAD_SHA=head, REPRO_TESTS="A/one, B/two",
+        ran = bash(run_script(step), dict(PR_BASE=base_name, HEAD_SHA=head, REPRO_TESTS="A/one, B/two",
                                           RUNNER_TEMP=str(runner), STUB_LOG=str(tmp / "log"), STUB_STATUS=status),
                    cwd=work, path=str(tools))
         log = (tmp / "log").read_text() if (tmp / "log").exists() else None

@@ -355,6 +355,8 @@ jobs:
           AWS_CONFIG_FILE: /nonexistent/aws-config
           AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
         run: |
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          [[ $PR_BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
           # The branch only: a tag named origin/... must not win.
           base=$(git rev-parse --verify "refs/remotes/origin/$PR_BASE^{commit}")
           script=$RUNNER_TEMP/check-pr-rules.py
@@ -444,6 +446,13 @@ jobs:
       base: ${{ steps.check.outputs.base }}
       draft: ${{ steps.check.outputs.draft }}
     steps:
+      # For every pull request, a docs-only one too: the jobs that read something at the base, and the gate, need this job.
+      - name: The base is mainline or a release branch
+        id: base
+        if: github.event_name == 'pull_request' || inputs.base != ''
+        run: |
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
       - if: github.event_name != 'push'
         uses: actions/checkout@v5
         with:
