@@ -21,18 +21,31 @@ struct CustomCommandEditorAcceptanceTests {
     }
 
     @Test func newEditorWordsAreTranslatedInEveryShippedLanguage() throws {
-        let catalog = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: Self.root.appendingPathComponent("Resources/Localizable.xcstrings")))
-            as? [String: Any])
-        let strings = try #require(catalog["strings"] as? [String: Any])
-        for key in ["Icon", "Color", "Emoji…", "Default", "Test run", "Sample input", "This sends the sample to %@", "Run"] {
-            let entry = try #require(strings[key] as? [String: Any], "Missing Mac editor string: \(key)")
-            let translations = try #require(entry["localizations"] as? [String: Any])
-            for language in ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"] {
-                let localized = translations[language] as? [String: Any]
-                let unit = localized?["stringUnit"] as? [String: String]
-                #expect(unit?["state"] == "translated" && unit?["value"]?.isEmpty == false,
-                        "\(key) needs a \(language) translation")
-            }
+        let app = try Self.strings(in: Self.root.appendingPathComponent("Resources/Localizable.xcstrings"))
+        for key in ["Icon", "Color", "Emoji…", "Default", "Test run", "Sample input", "Run"] {
+            try Self.expectTranslated(key, in: app)
         }
+        let core = try Self.strings(in: CoreCheckout.file("Resources/Localizable.xcstrings"))
+        let sends = try Self.expectTranslated("commandTrial.sends", in: core)
+        let english = (sends["en"] as? [String: Any])?["stringUnit"] as? [String: String]
+        #expect(english?["value"] == "This sends the sample to %@")
+    }
+
+    private static func strings(in catalog: URL) throws -> [String: Any] {
+        let content = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
+        return try #require(content["strings"] as? [String: Any])
+    }
+
+    @discardableResult
+    private static func expectTranslated(_ key: String, in strings: [String: Any]) throws -> [String: Any] {
+        let entry = try #require(strings[key] as? [String: Any], "Missing Mac editor string: \(key)")
+        let translations = try #require(entry["localizations"] as? [String: Any])
+        for language in ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"] {
+            let localized = translations[language] as? [String: Any]
+            let unit = localized?["stringUnit"] as? [String: String]
+            #expect(unit?["state"] == "translated" && unit?["value"]?.isEmpty == false,
+                    "\(key) needs a \(language) translation")
+        }
+        return translations
     }
 }
