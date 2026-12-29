@@ -52,7 +52,7 @@ extension SettingsView {
 }
 
 extension SettingsModel {
-    var isSignedIn: Bool { aiFacts.hostedSignedIn }
+    var isSignedIn: Bool { aiFacts.hostedSignedIn && !AutocompleteSwitch.cloudState().signedOut }
 
     var signedInLine: String {
         guard let email = account?.email else { return tr("已登录", "Signed in") }
