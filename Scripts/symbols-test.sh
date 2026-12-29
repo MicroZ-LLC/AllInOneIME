@@ -57,12 +57,15 @@ is "the Settings app's report uses its own symbols" \
 report cccc-3 >"$work/other.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "another build's report passes"
 else ok "another build's report is refused"; fi
-echo "UUID: CCCC-3 (arm64) AllInOneIME" >"$work/symbols/shipped-uuids.txt"
+echo "CCCC-3 AAAA-1 arm64 AllInOneIME" >"$work/symbols/shipped-uuids.txt"
 is "the report of a shipped build found to have the same code" \
     "$("$here/symbolicate.py" "$work/symbols" "$work/other.ips" | tail -1)" "AllInOneIME  function at 0x1233 (in AllInOneIME)"
 report dddd-4 >"$work/third.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/third.ips" >/dev/null 2>&1; then bad "a third build's report passes"
 else ok "a third build's report is refused all the same"; fi
+echo "CCCC-3 BBBB-2 arm64 AllInOneIME" >"$work/symbols/shipped-uuids.txt"
+if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "symbols that took the place of those compared pass"
+else ok "symbols that took the place of those compared are refused"; fi
 
 [ "$failures" = 0 ] || { echo "symbols-test: $failures failed" >&2; exit 1; }
 echo "symbols-test: all passed"
