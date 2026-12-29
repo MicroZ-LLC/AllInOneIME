@@ -17,6 +17,7 @@ You want to wipe the keyboard, or keep a child or a cat from typing.
 ## Tips
 
 - `@lock` is enough, and `@clean keyboard` finds it too. In Chinese, type `@锁键盘` or `@擦键盘`.
+- While you type in Chinese, `@lock keyboard` and `@clean keyboard` take `⏎` twice: the first puts the letters in, the second locks.
 - `@clean` or `@keyboard` alone isn't enough: `⏎` doesn't lock then.
 - It can also be started with the mouse, and it unlocks by itself after 5 minutes. See
   [Lock the keyboard to clean it](../features/clean-keyboard.md).
