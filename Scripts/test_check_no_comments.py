@@ -85,21 +85,7 @@ PROGRAM = '''enum Child {
         struct S {
             let a = "\\(1) // text" // gone
             let u = "https://example.com" /* gone */
-            \(inserted) // gone
-            // swiftlint:disable:next force_cast
-            let x = y as! Z
-        }
-        """
-}
-'''
-PLAIN = '''enum Child {
-    static let source = """
-        import AppKit
-
-        struct S {
-            let a = "\\(1) // text"
-            let u = "https://example.com"
-            \(inserted)
+            \\(inserted) // gone
             // swiftlint:disable:next force_cast
             let x = y as! Z
         }
@@ -109,21 +95,21 @@ PLAIN = '''enum Child {
 
 
 class Embedded(unittest.TestCase):
-    def test_a_programs_comments_go_and_the_rest_stays(self):
-        self.assertEqual(tool.strip_embedded(PROGRAM), PLAIN)
-        self.assertEqual(tool.strip_embedded(PLAIN), PLAIN)
+    def comments(self, src):
+        return [src[start:end] for start, end in tool.find_embedded(src)]
+
+    def test_a_programs_comments_are_found(self):
+        self.assertEqual(self.comments(PROGRAM), ["// MARK: child", "/// Doc.", "// gone", "/* gone */", "// gone"])
 
     def test_a_raw_literal(self):
         src = 'let s = #"""\n    let a = "\\(b) // c" // \\#(d)\n    let r = "\\\\" // e\n    """#\n'
-        self.assertEqual(tool.strip_embedded(src), 'let s = #"""\n    let a = "\\(b) // c"\n    let r = "\\\\"\n    """#\n')
+        self.assertEqual(self.comments(src), ["// \\#(d)", "// e"])
 
     def test_what_is_no_comment(self):
-        for body in ("<https://fsf.org/>", "aws_session_token = IQoJb3\n    //////////wEXAMPLE", "case $1 in https://*) ;; esac", "it isn't closed: /* a",
-                     'let s = "a // b"',
-                     'say \\"a // b\\"', "//cdn.example.com/image.png", "a line\n    // another\n    /* and more */",
-                     "let us go // there"):
-            src = 'let s = """\n    %s\n    """\n' % body
-            self.assertEqual(tool.strip_embedded(src), src)
+        for body in ("<https://fsf.org/>", "aws_session_token = IQoJb3\n    //////////wEXAMPLE", "case $1 in https://*) ;; esac",
+                     "it isn't closed: /* a", 'let s = "a // b"', 'say \\"a // b\\"', "//cdn.example.com/image.png",
+                     "a line\n    // another\n    /* and more */", "let us go // there"):
+            self.assertEqual(self.comments('let s = """\n    %s\n    """\n' % body), [], body)
 
 
 class CommandLine(unittest.TestCase):
@@ -162,10 +148,14 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual([line.split(" ")[0] for line in result.stdout.splitlines()],
                          ["Tests/T/Child.swift:%d:" % line for line in (3, 6, 8, 9, 10)])
+
+    def test_fix_never_changes_what_a_literal_holds(self):
+        data = 'let a = """\n    import Foundation\n    // setup\\nprint(42)\n    """\nlet b = """\n    class notes\n    //cdn.example.org/image\n    """\n'
+        repo = self.repo({"Tests/T/Child.swift": PROGRAM, "Tests/T/Data.swift": data + "// gone\n"})
         self.assertEqual(self.run_in(repo, "--fix").returncode, 0)
-        with open(os.path.join(repo, "Tests/T/Child.swift")) as f:
-            self.assertEqual(f.read(), PLAIN)
-        self.assertEqual(self.run_in(repo, "--check").returncode, 0)
+        for name, text in (("Child", PROGRAM), ("Data", data)):
+            with open(os.path.join(repo, "Tests/T/%s.swift" % name)) as f:
+                self.assertEqual(f.read(), text)
 
     def test_check_ignores_untracked_files(self):
         repo = self.repo({"Sources/A.swift": "let a = 1\n"})

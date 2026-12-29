@@ -17,10 +17,11 @@ Kept (tool directives, read by machines):
 - `// swiftlint:` directives (SwiftLint).
 Nothing else: code explains itself.
 
-Under Tests/, the Swift programs a test compiles are written in multi-line string literals: their comments count too.
-A literal is a program when a line of it imports or declares something; any other text is a test's data.
-What isn't a comment in one: `//` after a colon (an address), four slashes or more (base64), a literal that doesn't lex as Swift (another language), and the
-files of EMBEDDED_DATA, whose literals hold comments as the data under test.
+Under Tests/, the Swift programs a test compiles are written in multi-line string literals: --check reports their comments
+too, and --fix leaves them to you, since only a reader can tell a program from data that looks like one. A literal is
+read as a program when a line of it imports or declares something.
+Not reported: `//` after a colon (an address), four slashes or more (base64), a literal that doesn't lex as Swift, and
+the files of EMBEDDED_DATA, whose literals hold comments as the data under test.
 
 Lines left holding only whitespace by a removal are dropped, trailing whitespace left by a removal is trimmed,
 runs of blank lines that a removal created are collapsed into one (none at the start or the end of a file).
@@ -301,7 +302,7 @@ def embedded_text(src, literal):
 
 
 def find_embedded(src):
-    """The comments of the Swift programs in the file's multi-line literals: (literal, comments, mask) each."""
+    """The comments of the Swift programs in the file's multi-line literals, as (start, end) in the file."""
     literals, found = [], []
     lex(src, literals)
     for literal in literals:
@@ -309,23 +310,12 @@ def find_embedded(src):
         if not PROGRAM.search(text):
             continue
         try:
-            removed, _, mask = find_comments(text)
+            removed, _, _ = find_comments(text)
         except LexError:
             continue
-        removed = [c for c in removed if text[:c[0]][-1:] != ":" and not text.startswith("////", c[0])]
-        if removed:
-            found.append((literal, removed, mask))
+        found += [(literal[0] + s, literal[0] + e) for s, e, _ in removed
+                  if text[:s][-1:] != ":" and not text.startswith("////", s)]
     return found
-
-
-def strip_embedded(src):
-    for (start, end, *_), removed, mask in reversed(find_embedded(src)):
-        # the lines between the opening quotes' and the closing quotes'
-        first, last = src.find("\n", start) + 1, src.rfind("\n", start, end) + 1
-        skipped = first - start
-        lines = remove(src[first:last], [(s - skipped, e - skipped, kind) for s, e, kind in removed], mask[skipped:])
-        src = src[:first] + lines + src[last:]
-    return src
 
 
 def reads_embedded(path):
@@ -335,10 +325,6 @@ def reads_embedded(path):
 
 def strip(src):
     removed, _, mask = find_comments(src)
-    return remove(src, removed, mask)
-
-
-def remove(src, removed, mask):
     if not removed:
         return src
     n = len(src)
@@ -464,23 +450,22 @@ def main(argv):
             src = f.read()
         try:
             removed, kept, _ = find_comments(src)
-            if reads_embedded(path):
-                removed = sorted(removed + [(literal[0] + s, literal[0] + e, kind)
-                                            for literal, found, _ in find_embedded(src) for s, e, kind in found])
+            embedded = find_embedded(src) if reads_embedded(path) else []
         except LexError as e:
             errors.append("%s: %s" % (path, e))
             continue
         for kept_comment in kept:
             kept_count[kept_comment[3]] = kept_count.get(kept_comment[3], 0) + 1
         if check:
-            remaining += len(removed)
-            if removed:
+            found = sorted([(s, e) for s, e, _ in removed] + embedded)
+            remaining += len(found)
+            if found:
                 starts = _line_starts(src)
-                for s, e, _ in removed:
+                for s, e in found:
                     line = bisect.bisect_right(starts, s)
                     print("%s:%d: %s" % (path, line, src[s:e].split("\n")[0][:80]))
             continue
-        new = strip(strip_embedded(src) if reads_embedded(path) else src)
+        new = strip(src)
         if new != src:
             changed += 1
             lines_removed += src.count("\n") - new.count("\n")
