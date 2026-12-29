@@ -35,6 +35,7 @@ These features do not depend on the app in front:
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
 - Lock the keyboard to clean it: by design in every app, tested on screen with TextEdit in front. While an app has secure input on (a
   password field), macOS lets no app hold the keys, so the lock says that the keyboard is not locked.
+  Its command (`@lock keyboard`) needs a text field to type in, as every command does.
 
 The general exceptions, the same for every feature:
 
