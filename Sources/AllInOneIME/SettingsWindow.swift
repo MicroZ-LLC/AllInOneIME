@@ -21,7 +21,7 @@ final class SettingsModel: ObservableObject {
     func triggered(_ text: String) -> String { config.triggered(text) }
     @Published private(set) var profiles: [String] = []
     @Published private(set) var testStatus: TestStatus = .idle
-    @Published private(set) var keySources: [Provider: APIKeys.Source] = [:]
+    @Published var keySources: [Provider: APIKeys.Source] = [:]
     @Published private(set) var keyEndings: [Provider: String] = [:]
     @Published private(set) var keyHosts: [Provider: String] = [:]
     @Published private(set) var keyError: String?

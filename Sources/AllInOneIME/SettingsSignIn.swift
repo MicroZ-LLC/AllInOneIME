@@ -67,7 +67,7 @@ extension SettingsModel {
                 let account = try await HostedAccount.current()
                 guard !Task.isCancelled else { return }
                 let changed = self?.changes(account) == true
-                self?.account = account
+                if let account { self?.account = account } else { self?.nowSignedOut() }
                 if changed { self?.cloudAccountChanged() }
                 self?.accountError = nil
             } catch {
@@ -87,12 +87,17 @@ extension SettingsModel {
         accountRefresh?.cancel()
         do {
             try HostedAccount.signOut()
-            account = nil
+            nowSignedOut()
             accountError = nil
             cloudAccountChanged()
         } catch {
             accountError = UIText.describe(error)
         }
+    }
+
+    private func nowSignedOut() {
+        account = nil
+        keySources[.hosted] = APIKeys.Source.none
     }
 
     func setAutocomplete(_ on: Bool) {

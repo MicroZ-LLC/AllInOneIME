@@ -27,6 +27,12 @@ struct SignOutOfflineTests {
         }
     }
 
+    @Test(arguments: ["signOut", "ended"])
+    func theSignInShowsAtOnceWhileTheKeysAreStillLookedUp(_ way: String) throws {
+        let lines = try lines()
+        #expect(lines.contains("ATONCE \(way) looking=true key=false signOut=0 signIn=1"), "\(lines)")
+    }
+
     @Test func aLateAnswerForTheEarlierSignInDoesntReplaceTheNewOne() throws {
         let lines = try lines()
         for answer in ["unreachable", "answered"] {
@@ -60,11 +66,13 @@ struct SignOutOfflineTests {
         }
 
         final class CloudWire: URLProtocol, @unchecked Sendable {
-            struct Way { var reachable = false, delay: TimeInterval = 0, asked = 0 }
+            struct Way { var reachable = false, status = 200, delay: TimeInterval = 0, asked = 0 }
             private static let lock = NSLock()
             nonisolated(unsafe) private static var way = Way()
             static var now: Way { lock.withLock { way } }
-            static func set(reachable: Bool, delay: TimeInterval = 0) { lock.withLock { way = Way(reachable: reachable, delay: delay) } }
+            static func set(reachable: Bool, status: Int = 200, delay: TimeInterval = 0) {
+                lock.withLock { way = Way(reachable: reachable, status: status, delay: delay) }
+            }
 
             override class func canInit(with request: URLRequest) -> Bool { request.url?.path.hasSuffix("/me") == true }
             override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -81,7 +89,7 @@ struct SignOutOfflineTests {
 
             private func answer(_ way: Way) {
                 guard way.reachable, let url = request.url,
-                      let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil) else {
+                      let response = HTTPURLResponse(url: url, statusCode: way.status, httpVersion: "HTTP/1.1", headerFields: nil) else {
                     client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
                     return
                 }
@@ -152,8 +160,9 @@ struct SignOutOfflineTests {
                 return window
             }
 
-            static func begin(_ model: SettingsModel, cloud: Bool = true, signedIn: Bool = true, reachable: Bool, delay: TimeInterval = 0) -> NSWindow {
-                CloudWire.set(reachable: reachable, delay: delay)
+            static func begin(_ model: SettingsModel, cloud: Bool = true, signedIn: Bool = true, reachable: Bool, status: Int = 200,
+                              delay: TimeInterval = 0) -> NSWindow {
+                CloudWire.set(reachable: reachable, status: status, delay: delay)
                 try? APIKeys.remove(.hosted)
                 if signedIn { try? APIKeys.save("v1.eyJzdWIiOiJ0ZXN0LXVzZXIifQ.EXAMPLE", for: .hosted) }
                 model.account = nil
@@ -185,6 +194,29 @@ struct SignOutOfflineTests {
                     + "before=\(before) error=\(shows(window, model.accountError))")
                 APIKeys.keychain = keychain
                 window.close()
+            }
+
+            static func atOnce(_ model: SettingsModel) {
+                let lookup = AIConfigSession.keySource
+                for ended in [false, true] {
+                    let window = ended ? begin(model, reachable: true, status: 401, delay: 1) : begin(model, reachable: false)
+                    let looking = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+                    AIConfigSession.keySource = { provider in
+                        guard provider == .hosted else { return lookup(provider) }
+                        looking.signal()
+                        done.wait()
+                        done.signal()
+                        return lookup(provider)
+                    }
+                    if !ended { _ = press(window) }
+                    pump(ended ? 1.5 : 0.5)
+                    let waits = looking.wait(timeout: .now()) == .success
+                    say("ATONCE \(ended ? "ended" : "signOut") looking=\(waits) key=\(hasKey) \(counts(window))")
+                    AIConfigSession.keySource = lookup
+                    done.signal()
+                    pump(0.5)
+                    window.close()
+                }
             }
 
             static func signInAgain(_ model: SettingsModel) {
@@ -231,6 +263,7 @@ struct SignOutOfflineTests {
                 window = begin(model, signedIn: false, reachable: true)
                 say("NOBODY \(counts(window))")
                 window.close()
+                atOnce(model)
                 signInAgain(model)
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
                 for known in [false, true] {
