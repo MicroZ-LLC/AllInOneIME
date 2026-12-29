@@ -1337,6 +1337,14 @@ cat "$STUB_SCREEN"
         for event in ("pull_request", "workflow_dispatch"):
             self.assertEqual(self.outcome(event), (True, 0), event)
 
+    def test_a_filter_from_the_runners_environment_skips_no_test(self):
+        (self.lock.tmp / "screen").write_text("unlocked\n")
+        ran = self.lock.run_step("make test-mac", GITHUB_EVENT_NAME="pull_request", RUNNER_TOOL_CACHE=str(self.tools),
+                                 TEST_SKIP="TestB")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        made, = [line for line in self.lock.log() if line.startswith("make test-mac")]
+        self.assertTrue(made.endswith(" skip="), made)
+
     def test_only_a_pull_requests_run_is_recorded(self):
         for event in ("push", "workflow_dispatch"):
             with self.subTest(event=event):

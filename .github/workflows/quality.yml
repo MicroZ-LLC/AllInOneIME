@@ -261,7 +261,7 @@ jobs:
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
           # A merge's push has the very files its pull request was tested with, when nothing else merged in between: they
-          # aren't tested twice. Only a push looks (a pull request always runs its tests), only for the same files,
+          # aren't tested twice (the owner's OK, 2026-12-29). Only a push looks (a pull request always runs its tests), only for the same files,
           # toolchain and macOS, and only a pull request's run whose on-screen tests ran too is recorded
           # (Scripts/tested-tree.sh). When in doubt, the tests run. The updater's test, lint and the gate are as for any other push.
           export TESTED_TREES="$RUNNER_TOOL_CACHE/allinoneime/tested-trees"
@@ -273,6 +273,7 @@ jobs:
           # written after `make test-mac` passed (a failed run says nothing about them). exec: a cancelled job signals
           # only this shell, and the lock script has to get that to stop waiting.
           exec Scripts/mac-build-lock.sh bash -e -c '
+            unset TEST_SKIP   # every test runs, but for what the lines below skip
             on_screen=ran
             if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
               on_screen=skipped
