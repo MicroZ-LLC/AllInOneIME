@@ -6,13 +6,8 @@ import SwiftUI
 extension SettingsView {
     @ViewBuilder
     var hostedSettings: some View {
-        if let account = model.account {
-            LabeledContent(tr("账号", "Account")) {
-                HStack {
-                    Text(account.email ?? "").textSelection(.enabled)
-                    Button(tr("退出", "Sign Out")) { model.signOut() }
-                }
-            }
+        if model.isSignedIn, let account = model.account {
+            accountRow(account.email ?? "")
             LabeledContent(tr("今天免费", "Free today")) {
                 Text("\(account.freeRemaining) / \(account.freeLimit)").monospacedDigit()
             }
@@ -30,6 +25,9 @@ extension SettingsView {
             Text(tr("先用每天的免费次数，用完再用订阅的次数。付款在浏览器里完成，完成后点「刷新」。",
                     "The day's free requests are used first, then the subscription's. Payment happens in the browser; click Refresh afterwards."))
                 .font(BlockLayout.note).foregroundStyle(.secondary)
+        } else if model.isSignedIn {
+            accountRow(model.signedInLine)
+            Button(tr("刷新", "Refresh")) { model.refreshAccount() }
         } else {
             HStack { signInButtons(choosing: true) }
             Text(tr("登录后每天免费 200 次，不用自己的 AWS 或 API key。",
@@ -37,6 +35,15 @@ extension SettingsView {
                 .font(BlockLayout.note).foregroundStyle(.secondary)
         }
         if let error = model.accountError { Text(error).foregroundStyle(Color.errorText) }
+    }
+
+    private func accountRow(_ name: String) -> some View {
+        LabeledContent(tr("账号", "Account")) {
+            HStack {
+                Text(name).textSelection(.enabled)
+                Button(tr("退出", "Sign Out")) { model.signOut() }.disabled(model.accountBusy)
+            }
+        }
     }
 
     @ViewBuilder

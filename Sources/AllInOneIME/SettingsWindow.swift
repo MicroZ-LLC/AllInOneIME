@@ -21,7 +21,7 @@ final class SettingsModel: ObservableObject {
     func triggered(_ text: String) -> String { config.triggered(text) }
     @Published private(set) var profiles: [String] = []
     @Published private(set) var testStatus: TestStatus = .idle
-    @Published private(set) var keySources: [Provider: APIKeys.Source] = [:]
+    @Published var keySources: [Provider: APIKeys.Source] = [:]
     @Published private(set) var keyEndings: [Provider: String] = [:]
     @Published private(set) var keyHosts: [Provider: String] = [:]
     @Published private(set) var keyError: String?
@@ -395,29 +395,15 @@ final class SettingsModel: ObservableObject {
 
     @Published var account: HostedAccount?
     @Published private(set) var accountBusy = false
-    @Published private(set) var accountError: String?
+    @Published var accountError: String?
+    var accountRefresh: Task<Void, Never>?
     private var authSession: ASWebAuthenticationSession?
     private let presenter = AuthPresenter()
-
-    func refreshAccount() {
-        guard persists, HostedService.isConfigured else { return }
-        Task { [weak self] in
-            do {
-                let account = try await HostedAccount.current()
-                let changed = self?.changes(account) == true
-                self?.account = account
-                if changed { self?.cloudAccountChanged() }
-                self?.accountError = nil
-            } catch {
-                self?.accountError = UIText.describe(error)
-            }
-        }
-    }
 
     func signIn(_ method: HostedSignIn.Method, choosing: Bool = true) {
         let signIn = HostedSignIn()
         accountBusy = true
-        accountError = nil
+        dropAccountRefresh()
         let session = ASWebAuthenticationSession(url: signIn.authorizationURL(method),
                                                  callbackURLScheme: HostedService.callbackScheme) { [weak self] url, error in
             Task { @MainActor [weak self] in
@@ -451,12 +437,6 @@ final class SettingsModel: ObservableObject {
             accountBusy = false
             accountError = tr("无法打开登录页面", "Couldn't open the sign-in page")
         }
-    }
-
-    func signOut() {
-        try? HostedAccount.signOut()
-        account = nil
-        cloudAccountChanged()
     }
 
     @Published var plugins: [InstalledPlugin] = []
