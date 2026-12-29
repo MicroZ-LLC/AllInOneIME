@@ -120,7 +120,8 @@ class Embedded(unittest.TestCase):
     def test_what_is_no_comment(self):
         for body in ("<https://fsf.org/>", "aws_session_token = IQoJb3\n    //////////wEXAMPLE", "case $1 in https://*) ;; esac", "it isn't closed: /* a",
                      'let s = "a // b"',
-                     'say \\"a // b\\"'):
+                     'say \\"a // b\\"', "//cdn.example.com/image.png", "a line\n    // another\n    /* and more */",
+                     "let us go // there"):
             src = 'let s = """\n    %s\n    """\n' % body
             self.assertEqual(tool.strip_embedded(src), src)
 

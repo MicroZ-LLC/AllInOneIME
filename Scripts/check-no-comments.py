@@ -18,7 +18,8 @@ Kept (tool directives, read by machines):
 Nothing else: code explains itself.
 
 Under Tests/, the Swift programs a test compiles are written in multi-line string literals: their comments count too.
-What isn't one there: `//` after a colon (an address), four slashes or more (base64), a literal that doesn't lex as Swift (another language), and the
+A literal is a program when a line of it imports or declares something; any other text is a test's data.
+What isn't a comment in one: `//` after a colon (an address), four slashes or more (base64), a literal that doesn't lex as Swift (another language), and the
 files of EMBEDDED_DATA, whose literals hold comments as the data under test.
 
 Lines left holding only whitespace by a removal are dropped, trailing whitespace left by a removal is trimmed,
@@ -38,6 +39,11 @@ KEEP_LINE_PATTERNS = [
 ]
 # SwiftPM reads the first line of a Package.swift.
 TOOLS_VERSION = re.compile(r"^//\s*swift-tools-version\s*:", re.IGNORECASE)
+
+# A multi-line literal is a program when a line of it imports, or declares something.
+PROGRAM = re.compile(r"^[ \t]*(?:@\w+(?:\([^()\n]*\))?[ \t]+)*(?:(?:public|private|fileprivate|internal|package|open|final|static|nonisolated|override|weak|"
+                     r"lazy|indirect|mutating|convenience|required)[ \t]+)*(?:(?:import|func|struct|class|enum|actor|extension|protocol|"
+                     r"typealias)[ \t]+\w|(?:let|var)[ \t]+[\w(][^\n]*[=:{]|init[?]?\(|#include[ \t]*[<\"])", re.MULTILINE)
 
 # Tests of what reads Swift source: a comment in their literals is what they test.
 EMBEDDED_DATA = {
@@ -300,6 +306,8 @@ def find_embedded(src):
     lex(src, literals)
     for literal in literals:
         text = embedded_text(src, literal)
+        if not PROGRAM.search(text):
+            continue
         try:
             removed, _, mask = find_comments(text)
         except LexError:
