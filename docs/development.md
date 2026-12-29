@@ -135,9 +135,9 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
 - **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` (`make test-mac`) on the
   maintainer's Mac, with the pinned core's tests that need the input method or that Mac. A pull request runs the tests
   only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
-  or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
-  maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
-  on every push to `release-*`. On the same changes and pushes, GitHub's machine builds what the release pipeline does
+  or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline; the
+  job update-test) runs on GitHub's macOS machine when a change touches the updater, the installer, the core's pin or
+  how the apps are built, and on every push to `release-*`. On the same changes and pushes, GitHub's machine builds what the release pipeline does
   (`make release-parts`, with the pipeline's Xcode); that only warns yet. CI's full test runs on that Mac and those of the jobs handed to its main user take one lock
   (`Scripts/mac-build-lock.sh <command>`), so they run one at a time (the agent pipeline's builds run as another macOS user
   and don't take it). Run `make check` before you push. The core's own tests run in
@@ -152,13 +152,11 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
     the repository (it reads who added it).
   - **repro-check** (only with `Bug fix: yes`): the tests named in `Reproduction test:` are built on the base's code
     with the pull request's `Tests/` and run there: one of them must fail, twice; then the same tests run on the pull
-    request's code in the same job and must pass. In the core it runs on GitHub's macOS machine; here on the
-    maintainer's Mac, as steps of the mac-test job (one checkout for both, made by `Scripts/ci-checkout.sh`, which runs no
-    git submodule call: actions/checkout's took about 90 s each; actions/checkout only when the base has no such script), after `make test-mac`, in a temporary folder (nothing
-    kept between runs), and never on a draft: like mac-test, it waits until the draft is marked ready.
+    request's code in the same job and must pass. It runs on GitHub's macOS machine, here and in the core, in a job of its
+    own, and never on a draft: like mac-test, it waits until the draft is marked ready.
 
   Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
-  (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
+  (GitHub then runs the jobs that wait for it again, mac-test, repro-check and the gate among them: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
 - **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, on a runner of its own beside mac-test's;
