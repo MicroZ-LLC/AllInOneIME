@@ -344,7 +344,8 @@ class Policy(unittest.TestCase):
             UPDATE="needs.update-test.result",
             NEEDS_MAC="needs.changes.outputs.mac", NEEDS_UPDATE="needs.changes.outputs.update",
             DRAFT="github.event.pull_request.draft", FOLLOW_UP="needs.follow-up-check.result",
-            REPRO="needs.repro-check.result", NEEDS_REPRO="needs.follow-up-check.outputs.repro"))
+            REPRO="needs.repro-check.result", NEEDS_REPRO="needs.follow-up-check.outputs.repro",
+            PR_NUMBER="needs.follow-up-check.outputs.pr", PR_BASE="needs.follow-up-check.outputs.base"))
 
     def test_the_quality_gates_decision(self):
         """It passes when, and only when, the PR isn't a fork's, changes and lint passed, and mac-test passed or was

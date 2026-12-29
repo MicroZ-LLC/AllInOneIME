@@ -446,13 +446,6 @@ jobs:
       base: ${{ steps.check.outputs.base }}
       draft: ${{ steps.check.outputs.draft }}
     steps:
-      # For every pull request, a docs-only one too: the jobs that read something at the base, and the gate, need this job.
-      - name: The base is mainline or a release branch
-        id: base
-        if: github.event_name == 'pull_request' || inputs.base != ''
-        run: |
-          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
-          [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
       - if: github.event_name != 'push'
         uses: actions/checkout@v5
         with:
@@ -506,7 +499,21 @@ jobs:
           FOLLOW_UP: ${{ needs.follow-up-check.result }}
           REPRO: ${{ needs.repro-check.result }}
           NEEDS_REPRO: ${{ needs.follow-up-check.outputs.repro }}
+          PR_NUMBER: ${{ needs.follow-up-check.outputs.pr }}
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
         run: |
+          # The base a run was given, and the one of the pull request a manual run found: here, as this job always runs.
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          for base in "${BASE:-}" "${PR_BASE:-}"; do
+            [ -z "$base" ] || [[ $base =~ $re ]] \
+              || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
+          done
+          # follow-up-check leaves out a base whose name it can't pass on.
+          [ -z "${PR_NUMBER:-}" ] || [ -n "${PR_BASE:-}" ] \
+            || { echo "::error::The base branch of #$PR_NUMBER isn't known"; exit 1; }
+          # An old run started again after the pull request got another base: some jobs would have read the old one.
+          [ -z "${BASE:-}" ] || [ -z "${PR_BASE:-}" ] || [ "$BASE" = "$PR_BASE" ] \
+            || { echo "::error::The pull request goes into $PR_BASE now, not $BASE: it needs a new run"; exit 1; }
           if [ "$FORK" = true ]; then
             echo "::error::A PR from a fork doesn't run on the Mac mini. A maintainer who has read it pushes it to a branch here."
             exit 1

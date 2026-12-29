@@ -504,17 +504,31 @@ class QualityTests(TrustedMixin, unittest.TestCase):
     BASES = {"mainline": True, "release-0.8": True, "release-0.8.1": True, "release-experimental": False,
              "release-0.8.1/x": False, "release-": False, "main": False, "": False}
 
-    def test_every_pull_request_goes_into_mainline_or_a_release_branch(self):
-        job = self.raw_jobs["follow-up-check"]
-        step = by_id(steps(job), "base")
-        self.assertEqual(condition(step), "github.event_name == 'pull_request' || inputs.base != ''")
-        self.assertEqual(steps(job)[0], step)
+    def test_the_gate_fails_for_any_other_base_whatever_ran(self):
+        """BASE is the pull request's (or a manual run's input), PR_BASE the pull request's that a manual run found."""
+        self.assertRegex(self.text, r"(?m)^  BASE: \$\{\{ github\.base_ref \|\| inputs\.base \}\}")
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        docs_only = dict(MAC="skipped", NEEDS_MAC="false")
         for base, good in self.BASES.items():
-            with self.subTest(base=base):
-                ran = bash(run_script(step), dict(BASE=base))
+            for given in (dict(BASE=base, PR_BASE=""), dict(BASE="", PR_BASE=base), dict(BASE=base, PR_BASE=base)):
+                for scope in ({}, docs_only):
+                    with self.subTest(given=given, scope=scope):
+                        ran = bash(script, self.gate_env(**given, **scope))
+                        self.assertEqual(ran.returncode == 0, good or base == "", ran.stdout + ran.stderr)
+
+    def test_the_gate_fails_for_a_found_pull_request_whose_base_is_not_known(self):
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        for number, base, good in (("12", "", False), ("12", "release-0.8.1", True), ("", "", True)):
+            with self.subTest(number=number, base=base):
+                ran = bash(script, self.gate_env(PR_NUMBER=number, PR_BASE=base, MAC="skipped", NEEDS_MAC="false"))
                 self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
-        gate = re.search(r"(?m)^    needs:\s*\[(.*?)\]", self.jobs["gate"]).group(1)
-        self.assertIn("follow-up-check", gate)
+
+    def test_the_gate_fails_when_the_pull_request_got_another_base_since(self):
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        for now, good in (("release-0.8.1", True), ("mainline", False)):
+            with self.subTest(now=now):
+                ran = bash(script, self.gate_env(BASE="release-0.8.1", PR_NUMBER="12", PR_BASE=now))
+                self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
 
     def test_the_reproduction_refuses_another_base(self):
         ran, log, _, _, _ = self.reproduction(base_name="release-experimental")
