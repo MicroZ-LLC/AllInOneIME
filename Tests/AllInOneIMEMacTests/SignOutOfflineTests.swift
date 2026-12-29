@@ -16,7 +16,8 @@ struct SignOutOfflineTests {
 
     @Test func theErrorAndRefreshShowBesideTheSignOut() throws {
         let lines = try lines()
-        #expect(lines.contains("OFFERED error=true refresh=1"), "\(lines)")
+        #expect(lines.contains("OFFERED cloud error=true refresh=1"), "\(lines)")
+        #expect(lines.contains("OFFERED autocomplete error=true refresh=0"), "\(lines)")
     }
 
     @Test func signingOutWhileTheAccountIsAskedForLeavesNoAccountAndNoError() throws {
@@ -132,7 +133,8 @@ struct SignOutOfflineTests {
                 model.reopened()
                 model.config.ai = .provider(cloud ? .hosted : .apple)
                 model.refreshKeys()
-                pump(0.5)
+                let deadline = Date().addingTimeInterval(10)
+                repeat { pump(0.1) } while model.keyState(.hosted).isSet != signedIn && Date() < deadline
                 model.refreshAccount()
                 pump(delay > 0 ? 0.3 : 1)
                 return show(model, cloud: cloud)
@@ -142,12 +144,17 @@ struct SignOutOfflineTests {
                 "signOut=\(buttons(window, signOut).count) signIn=\(buttons(window, signIn).count)"
             }
 
+            static func shows(_ window: NSWindow, _ text: String?) -> Bool {
+                text.map { nodes(window).flatMap(words).contains($0) } ?? false
+            }
+
             static func run(_ model: SettingsModel) {
+                _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
                 URLProtocol.registerClass(CloudWire.self)
                 for (place, cloud) in [("cloud", true), ("autocomplete", false)] {
                     let window = begin(model, cloud: cloud, reachable: false)
                     say("UNREACHABLE \(place) account=\(model.account != nil) key=\(hasKey) \(counts(window))")
-                    if cloud { say("OFFERED error=\(model.accountError != nil) refresh=\(buttons(window, refresh).count)") }
+                    say("OFFERED \(place) error=\(shows(window, model.accountError)) refresh=\(buttons(window, refresh).count)")
                     let pressed = press(window)
                     pump(1)
                     say("PRESSED \(place) pressed=\(pressed) key=\(hasKey) signOut=\(buttons(window, signOut).count) error=\(model.accountError != nil)")
@@ -162,7 +169,7 @@ struct SignOutOfflineTests {
                     window.close()
                 }
                 var window = begin(model, reachable: true)
-                say("REACHABLE email=\(nodes(window).flatMap(words).contains("someone@example.com")) \(counts(window))")
+                say("REACHABLE email=\(shows(window, "someone@example.com")) \(counts(window))")
                 window.close()
                 window = begin(model, signedIn: false, reachable: true)
                 say("NOBODY \(counts(window))")

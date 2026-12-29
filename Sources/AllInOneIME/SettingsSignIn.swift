@@ -14,7 +14,7 @@ extension SettingsView {
                     if let reason = state.reason {
                         HStack {
                             Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
-                            if reason == .signIn, !showsTheAccount || model.isSignedIn { signInButtons(choosing: false).controlSize(.small) }
+                            if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
                         }
                     }
                     if state.reason == .signIn, !showsTheAccount, let error = model.accountError {
@@ -26,6 +26,9 @@ extension SettingsView {
                         HStack {
                             Text(model.signedInLine).font(.callout).foregroundStyle(.secondary)
                             Button(tr("退出", "Sign Out")) { model.signOut() }.controlSize(.small)
+                        }
+                        if let error = model.accountError {
+                            Text(error).font(.callout).foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
