@@ -180,6 +180,8 @@ end of the line.
 | `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
 
 - Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
+- No answer rather than a doubtful one: an amount right after another number gives nothing (`12/29 300 USD`), nor does a
+  time where only the end says pm and the start could be either (`1:00-3:00pm`; write `1pm-3pm`).
 - **Rates** are by [ExchangeRate-API](https://www.exchangerate-api.com). The table is downloaded when you type an amount
   with a currency, once a day at most (after a failure, again after an hour at the earliest), and is kept on this Mac. A table older than seven days is not used. Bank and card
   rates differ.
