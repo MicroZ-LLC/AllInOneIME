@@ -54,6 +54,10 @@ Shift with a letter (a capital), with another key or with a click never turns it
 and while it's on a tap of Shift goes through the languages only. While it's on, the menu bar icon carries a small dot.
 There is no command for it.
 
+If you don't use it, or a long press of Shift gets in your way, turn off "Translate as You Type (hold Shift 1 second)" in
+Settings → Typing → Input languages (`translateAsYouType`, on by default): holding Shift then does nothing. The ⓘ beside
+the switch plays a short demo.
+
 While it's on, what you type collects into a draft, with the languages on the chip by it ("ZH → EN"; 「中 → 英」 in the
 Chinese interface). It translates into the language you picked last on its chip (below), in every app and after a
 restart; until you pick one, into your first translation language in Settings (and back to that one when the language

@@ -126,6 +126,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func translateModeFollow(_ config: Config) {
+        if TranslateModeShared.state.isOn, !config.translateAsYouType { return leaveTranslateMode() }
         guard TranslateModeShared.state.follow(outputs: config.outputLanguages, inputs: config.inputLanguages,
                                                chinese: config.typedChinese) else { return }
         let session = TranslateModeShared.state.session

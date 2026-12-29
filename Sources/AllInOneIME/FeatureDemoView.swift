@@ -16,6 +16,7 @@ struct FeatureDemoView: View {
                 case .voice: VoiceDemo(time: time)
                 case .clipboard: ClipboardDemo(time: time)
                 case .hideSensitive: HideSensitiveDemo(time: time)
+                case .translate: TranslateDemo(time: time)
                 }
             }
             .padding(16)
@@ -40,7 +41,7 @@ private struct DemoGround: View {
     }
 }
 
-private struct DemoField<Content: View>: View {
+struct DemoField<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -51,7 +52,7 @@ private struct DemoField<Content: View>: View {
     }
 }
 
-private struct DemoCaret: View {
+struct DemoCaret: View {
     var lit = true
     @Environment(\.colorScheme) private var scheme
 
@@ -96,7 +97,7 @@ private struct DemoRows: View {
     }
 }
 
-private struct DemoKey: View {
+struct DemoKey: View {
     let name: String
     var pressed = false
     var width: CGFloat = 52

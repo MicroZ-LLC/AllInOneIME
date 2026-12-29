@@ -88,7 +88,7 @@ extension NamesChild {
 
     static func helpBubbles() {
         inOrder("demos", SettingsSpot.allCases.filter { $0.help?.demo != nil }.map(\.rawValue))
-        for spot in [SettingsSpot.magicKey, .autocomplete, .voiceInput, .clipboardHistory, .hideSensitive, .keyHints] {
+        for spot in [SettingsSpot.magicKey, .autocomplete, .voiceInput, .clipboardHistory, .hideSensitive, .translateAsYouType, .keyHints] {
             guard let help = spot.help else { continue }
             let hover = HoverOpening()
             let window = window(HelpMark(help: help, hover: hover).frame(width: 200, height: 100), NSSize(width: 200, height: 100), visible: true)
