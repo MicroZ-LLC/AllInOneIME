@@ -8,8 +8,9 @@ issue's "Recent problems", or macOS's crash report (.ips). The shipped app has n
   … --arch x86_64                                      for text from an Intel Mac, whose places are named wrongly without
                                                        it (a crash report says its own)
 
-A crash report of another build than the symbols' is refused, unless SYMBOLS_DIR/shipped-uuids.txt has a
-line with its UUID and the symbols': "SHIPPED SYMBOLS ARCH APP", which docs/releasing.md has written once the shipped code is found to be laid out as the symbols say. Text doesn't say its build, so take its version's."""
+A crash report of another build than the symbols' is refused, unless that build holds the very same code: SYMBOLS_DIR/
+shipped-code.txt, what Scripts/code-hashes.py says of the shipped apps (docs/releasing.md), has its UUID with the hash that
+code.txt in the .dSYM has for the symbols'. Text doesn't say its build, so take its version's."""
 import argparse
 import json
 import os
@@ -41,13 +42,17 @@ def symbols_of(folder, app):
     return os.path.join(folder, app + ".dSYM", "Contents", "Resources", "DWARF", app)
 
 
-def has_the_same_code(folder, app, symbols_uuid):
-    path = os.path.join(folder, "shipped-uuids.txt")
-    if not symbols_uuid or not os.path.isfile(path):
-        return False
-    pair = [app["uuid"].lower(), symbols_uuid.lower(), app["arch"].lower(), app["name"].lower()]
+def code_of(path, uuid, app):
+    if not os.path.isfile(path):
+        return None
     with open(path, encoding="utf-8") as file:
-        return any(line.lower().split() == pair for line in file)
+        lines = [line.split() for line in file]
+    return next((line[1] for line in lines if line[:1] == [uuid.upper()] and line[2:] == [app["arch"], app["name"]]), None)
+
+
+def has_the_same_code(folder, app, symbols_uuid):
+    built = code_of(os.path.join(folder, app["name"] + ".dSYM", "Contents", "Resources", "code.txt"), symbols_uuid, app)
+    return built is not None and built == code_of(os.path.join(folder, "shipped-code.txt"), app["uuid"], app)
 
 
 def crash(folder, told):

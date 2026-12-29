@@ -43,14 +43,11 @@ by `revision:` to the end: the pipeline refuses `exact:`.
    open; `python3 tools/release.py status <version>`, in a checkout of that repository, lists beforehand what it would
    refuse. It builds with `make release-parts` and keeps no debug
    symbols, without which that build's crash reports name no functions. The Quality run of the release commit builds the same in the
-   same folder and keeps its symbols for 90 days (`release-parts`, the artifact `symbols-…`). Before
-   the second click, check that these symbols fit the candidate, and keep them elsewhere for good. The UUIDs differ even between two
-   builds of the same commit, so compare the code's layout, for each app and architecture: the address and size of every `__TEXT`
-   section are the same, and every function of the dSYM starts at one of the candidate's function starts. Then write
-   `shipped-uuids.txt` beside the `.dSYM`s, a line for each app and architecture: the UUID of the candidate's executable, that of
-   its `.dSYM` (`dwarfdump --uuid`), the architecture and the executable's name, a space
-   between, so that
-   `Scripts/symbolicate.py` takes the crash reports of the shipped build. What it signs is pinned in
+   same folder and keeps its symbols for 90 days (`release-parts`, the artifact `symbols-…`). The UUIDs
+   differ even between two builds of the same commit, so before the second click check that the code is the same: `Scripts/code-hashes.py`
+   with the executables of the candidate's two apps must print the hashes that `code.txt` in their `.dSYM`s has. Save what it
+   prints as `shipped-code.txt` beside the `.dSYM`s, so that `Scripts/symbolicate.py` takes the shipped build's crash reports, and
+   keep that folder elsewhere for good. What it signs is pinned in
    its `pins.json`: a change of the provisioning profile, the entitlements, the apps' binaries or the disk image's files needs a pull request there first.
 5. The first click, about 50 minutes later, is the owner's: approve `1-sign-rc` on GitHub Mobile. The pipeline signs and
    notarizes the apps and the disk image, and checks them.

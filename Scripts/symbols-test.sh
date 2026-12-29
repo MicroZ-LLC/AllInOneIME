@@ -1,5 +1,6 @@
 #!/bin/sh
-# Scripts/split-symbols.sh and Scripts/symbolicate.py with fake tools (dsymutil, dwarfdump, strip, atos), offline. Run by
+# Scripts/split-symbols.sh, Scripts/symbolicate.py (with fake tools: dsymutil, dwarfdump, strip, atos) and
+# Scripts/code-hashes.py, offline. Run by
 # `make lint` (symbols-check).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,6 +19,10 @@ fake dsymutil 'out=$3/Contents/Resources/DWARF; mkdir -p "$out"; cp "$1" "$out/"
 [ -z "${OTHER:-}" ] || echo OTHER >"$out/$(basename "$1")"'
 fake strip 'head -1 "$1" >"$1.new" && mv "$1.new" "$1"'
 fake atos 'shift 5; for place in "$@"; do echo "function at $place (in AllInOneIME)"; done'
+for script in split-symbols.sh symbolicate.py; do cp "$here/$script" "$work/bin/"; done
+fake code-hashes.py 'echo "$(head -1 "$1") CODE arm64 $(basename "$1")"'
+scripts=$here
+here=$work/bin
 PATH=$work/bin:$PATH
 export PATH
 
@@ -57,23 +62,46 @@ is "the Settings app's report uses its own symbols" \
 report cccc-3 >"$work/other.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "another build's report passes"
 else ok "another build's report is refused"; fi
-echo "CCCC-3 AAAA-1 arm64 AllInOneIME" >"$work/symbols/shipped-uuids.txt"
-is "the report of a shipped build found to have the same code" \
+is "the .dSYM says what code it is of" "$(cat "$work/symbols/AllInOneIME.dSYM/Contents/Resources/code.txt")" "AAAA-1 CODE arm64 AllInOneIME"
+shipped() { echo "$1" >"$work/symbols/shipped-code.txt"; }
+shipped "CCCC-3 CODE arm64 AllInOneIME"
+is "the report of a shipped build that holds the same code" \
     "$("$here/symbolicate.py" "$work/symbols" "$work/other.ips" | tail -1)" "AllInOneIME  function at 0x1233 (in AllInOneIME)"
 report dddd-4 >"$work/third.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/third.ips" >/dev/null 2>&1; then bad "a third build's report passes"
 else ok "a third build's report is refused all the same"; fi
-echo "CCCC-3 BBBB-2 arm64 AllInOneIME" >"$work/symbols/shipped-uuids.txt"
-if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "symbols that took the place of those compared pass"
-else ok "symbols that took the place of those compared are refused"; fi
-for pair in "CCCC-3 EEEE-5 arm64 AllInOneIME" "CCCC-3 EEEE-5 x86_64 AllInOneIME" "CCCC-3 AAAA-1 arm64 AllInOneIMESettings"; do
-    echo "$pair" >"$work/symbols/shipped-uuids.txt"
-    if (INTEL=EEEE-5 && export INTEL && "$here/symbolicate.py" "$work/symbols" "$work/other.ips") >/dev/null 2>&1; then bad "$pair passes"
-    else ok "a pair of another architecture or app is refused: $pair"; fi
+for line in "CCCC-3 OTHER arm64 AllInOneIME" "CCCC-3 CODE x86_64 AllInOneIME" "CCCC-3 CODE arm64 AllInOneIMESettings"; do
+    shipped "$line"
+    if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "$line passes"
+    else ok "other code, or another architecture's or app's, is refused: $line"; fi
 done
+shipped "CCCC-3 CODE arm64 AllInOneIME"
+echo "BBBB-2 CODE arm64 AllInOneIME" >"$work/symbols/AllInOneIME.dSYM/Contents/Resources/code.txt"
+if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "a code.txt of other symbols passes"
+else ok "a code.txt of other symbols is refused"; fi
 report eeee-5 >"$work/crossed.ips"
 if (INTEL=EEEE-5 && export INTEL && "$here/symbolicate.py" "$work/symbols" "$work/crossed.ips") >/dev/null 2>&1; then bad "a report with the other architecture's UUID passes"
 else ok "a report with the other architecture's UUID is refused"; fi
+
+# Two architectures in one file, as the apps are: a UUID and a __text section each.
+python3 - "$work/both" <<'EOF'
+import struct, sys
+def thin(cpu, uuid, code):
+    section = struct.pack("<16s16s2Q8I", b"__text", b"__TEXT", 0, len(code), 208, *[0] * 7)
+    segment = struct.pack("<2I16s4Q4I", 0x19, 152, b"__TEXT", 0, 0, 0, 0, 0, 0, 1, 0) + section
+    return struct.pack("<8I", 0xFEEDFACF, cpu, 0, 2, 2, 176, 0, 0) + segment + struct.pack("<2I", 0x1B, 24) + uuid * 16 + code
+slices = [(0x01000007, thin(0x01000007, b"\x11", b"intel")), (0x0100000C, thin(0x0100000C, b"\x22", b"arm"))]
+head, body = struct.pack(">2I", 0xCAFEBABE, 2), b""
+for cpu, data in slices:
+    head += struct.pack(">5I", cpu, 0, 48 + len(body), len(data), 0)
+    body += data
+open(sys.argv[1], "wb").write(head + body)
+EOF
+hash_of() { python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$1"; }
+is "the code of each architecture" "$("$scripts/code-hashes.py" "$work/both")" "11111111-1111-1111-1111-111111111111 $(hash_of intel) x86_64 both
+22222222-2222-2222-2222-222222222222 $(hash_of arm) arm64 both"
+if "$scripts/code-hashes.py" "$work/other.ips" >/dev/null 2>&1; then bad "a file that is no executable passes"
+else ok "a file that is no executable is refused"; fi
 
 [ "$failures" = 0 ] || { echo "symbols-test: $failures failed" >&2; exit 1; }
 echo "symbols-test: all passed"

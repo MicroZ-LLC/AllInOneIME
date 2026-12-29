@@ -32,7 +32,7 @@ unsetenv` 再同样重启），它对文本框的每次调用（IMK 的）、文
 App 里不带调试符号，体积能小大约三分之一：`make app` 把符号移到 `build/symbols`（每个 App 一个 `.dSYM`），`make dmg` 和
 `make release-parts` 还会把它们打成 `build/AllInOneIME-<版本>-symbols.zip`。每个发出去的版本都要把这个文件存好：重新编译一次，哪怕是同一个提交，也不一定对得上。这样的版本，日志、
 反馈问题里的 “Recent problems” 和 macOS 的崩溃报告只会写出 App 自己的函数在什么位置，例如 `offset:0x1a2b3c`；
-`Scripts/symbolicate.py <符号文件夹> <文件>` 会把函数名、文件和行号补回去（Intel Mac 上来的文字加 `--arch x86_64`；别的版本的崩溃报告它会拒绝，除非那个文件夹里的 `shipped-uuids.txt` 写明它和这份符号是一对，见 [releasing.md](releasing.md)）。
+`Scripts/symbolicate.py <符号文件夹> <文件>` 会把函数名、文件和行号补回去（Intel Mac 上来的文字加 `--arch x86_64`；别的版本的崩溃报告它会拒绝，除非那个文件夹里的 `shipped-code.txt` 说明它的代码和这份符号的完全一样，见 [releasing.md](releasing.md)）。
 
 界面文字写成 `tr("中文", "English")`：简体中文和英文来自代码，别的语言来自 String Catalog：核心的文字在核心仓库的
 [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)（由那边自己的 `make strings` 维护），App 自己的在 `Resources/Localizable.xcstrings`（Makefile 把两个合在一起，用 Xcode 的
