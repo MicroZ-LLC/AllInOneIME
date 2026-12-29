@@ -27,26 +27,11 @@
 
 </div>
 
-## Un seul `@` pour tout
+## Fonctionnalités
 
-<img src="../media/anything-en.webp" width="100%" alt="Un seul @ pour tout">
-
-Calculs, apps, rappels, questions à l'IA. Aucune commande à apprendre : la liste dit ce que fera `⏎`.
-
-## Écrivez vite, choisissez mieux
-
-<img src="../media/improve-en.webp" width="100%" alt="Écrivez vite, choisissez mieux">
-
-`@improve` améliore, `@translate` traduit et `@reply` répond à un message. Vous pouvez aussi sélectionner un texte existant et appuyer sur la touche magique.
-
-## Le chinois et l'anglais sans changer de langue
-
-<img src="../media/chinese-en.webp" width="100%" alt="Le chinois et l'anglais sans changer de langue">
-
-Il permet de taper en anglais, en chinois (pinyin, shuangpin, zhuyin, wubi, quick), en français, en coréen et en hindi.
-
-## Et aussi
-
+- **Un seul `@` pour tout** : Calculs, apps, rappels, questions à l'IA. Aucune commande à apprendre : la liste dit ce que fera `⏎`.
+- **Écrivez vite, choisissez mieux** : `@improve` améliore, `@translate` traduit et `@reply` répond à un message. Vous pouvez aussi sélectionner un texte existant et appuyer sur la touche magique.
+- **Le chinois et l'anglais sans changer de langue** : Il permet de taper en anglais, en chinois (pinyin, shuangpin, zhuyin, wubi, quick), en français, en coréen et en hindi.
 - **[Historique du presse-papiers](../input.md#clipboard-history-new)** : ⌃V affiche le texte et les images copiés récemment et insère celui que vous choisissez.
 - **[Complétion automatique](../input.md#autocomplete-beta-new)** : La suite de la phrase s'affiche en gris après le point d'insertion, et Tab l'insère (bêta).
 - **[Vos propres commandes](../own-commands.md)** : Ajoutez des commandes dans les Réglages : une instruction IA, un programme, une page web, un texte, ou des suggestions d'un programme.

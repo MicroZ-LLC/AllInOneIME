@@ -27,26 +27,11 @@
 
 </div>
 
-## Một `@` cho mọi thứ
+## Tính năng
 
-<img src="../media/anything-en.webp" width="100%" alt="Một @ cho mọi thứ">
-
-Tính toán, mở ứng dụng, lời nhắc, hỏi AI. Không phải học lệnh nào: danh sách cho biết `⏎` sẽ làm gì.
-
-## Gõ vội một câu, chọn câu hay hơn
-
-<img src="../media/improve-en.webp" width="100%" alt="Gõ vội một câu, chọn câu hay hơn">
-
-`@improve` trau chuốt, `@translate` dịch và `@reply` trả lời tin nhắn. Bạn cũng có thể chọn đoạn văn bản có sẵn rồi nhấn phím ma thuật.
-
-## Tiếng Trung và tiếng Anh, không cần chuyển
-
-<img src="../media/chinese-en.webp" width="100%" alt="Tiếng Trung và tiếng Anh, không cần chuyển">
-
-Gõ được tiếng Anh, tiếng Trung (pinyin, song bính, chú âm, ngũ bút, quick), tiếng Pháp, tiếng Hàn và tiếng Hindi.
-
-## Ngoài ra
-
+- **Một `@` cho mọi thứ**: Tính toán, mở ứng dụng, lời nhắc, hỏi AI. Không phải học lệnh nào: danh sách cho biết `⏎` sẽ làm gì.
+- **Gõ vội một câu, chọn câu hay hơn**: `@improve` trau chuốt, `@translate` dịch và `@reply` trả lời tin nhắn. Bạn cũng có thể chọn đoạn văn bản có sẵn rồi nhấn phím ma thuật.
+- **Tiếng Trung và tiếng Anh, không cần chuyển**: Gõ được tiếng Anh, tiếng Trung (pinyin, song bính, chú âm, ngũ bút, quick), tiếng Pháp, tiếng Hàn và tiếng Hindi.
 - **[Lịch sử bảng nhớ tạm](../input.md#clipboard-history-new)**: ⌃V hiện văn bản và hình ảnh bạn vừa sao chép và chèn mục bạn chọn.
 - **[Tự động hoàn thành](../input.md#autocomplete-beta-new)**: Phần còn lại của câu hiện màu xám sau con trỏ, và Tab chèn nó vào (beta).
 - **[Lệnh của riêng bạn](../own-commands.md)**: Thêm lệnh trong phần cài đặt: chỉ dẫn cho AI, chương trình, trang web, đoạn văn bản, hoặc gợi ý từ một chương trình.

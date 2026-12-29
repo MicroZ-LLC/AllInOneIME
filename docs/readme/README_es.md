@@ -27,26 +27,11 @@
 
 </div>
 
-## Una sola `@` para todo
+## Funciones
 
-<img src="../media/anything-en.webp" width="100%" alt="Una sola @ para todo">
-
-Cuentas, apps, recordatorios, preguntas a la IA. No hay comandos que aprender: la lista dice qué hará `⏎`.
-
-## Escríbelo rápido y elige una versión mejor
-
-<img src="../media/improve-en.webp" width="100%" alt="Escríbelo rápido y elige una versión mejor">
-
-`@improve` mejora, `@translate` traduce y `@reply` responde a un mensaje. También puedes seleccionar un texto que ya tengas y pulsar la tecla mágica.
-
-## Chino e inglés sin cambiar de idioma
-
-<img src="../media/chinese-en.webp" width="100%" alt="Chino e inglés sin cambiar de idioma">
-
-Permite escribir en inglés, chino (pinyin, shuangpin, zhuyin, wubi, quick), francés, coreano e hindi.
-
-## Y además
-
+- **Una sola `@` para todo**: Cuentas, apps, recordatorios, preguntas a la IA. No hay comandos que aprender: la lista dice qué hará `⏎`.
+- **Escríbelo rápido y elige una versión mejor**: `@improve` mejora, `@translate` traduce y `@reply` responde a un mensaje. También puedes seleccionar un texto que ya tengas y pulsar la tecla mágica.
+- **Chino e inglés sin cambiar de idioma**: Permite escribir en inglés, chino (pinyin, shuangpin, zhuyin, wubi, quick), francés, coreano e hindi.
 - **[Historial del portapapeles](../input.md#clipboard-history-new)**: ⌃V muestra el texto y las imágenes que has copiado últimamente e inserta el que elijas.
 - **[Autocompletar](../input.md#autocomplete-beta-new)**: El resto de la frase aparece en gris después del cursor, y Tab lo inserta (beta).
 - **[Tus propios comandos](../own-commands.md)**: Añade comandos en Ajustes: una instrucción para la IA, un programa, una página web, un texto o sugerencias de un programa.

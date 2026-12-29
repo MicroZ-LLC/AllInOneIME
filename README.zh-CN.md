@@ -25,30 +25,14 @@
 
 </div>
 
-## 一个 `@`，什么都行
+## 能做什么
 
-<img src="docs/media/anything-zh.webp" width="100%" alt="动画：@3*7+2 得出 23，@saf 打开 Safari，@明天下午3点开会 加一条提醒，@澳大利亚首都是哪 直接显示答案">
+- **一个 `@`，什么都行**：`@3*7+2` 算数，`@saf` 打开 Safari，`@明天下午3点开会` 加提醒，[直接问问题](https://allinoneime.com/guide/zh-cn/commands/question/)也行。不用记命令，列表会写明按 `⏎` 会做什么。
+- **粗略打一句，挑一句好的**：[`@improve`](https://allinoneime.com/guide/zh-cn/commands/improve/) 润色，[`@translate`](https://allinoneime.com/guide/zh-cn/commands/translate/) 翻译，[`@reply`](https://allinoneime.com/guide/zh-cn/commands/reply/) 帮你回消息。选中已有的文字也能改。
+- **中文里夹英文，不用切换**：[中文](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)支持全拼、双拼、注音、五笔和速成，还能打英文、法语、韩语和印地语。
+- **还有**：[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)、[续写](https://allinoneime.com/guide/zh-cn/features/autocomplete/)（Beta，默认关），以及[自己加的命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)。
 
-算数、打开 App、加提醒、问 AI，不用记命令：列表会写明按 `⏎` 会做什么。
 `@` 打在行首才有用；也可以设一个组合键，如 ⌥␣，在哪里按都能打开列表。
-
-## 粗略打一句，挑一句好的
-
-<img src="docs/media/improve-zh.webp" width="100%" alt="动画：打一句粗略的话，出来三种写法，改动的地方标成绿色，按 ⏎ 放进去">
-
-[`@improve`](https://allinoneime.com/guide/zh-cn/commands/improve/) 润色，[`@translate`](https://allinoneime.com/guide/zh-cn/commands/translate/) 翻译，[`@reply`](https://allinoneime.com/guide/zh-cn/commands/reply/) 帮你回消息。选中已有的文字再按魔法键，也可以直接改。
-
-## 中文里夹英文，不用切换
-
-<img src="docs/media/chinese-zh.webp" width="100%" alt="动画：在 @ 后面打中文，中间的英文按 ⏎ 原样放进去">
-
-[中文](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)支持全拼、双拼、注音、五笔和速成，还能打英文、法语、韩语和印地语。
-
-## 还有
-
-- **[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)**：按 `⌃V`，列出最近复制的文字和图片。
-- **[续写](https://allinoneime.com/guide/zh-cn/features/autocomplete/)**（Beta，默认关）：后半句显示在光标后面，按 `Tab` 接受。
-- **[自己加命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)**：一段提示词、一个脚本或一个插件都行。
 
 ## 0.8.0 新功能
 

@@ -27,26 +27,11 @@
 
 </div>
 
-## Her şey için tek bir `@`
+## Özellikler
 
-<img src="../media/anything-en.webp" width="100%" alt="Her şey için tek bir @">
-
-Hesap, uygulama açma, anımsatıcı, yapay zekâya soru. Öğrenecek komut yok: `⏎` tuşunun ne yapacağını liste söyler.
-
-## Aklınıza geldiği gibi yazın, iyisini seçin
-
-<img src="../media/improve-en.webp" width="100%" alt="Aklınıza geldiği gibi yazın, iyisini seçin">
-
-`@improve` düzeltir, `@translate` çevirir, `@reply` bir mesajı yanıtlar. Var olan bir metni seçip sihirli tuşa da basabilirsiniz.
-
-## Çince ve İngilizce, dil değiştirmeden
-
-<img src="../media/chinese-en.webp" width="100%" alt="Çince ve İngilizce, dil değiştirmeden">
-
-İngilizce, Çince (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Fransızca, Korece ve Hintçe yazabilirsiniz.
-
-## Ayrıca
-
+- **Her şey için tek bir `@`**: Hesap, uygulama açma, anımsatıcı, yapay zekâya soru. Öğrenecek komut yok: `⏎` tuşunun ne yapacağını liste söyler.
+- **Aklınıza geldiği gibi yazın, iyisini seçin**: `@improve` düzeltir, `@translate` çevirir, `@reply` bir mesajı yanıtlar. Var olan bir metni seçip sihirli tuşa da basabilirsiniz.
+- **Çince ve İngilizce, dil değiştirmeden**: İngilizce, Çince (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Fransızca, Korece ve Hintçe yazabilirsiniz.
 - **[Pano geçmişi](../input.md#clipboard-history-new)**: ⌃V son kopyaladığınız metin ve görselleri gösterir ve seçtiğinizi ekler.
 - **[Otomatik tamamlama](../input.md#autocomplete-beta-new)**: Cümlenin geri kalanı imleçten sonra gri görünür ve Tab onu ekler (beta).
 - **[Kendi komutlarınız](../own-commands.md)**: Settings'te komut ekleyin: bir yapay zekâ talimatı, bir program, bir web sayfası, bir metin ya da bir programdan gelen öneriler.

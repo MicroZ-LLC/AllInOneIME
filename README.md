@@ -25,30 +25,14 @@ A macOS input method with AI in every text field.
 
 </div>
 
-## One `@` for anything
+## What it does
 
-<img src="docs/media/anything-en.webp" width="100%" alt="Animation: @3*7+2 gives 23, @saf opens Safari, @call Bob tomorrow at 3pm adds a reminder, and a question gets its answer right there">
+- **One `@` for anything**: `@3*7+2` does the sum, `@saf` opens Safari, `@call Bob tomorrow at 3pm` adds a reminder, and [a question](https://allinoneime.com/guide/commands/question/) gets its answer. No commands to learn: the list says what `⏎` will do.
+- **Type it rough, pick a better one**: [`@improve`](https://allinoneime.com/guide/commands/improve/) polishes, [`@translate`](https://allinoneime.com/guide/commands/translate/) translates, [`@reply`](https://allinoneime.com/guide/commands/reply/) answers a message. It works on selected text too.
+- **Chinese and English in one line**: [Chinese](https://allinoneime.com/guide/features/typing-chinese/) in Pinyin, Shuangpin, Zhuyin, Wubi or Quick; English, French, Korean and Hindi too.
+- **And also**: [clipboard history](https://allinoneime.com/guide/features/clipboard-history/), [autocomplete](https://allinoneime.com/guide/features/autocomplete/) (beta, off by default) and [commands of your own](https://allinoneime.com/guide/features/plugin-library/).
 
-Sums, apps, reminders, questions for AI. There are no commands to learn: the list says what `⏎` will do.
 `@` works at the start of a line; set a key combination such as ⌥␣ to open the list anywhere.
-
-## Type it rough, pick a better one
-
-<img src="docs/media/improve-en.webp" width="100%" alt="Animation: a rough sentence comes back in three versions with the changes in green, and ⏎ puts one in">
-
-[`@improve`](https://allinoneime.com/guide/commands/improve/) polishes, [`@translate`](https://allinoneime.com/guide/commands/translate/) translates and [`@reply`](https://allinoneime.com/guide/commands/reply/) answers a message. Or select text you already have and press the magic key.
-
-## Chinese and English in one line
-
-<img src="docs/media/chinese-en.webp" width="100%" alt="Animation: typing Chinese after @, with an English word in the middle put in as it is by ⏎">
-
-[Chinese](https://allinoneime.com/guide/features/typing-chinese/) in Pinyin, Shuangpin, Zhuyin, Wubi or Quick; English, French, Korean and Hindi too.
-
-## And also
-
-- **[Clipboard history](https://allinoneime.com/guide/features/clipboard-history/)**: `⌃V` shows the text and images you copied lately.
-- **[Autocomplete](https://allinoneime.com/guide/features/autocomplete/)** (beta, off by default): the rest of the sentence shows after the caret, `Tab` takes it.
-- **[Your own commands](https://allinoneime.com/guide/features/plugin-library/)**: a prompt, a script or a plugin.
 
 ## New in 0.8.0
 

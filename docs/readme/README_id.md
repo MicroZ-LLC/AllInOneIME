@@ -27,26 +27,11 @@
 
 </div>
 
-## Satu `@` untuk apa saja
+## Fitur
 
-<img src="../media/anything-en.webp" width="100%" alt="Satu @ untuk apa saja">
-
-Berhitung, membuka aplikasi, pengingat, bertanya ke AI. Tidak ada perintah yang perlu dihafal: daftarnya memberi tahu apa yang dilakukan `⏎`.
-
-## Tulis seadanya, pilih yang lebih baik
-
-<img src="../media/improve-en.webp" width="100%" alt="Tulis seadanya, pilih yang lebih baik">
-
-`@improve` memperhalus, `@translate` menerjemahkan, dan `@reply` membalas pesan. Anda juga bisa memilih teks yang sudah ada lalu menekan tombol ajaib.
-
-## Bahasa Mandarin dan Inggris tanpa beralih
-
-<img src="../media/chinese-en.webp" width="100%" alt="Bahasa Mandarin dan Inggris tanpa beralih">
-
-Bisa mengetik bahasa Inggris, Mandarin (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Prancis, Korea, dan Hindi.
-
-## Dan juga
-
+- **Satu `@` untuk apa saja**: Berhitung, membuka aplikasi, pengingat, bertanya ke AI. Tidak ada perintah yang perlu dihafal: daftarnya memberi tahu apa yang dilakukan `⏎`.
+- **Tulis seadanya, pilih yang lebih baik**: `@improve` memperhalus, `@translate` menerjemahkan, dan `@reply` membalas pesan. Anda juga bisa memilih teks yang sudah ada lalu menekan tombol ajaib.
+- **Bahasa Mandarin dan Inggris tanpa beralih**: Bisa mengetik bahasa Inggris, Mandarin (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Prancis, Korea, dan Hindi.
 - **[Riwayat papan klip](../input.md#clipboard-history-new)**: ⌃V menampilkan teks dan gambar yang baru Anda salin dan memasukkan yang Anda pilih.
 - **[Pelengkapan otomatis](../input.md#autocomplete-beta-new)**: Sisa kalimat tampil abu-abu setelah kursor, dan Tab memasukkannya (beta).
 - **[Perintah buatan sendiri](../own-commands.md)**: Tambahkan perintah di pengaturan: instruksi AI, program, halaman web, teks, atau saran dari program.

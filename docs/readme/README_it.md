@@ -27,26 +27,11 @@
 
 </div>
 
-## Una sola `@` per tutto
+## Funzioni
 
-<img src="../media/anything-en.webp" width="100%" alt="Una sola @ per tutto">
-
-Calcoli, app, promemoria, domande all'IA. Nessun comando da imparare: l'elenco dice che cosa farà `⏎`.
-
-## Scrivi di getto e scegli una versione migliore
-
-<img src="../media/improve-en.webp" width="100%" alt="Scrivi di getto e scegli una versione migliore">
-
-`@improve` migliora, `@translate` traduce e `@reply` risponde a un messaggio. Puoi anche selezionare un testo già scritto e premere il tasto magico.
-
-## Cinese e inglese senza cambiare lingua
-
-<img src="../media/chinese-en.webp" width="100%" alt="Cinese e inglese senza cambiare lingua">
-
-Si può digitare in inglese, cinese (pinyin, shuangpin, zhuyin, wubi, quick), francese, coreano e hindi.
-
-## E inoltre
-
+- **Una sola `@` per tutto**: Calcoli, app, promemoria, domande all'IA. Nessun comando da imparare: l'elenco dice che cosa farà `⏎`.
+- **Scrivi di getto e scegli una versione migliore**: `@improve` migliora, `@translate` traduce e `@reply` risponde a un messaggio. Puoi anche selezionare un testo già scritto e premere il tasto magico.
+- **Cinese e inglese senza cambiare lingua**: Si può digitare in inglese, cinese (pinyin, shuangpin, zhuyin, wubi, quick), francese, coreano e hindi.
 - **[Cronologia degli appunti](../input.md#clipboard-history-new)**: ⌃V mostra il testo e le immagini copiati di recente e inserisce quello che scegli.
 - **[Autocompletamento](../input.md#autocomplete-beta-new)**: Il resto della frase appare in grigio dopo il cursore, e Tab lo inserisce (beta).
 - **[I tuoi comandi](../own-commands.md)**: Aggiungi comandi nelle impostazioni: un'istruzione per l'IA, un programma, una pagina web, un testo o suggerimenti da un programma.

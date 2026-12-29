@@ -27,26 +27,11 @@
 
 </div>
 
-## Ein `@` für alles
+## Funktionen
 
-<img src="../media/anything-en.webp" width="100%" alt="Ein @ für alles">
-
-Rechnen, Apps öffnen, Erinnerungen, Fragen an die KI. Du musst keine Befehle lernen: Die Liste sagt, was `⏎` tut.
-
-## Schnell hinschreiben, Besseres aussuchen
-
-<img src="../media/improve-en.webp" width="100%" alt="Schnell hinschreiben, Besseres aussuchen">
-
-`@improve` verbessert, `@translate` übersetzt und `@reply` beantwortet eine Nachricht. Oder markiere vorhandenen Text und drücke die magische Taste.
-
-## Chinesisch und Englisch ohne Umschalten
-
-<img src="../media/chinese-en.webp" width="100%" alt="Chinesisch und Englisch ohne Umschalten">
-
-Du kannst Englisch, Chinesisch (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Französisch, Koreanisch und Hindi tippen.
-
-## Und außerdem
-
+- **Ein `@` für alles**: Rechnen, Apps öffnen, Erinnerungen, Fragen an die KI. Du musst keine Befehle lernen: Die Liste sagt, was `⏎` tut.
+- **Schnell hinschreiben, Besseres aussuchen**: `@improve` verbessert, `@translate` übersetzt und `@reply` beantwortet eine Nachricht. Oder markiere vorhandenen Text und drücke die magische Taste.
+- **Chinesisch und Englisch ohne Umschalten**: Du kannst Englisch, Chinesisch (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Französisch, Koreanisch und Hindi tippen.
 - **[Verlauf der Zwischenablage](../input.md#clipboard-history-new)**: ⌃V zeigt die zuletzt kopierten Texte und Bilder und fügt das gewählte ein.
 - **[Autovervollständigen](../input.md#autocomplete-beta-new)**: Der Rest des Satzes erscheint grau hinter der Schreibmarke, und Tab fügt ihn ein (Beta).
 - **[Eigene Befehle](../own-commands.md)**: Füge in den Einstellungen Befehle hinzu: eine KI-Anweisung, ein Programm, eine Webseite, einen Text oder Vorschläge aus einem Programm.
