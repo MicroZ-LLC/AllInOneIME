@@ -50,6 +50,11 @@ struct SignOutOfflineTests {
         }
     }
 
+    @Test func aLateAnswerDoesntHideWhyASignInFailed() throws {
+        let lines = try lines()
+        #expect(lines.contains("FAILED asked=true first=true later=true"), "\(lines)")
+    }
+
     @Test func aReachableServiceShowsTheEmailAndNobodySignedInSeesTheSignInOnly() throws {
         let lines = try lines()
         #expect(lines.contains("REACHABLE email=true signOut=1 signIn=0"), "\(lines)")
@@ -270,11 +275,26 @@ struct SignOutOfflineTests {
                 window.close()
             }
 
+            static func failedSignIn(_ model: SettingsModel) {
+                let window = begin(model, reachable: true, delay: 3)
+                let asked = CloudWire.now.asked == 1 && model.account == nil && model.accountError == nil
+                model.signIn(.email)
+                model.refreshAccount()
+                pump(0.3)
+                SignInPage.end(.browserFailed)
+                pump(0.5)
+                let error = model.accountError
+                pump(4)
+                say("FAILED asked=\(asked) first=\(error != nil) later=\(error != nil && model.accountError == error)")
+                window.close()
+            }
+
             static func signInAgain(_ model: SettingsModel) {
                 URLProtocol.unregisterClass(CloudWire.self)
                 SignInPage.standIn()
                 URLProtocol.registerClass(CloudWire.self)
                 underWay(model)
+                failedSignIn(model)
                 for (answer, reachable) in [("unreachable", false), ("answered", true)] {
                     let window = begin(model, reachable: reachable, delay: 3), opened = SignInPage.opened
                     let asked = CloudWire.now.asked == 1 && model.account == nil && model.accountError == nil

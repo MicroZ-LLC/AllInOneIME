@@ -60,7 +60,7 @@ extension SettingsModel {
     }
 
     func refreshAccount() {
-        guard persists, HostedService.isConfigured else { return }
+        guard persists, HostedService.isConfigured, !accountBusy else { return }
         accountRefresh?.cancel()
         accountRefresh = Task { [weak self] in
             do {
@@ -77,18 +77,16 @@ extension SettingsModel {
         }
     }
 
-    func nowSignedIn(_ account: HostedAccount) {
+    func dropAccountRefresh() {
         accountRefresh?.cancel()
-        self.account = account
         accountError = nil
     }
 
     func signOut() {
-        accountRefresh?.cancel()
+        dropAccountRefresh()
         do {
             try HostedAccount.signOut()
             nowSignedOut()
-            accountError = nil
             cloudAccountChanged()
         } catch {
             accountError = UIText.describe(error)

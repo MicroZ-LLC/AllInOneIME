@@ -403,7 +403,7 @@ final class SettingsModel: ObservableObject {
     func signIn(_ method: HostedSignIn.Method, choosing: Bool = true) {
         let signIn = HostedSignIn()
         accountBusy = true
-        accountError = nil
+        dropAccountRefresh()
         let session = ASWebAuthenticationSession(url: signIn.authorizationURL(method),
                                                  callbackURLScheme: HostedService.callbackScheme) { [weak self] url, error in
             Task { @MainActor [weak self] in
@@ -421,7 +421,7 @@ final class SettingsModel: ObservableObject {
                 }
                 do {
                     let idToken = try await signIn.idToken(for: code)
-                    self.nowSignedIn(try await HostedAccount.signIn(idToken: idToken))
+                    self.account = try await HostedAccount.signIn(idToken: idToken)
                     if choosing { self.choose(.provider(.hosted)) }
                     self.signedIn(atTheSwitch: !choosing)
                     self.cloudAccountChanged()
