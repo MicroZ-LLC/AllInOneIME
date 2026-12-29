@@ -31,7 +31,7 @@
 - **粗略打一句，挑一句好的**：[`@improve`](https://allinoneime.com/guide/zh-cn/commands/improve/) 润色，[`@translate`](https://allinoneime.com/guide/zh-cn/commands/translate/) 翻译，[`@reply`](https://allinoneime.com/guide/zh-cn/commands/reply/) 帮你回消息。选中已有的文字也能改。
 - **要它做事，打 `@`**：[问问题](https://allinoneime.com/guide/zh-cn/commands/question/)，[打开 App](https://allinoneime.com/guide/zh-cn/commands/open/)，或[把活交给 Claude Code](https://allinoneime.com/guide/zh-cn/commands/agent/)。不用记命令，列表会写明按 `⏎` 会做什么。
 - **中文里夹英文，不用切换**：[中文](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)支持全拼、双拼、注音、五笔和速成，还能打英文、法语、韩语和印地语。
-- **还有**：按 `⌃V` 打开[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)，也可以[自己加命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)。
+- <a id="自己的程序给出建议新"></a>**还有**：按 `⌃V` 打开[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)，也可以[自己加命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)。
 
 `@` 打在行首才有用；也可以设一个组合键，如 ⌥␣，在哪里按都能打开列表。
 

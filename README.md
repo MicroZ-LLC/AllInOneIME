@@ -31,7 +31,7 @@ A macOS input method with AI in every text field.
 - **Type it rough, pick a better one**: [`@improve`](https://allinoneime.com/guide/commands/improve/) polishes, [`@translate`](https://allinoneime.com/guide/commands/translate/) translates, [`@reply`](https://allinoneime.com/guide/commands/reply/) answers a message. It works on selected text too.
 - **Type `@` to get things done**: [ask a question](https://allinoneime.com/guide/commands/question/), [open an app](https://allinoneime.com/guide/commands/open/) or [hand a task to Claude Code](https://allinoneime.com/guide/commands/agent/). No commands to learn: the list says what `⏎` will do.
 - **Chinese and English in one line**: [Chinese](https://allinoneime.com/guide/features/typing-chinese/) in Pinyin, Shuangpin, Zhuyin, Wubi or Quick; English, French, Korean and Hindi too.
-- **And also**: [clipboard history](https://allinoneime.com/guide/features/clipboard-history/) with `⌃V`, and [commands of your own](https://allinoneime.com/guide/features/plugin-library/).
+- <a id="suggestions-from-a-program-of-your-own-new"></a>**And also**: [clipboard history](https://allinoneime.com/guide/features/clipboard-history/) with `⌃V`, and [commands of your own](https://allinoneime.com/guide/features/plugin-library/).
 
 `@` works at the start of a line; set a key combination such as ⌥␣ to open the list anywhere.
 
