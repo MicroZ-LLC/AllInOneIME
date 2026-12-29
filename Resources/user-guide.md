@@ -199,8 +199,13 @@ When Claude Code is done in the background, the result comes back to where you a
 
 Claude Code 在后台做完后，结果回到你交代它的地方。在 Slack 的消息框里交代的，框空着时放回那个框，由你看过再自己发送（超过 4,000 字或交代后过了一天，只发通知）。在别的 App 里，点通知或菜单栏面板里做完的任务（或在 @tasks 里按 ⏎）就回到原处，结果显示在光标旁：⏎ 放进去，Esc 收起。要一段文字，回来的就只有那段文字。想在终端里打开，在面板里右键点那条任务；停在权限等提示上的任务也在终端里打开。
 
+## Let AI write a command / 让 AI 写命令
+Settings → Commands → Add Command…: say what you want in a sentence and give one example (what you type, what you get), then Let AI Write It. The AI you chose writes a small script, tries it on your example and fixes it when it's wrong. Look at the result, then Install: nothing is installed before that. A script that needs the network names its sites first and connects only once you allow them. Once installed it runs on your Mac without AI. To change it: Settings → Commands → the command → Change…, and say what to change. Apple Intelligence can't write scripts.
+
+设置 →「命令」→「添加命令…」：用一句话说想要什么，给一个例子（你打什么、得到什么），再点「让 AI 写」。你选的 AI 写一个小脚本，用你的例子试，不对就自己改。看过结果再点「安装」，之前什么都不装。要联网的脚本会先列出网站，你允许后才连。装好后在 Mac 上运行，不用 AI。以后要改：设置 →「命令」→ 点那个命令 →「改一改…」，说要改什么。Apple 智能写不了脚本。
+
 ## Your own commands / 自己的命令（自定义命令）
-Settings → Commands → Add Command… → Fill It In Yourself… (Custom @ Commands, `customCommands` in the config): a Name, a Description, an Icon (SF Symbol, emoji or Default), a Color and What it does: an AI instruction (to your provider), a program (Command; Standard input), a program in Terminal, a web page (Address), Insert text (a snippet), or suggestions from a program (Prefix; Look up as you type, `query`; Look up from character; Refresh). Test run: a Sample input, run once, nothing inserted; an AI instruction asks first. Type English letters (for code and paths). Programs run on your Mac, never in password fields: add only ones you trust. Start from an Example → @py runs Python (python3).
+Settings → Commands → Add Command… → Fill It In Yourself… (Custom @ Commands, `customCommands` in the config): Name, Description, Icon (SF Symbol, emoji or Default), Color and What it does: an AI instruction (to your provider), a program (Command; Standard input), a program in Terminal, a web page (Address), Insert text (a snippet), or suggestions from a program (Prefix; Look up as you type, `query`; Look up from character; Refresh). Test run: Sample input, run once, nothing inserted; an AI instruction asks first. Type English letters (for code and paths). Programs run on your Mac, never in password fields: add only ones you trust. Start from an Example → @py runs Python (python3).
 
 设置 →「命令」→「添加命令…」→「也可以自己填写…」：「名字」「说明」「图标」（SF Symbols、表情或默认）「颜色」和「做什么」：「AI 指令」（发给 AI 服务）、程序（「命令」，可选「标准输入」）、终端里的程序、网页（「网址」）、「插入文字」，或程序给的建议（「前缀」「边打边查」「从第几个字开始查」「刷新」）。「试运行」：用「样例输入」运行一次，不上屏，AI 指令先问你。「用英文字母输入（写代码、路径时）」。程序在 Mac 上运行，密码框里不运行：只加信得过的。「从例子开始」→ @py：运行 Python（python3）。
 
