@@ -277,31 +277,38 @@ def find_comments(src):
     return removed, kept, mask
 
 
+ESCAPE = re.compile(r"[ \t]*\r?\n|u\{[0-9A-Fa-f]{0,5}\}|.", re.DOTALL)
+ESCAPED = {"n": "\n", "r": "\n", "t": "\t", '"': '"', "'": "'", "\\": "\\"}
+
+
+def unescaped(escaped):
+    if escaped.startswith("u{"):
+        return chr(int(escaped[2:-1] or "0", 16))
+    return "" if "\n" in escaped else ESCAPED.get(escaped, "\0")
+
+
 def embedded_text(src, literal):
-    """A literal's content as the program it is once compiled, at the same offsets: what an escape or an interpolation
-    takes more than its character is NUL, which no rule of the lexer reads."""
+    """A literal's text as it is once compiled, and where in the file each of its characters is written. NUL, which no
+    rule of the lexer reads, stands for an interpolation and for an escape that isn't known."""
     start, end, hashes, interpolations = literal
-    text = list(src[start:end])
-    for a, b in interpolations:
-        for k in range(a - start, b - start):
-            if text[k] != "\n":
-                text[k] = "\0"
+    text, places = [], []
     escape = "\\" + "#" * hashes
-    i = start
     spans = dict(interpolations)
+    i = start
     while i < end:
+        at, written = i, src[i]
         if i in spans:
-            i = spans[i]
+            i, written = spans[i], "\0"
         elif src.startswith(escape, i):
-            after = i + len(escape)
-            for k in range(i - start, after - start):
-                text[k] = "\0"
-            if src[after:after + 1] in ("n", "r"):
-                text[after - start] = "\n"
-            i = after + 1
+            escaped = ESCAPE.match(src, i + len(escape), end)
+            i = escaped.end()
+            written = unescaped(escaped[0])
         else:
             i += 1
-    return "".join(text)
+        if written:
+            text.append(written)
+            places.append(at)
+    return "".join(text), places + [end]
 
 
 def find_embedded(src):
@@ -309,14 +316,14 @@ def find_embedded(src):
     literals, found = [], []
     lex(src, literals)
     for literal in literals:
-        text = embedded_text(src, literal)
+        text, places = embedded_text(src, literal)
         if not PROGRAM.search(text):
             continue
         try:
             removed, _, _ = find_comments(text)
         except LexError:
             continue
-        found += [(literal[0] + s, literal[0] + e) for s, e, kind in removed
+        found += [(places[s], places[e]) for s, e, kind in removed
                   if (kind == "block" or text[:s][-1:] != ":") and not text.startswith("////", s)]
     return found
 

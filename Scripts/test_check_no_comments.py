@@ -103,7 +103,12 @@ class Embedded(unittest.TestCase):
 
     def test_an_escaped_line_break_ends_a_comment(self):
         src = 'let s = """\n    import Foundation // a\\nprint(42) // b\n    let value:/* c */ Int = 1\n    """\n'
-        self.assertEqual(self.comments(src), ["// a\\", "// b", "/* c */"])
+        self.assertEqual(self.comments(src), ["// a", "// b", "/* c */"])
+
+    def test_an_escaped_quote_in_a_programs_string(self):
+        for line in (r'let a = \"say \\\" // data\"', r'let a = \"\\\\\" + \"// data\"', 'let a = \\\n    \\"x // data\\"'):
+            self.assertEqual(self.comments('let s = """\n    import Foundation\n    %s\n    """\n' % line), [], line)
+        self.assertEqual(self.comments('let s = """\n    import Foundation\n    let a = \\"say \\\\\\" b\\" // c\n    """\n'), ["// c"])
 
     def test_a_raw_literal(self):
         src = 'let s = #"""\n    let a = "\\(b) // c" // \\#(d)\n    let r = "\\\\" // e\n    """#\n'
