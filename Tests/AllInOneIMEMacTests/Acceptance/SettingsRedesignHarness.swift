@@ -177,41 +177,81 @@ extension NamesChild {
         return true
     }
 
-    static func removeThenAddBack(_ command: Command, _ model: SettingsModel, _ window: NSWindow) {
-        let tile = CommandShelf.Tile.builtin(command.name), before = Set(NSApp.windows.map { ObjectIdentifier($0) })
-        func state() -> String {
-            let names = tileNodes(tile, model, among: nodes([window])).flatMap(customActions).map { $0.name }
-            let asked = window.attachedSheet != nil || NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) }
-            let removed = BuiltinText.preset(of: command, in: model)?.deleted == true
-            let sections = CommandsContents(model: model, query: "", filter: .all).shelf.sections
-            let heading = sections.first { $0.tiles.contains(tile) }?.heading.title ?? "no heading"
-            return (names + ["\(removed)", "\(asked)", heading]).joined(separator: "\u{1F}")
+    static func isGone(_ tile: CommandShelf.Tile, _ model: SettingsModel) -> Bool {
+        if case let .builtin(name) = tile {
+            return Command.builtins.first { $0.name == name }.flatMap { BuiltinText.preset(of: $0, in: model) }?.deleted == true
         }
-        var states = [state()]
-        for name in language == "en" ? ["Remove", "Add Back"] : ["移除", "加回来"] {
-            _ = act(name, on: tile, model, window)
+        let sections = CommandsContents(model: model, query: "", filter: .all).shelf.sections
+        return !sections.contains { $0.heading == .removable && $0.tiles.contains(tile) }
+    }
+
+    static func chooseByPressing(_ tiles: [CommandShelf.Tile], _ model: SettingsModel, _ window: NSWindow) {
+        for tile in tiles {
+            let before = Set(NSApp.windows.map { ObjectIdentifier($0) })
+            for node in tileNodes(tile, model, among: nodes([window])).prefix(1) { _ = node.perform(NSSelectorFromString("accessibilityPerformPress")) }
             pump(0.5)
-            _ = settled(window)
-            states.append(state())
+            let asked = window.attachedSheet != nil || NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) }
+            inOrder("pressed.\(tile.id)", ["\(model.commandsPlace.picked(searching: false) == tile)", "\(asked)", "\(isGone(tile, model))"])
         }
-        inOrder("atOnce.\(tile.id)", states)
+    }
+
+    static func askThenCancel(_ place: String, _ tile: CommandShelf.Tile, _ model: SettingsModel, asking: (NSWindow) -> Bool) {
+        var gone: [Bool] = []
+        question(place, "Remove…", SettingsView(model: model, page: .commands, assistant: AssistantModel()), asking: asking, answering: { _ in
+            gone.append(isGone(tile, model))
+        })
+        gone.append(isGone(tile, model))
+        inOrder("\(place).gone", gone.map { "\($0)" })
+    }
+
+    static func confirm(_ tile: CommandShelf.Tile, _ model: SettingsModel) {
+        let (ask, remove) = language == "en" ? ("Remove…", "Remove") : ("移除…", "移除")
+        let view = SettingsView(model: model, page: .commands, assistant: AssistantModel())
+        question("confirmed.\(tile.id)", ask, view, asking: { act(ask, on: tile, model, $0) }, answering: { sheet in
+            _ = button(remove, in: sheet)?.perform(NSSelectorFromString("accessibilityPerformPress"))
+            let deadline = Date().addingTimeInterval(5)
+            while !isGone(tile, model), Date() < deadline { pump() }
+        })
+        inOrder("confirmed.\(tile.id).gone", ["\(isGone(tile, model))"])
+    }
+
+    static func addBack(_ tile: CommandShelf.Tile, _ model: SettingsModel) {
+        model.commandsPlace.land(on: tile)
+        let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
+        _ = settled(window)
+        let found = button(language == "en" ? "Add Back" : "加回来", in: window)
+        _ = found?.perform(NSSelectorFromString("accessibilityPerformPress"))
+        pump(0.5)
+        inOrder("addedBack.\(tile.id)", ["\(found != nil)", "\(isGone(tile, model))"])
+        close(window)
     }
 
     static func removals() {
         let model = model { $0.setAddon("imessage", installed: true) }, remove = language == "en" ? "Remove…" : "移除…"
+        let presets: [CommandShelf.Tile] = [.builtin("translate"), .builtin("improve")]
+        let others: [CommandShelf.Tile] = [.own("weekly"), .refused(0), .plugin("define"), .addon("imessage"), .unloaded("broken-plugin")]
         tellShelf("shelf.installed", model)
         let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
         _ = settled(window)
         tellOffers("installed", model, window)
-        for command in [Command.translate, .improve] { removeThenAddBack(command, model, window) }
+        chooseByPressing(presets + others, model, window)
         close(window)
-        let asking: [CommandShelf.Tile] = [.own("weekly"), .refused(0), .plugin("define"), .addon("imessage"), .unloaded("broken-plugin")]
-        for tile in asking {
-            question("asks.\(tile.id)", remove, SettingsView(model: model, page: .commands, assistant: AssistantModel())) { shown in
-                act(remove, on: tile, model, shown)
+        for tile in presets + others { askThenCancel("asks.\(tile.id)", tile, model) { act(remove, on: tile, model, $0) } }
+        for tile in presets {
+            model.commandsPlace.land(on: tile)
+            askThenCancel("asks.top.\(tile.id)", tile, model) { shown in
+                guard let button = button(remove, in: shown) else { return false }
+                _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+                return true
             }
-            inOrder("asks.\(tile.id).after", CommandsContents(model: model, query: "", filter: .all).shelf.tiles.map(\.id))
         }
+        for tile in presets + [.own("weekly"), .refused(0), .addon("imessage")] { confirm(tile, model) }
+        tellShelf("shelf.removed", model)
+        let after = self.window(SettingsView(model: model, page: .commands, assistant: AssistantModel()))
+        _ = settled(after)
+        tellOffers("removed", model, after)
+        close(after)
+        for tile in presets { addBack(tile, model) }
     }
 
     static func shelf() {

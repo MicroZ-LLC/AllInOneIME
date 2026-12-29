@@ -30,3 +30,25 @@ struct AskBeforeUnloadedGoes: ViewModifier {
         }
     }
 }
+
+struct AskBeforePresetGoes: ViewModifier {
+    @ObservedObject var model: SettingsModel
+    @Binding var removing: ResolvedPreset?
+
+    func body(content: Content) -> some View {
+        content.background {
+            Color.clear.confirmationDialog(tr("移除这个命令？", "Remove this command?"),
+                                           isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+                Button(tr("移除", "Remove"), role: .destructive) {
+                    if let removing { model.store.setPresetDeleted(removing.preset, true) }
+                    removing = nil
+                }
+            } message: {
+                if let removing {
+                    let name = model.config.commandPrefix + removing.name
+                    Text(tr("\(name) 不再出现在命令列表里；随时可以在这里加回来。", "\(name) leaves the command list; you can add it back here at any time."))
+                }
+            }
+        }
+    }
+}

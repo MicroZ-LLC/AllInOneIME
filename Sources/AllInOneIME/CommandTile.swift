@@ -2,23 +2,12 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import SwiftUI
 
-struct TileAction {
-    var title: String
-    var run: () -> Void
-
-    static func remove(asks: Bool, _ run: @escaping () -> Void) -> TileAction {
-        TileAction(title: asks ? tr("移除…", "Remove…") : tr("移除", "Remove"), run: run)
-    }
-
-    static func addBack(_ run: @escaping () -> Void) -> TileAction { TileAction(title: tr("加回来", "Add Back"), run: run) }
-}
-
 struct CommandTile: View {
     let look: CommandTileLook
     let isChosen: Bool
     let focused: Bool
     let compact: Bool
-    let action: TileAction?
+    let remove: (() -> Void)?
     let choose: () -> Void
     @State private var pointedAt = false
 
@@ -33,9 +22,11 @@ struct CommandTile: View {
             .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
                 .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
             .accessibilityAddTraits(isChosen ? .isSelected : [])
-            .accessibilityActions { if let action { Button(action.title, action: action.run) } }
+            .accessibilityActions { if let remove { Button(tr("移除…", "Remove…"), action: remove) } }
             .overlay(alignment: .top) {
-                if pointedAt, let action { TileActionPill(action: action).padding(.top, topPadding + iconSize - TileActionPill.height * 0.75) }
+                if pointedAt, let remove {
+                    TileTrash(remove: remove).offset(x: -iconSize / 2 + 1, y: max(0, topPadding - TileTrash.size / 2 + 1))
+                }
             }
             .onHover { pointedAt = $0 }
     }
@@ -58,22 +49,22 @@ struct CommandTile: View {
     }
 }
 
-private struct TileActionPill: View {
-    static let height: CGFloat = 20
+private struct TileTrash: View {
+    static let size: CGFloat = 20
 
-    let action: TileAction
+    let remove: () -> Void
 
     var body: some View {
-        Button(action: action.run) {
-            Text(action.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                .foregroundStyle(Color.settings { $0 ? .init(hex: 0x17181F) : .init(hex: 0xFFFFFF) })
-                .padding(.horizontal, 9).frame(height: Self.height)
-                .background(Color.settings { $0 ? .init(hex: 0xF4F3FA) : .init(hex: 0x2B2C3A) }, in: Capsule())
-                .contentShape(Capsule())
+        Button(action: remove) {
+            Image(systemName: "trash.fill").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white)
+                .frame(width: Self.size, height: Self.size)
+                .background(Color(.sRGB, red: 0.84, green: 0.2, blue: 0.17), in: Circle())
+                .overlay(Circle().strokeBorder(Color.settingsBase, lineWidth: 1.5).padding(-1.5))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+        .help(tr("移除…", "Remove…"))
         .accessibilityHidden(true)
     }
 }

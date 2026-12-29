@@ -3172,6 +3172,53 @@
         }
       }
     },
+    "%@ leaves the command list; you can add it back here at any time." : {
+      "comment" : "%@ 不再出现在命令列表里；随时可以在这里加回来。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verschwindet aus der Befehlsliste; du kannst es hier jederzeit wieder hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ desaparece de la lista de comandos; puedes volver a añadirlo aquí cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ disparaît de la liste des commandes ; vous pouvez la rajouter ici à tout moment."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はコマンドの一覧から消えます。いつでもここから追加し直せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 명령 목록에서 사라집니다. 언제든지 여기서 다시 추가할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sai da lista de comandos; você pode adicioná-lo aqui de novo quando quiser."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不再出現在指令列表裡；隨時可以在這裡加回來。"
+          }
+        }
+      }
+    },
     "%@ leaves the command list; you can install it here again at any time." : {
       "comment" : "%@ 不再出现在命令列表里；随时可以在这里装回来。",
       "localizations" : {

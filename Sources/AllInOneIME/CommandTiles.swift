@@ -27,7 +27,7 @@ struct CommandTiles: View {
     let focused: Bool
     let compact: Bool
     var spot: SettingsSpot?
-    let action: (CommandShelf.Tile) -> TileAction?
+    let remove: (CommandShelf.Tile) -> (() -> Void)?
     let choose: (CommandShelf.Tile) -> Void
 
     private static let headingHeight: CGFloat = 28, spacing: CGFloat = 8
@@ -78,7 +78,7 @@ struct CommandTiles: View {
     }
 
     private func view(of tile: CommandShelf.Tile) -> some View {
-        CommandTile(look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, action: action(tile)) { choose(tile) }
+        CommandTile(look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, remove: remove(tile)) { choose(tile) }
             .id(tile.id)
     }
 }

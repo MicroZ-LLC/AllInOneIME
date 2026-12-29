@@ -242,7 +242,7 @@ keys, and it is at the top of the page, with where it sends your text, its versi
 - Installed, you try it right there: type after its name and see the result. Nothing is inserted anywhere. A plugin that
   uses no network answers as you type; one that does runs only when you press ⏎; an AI one asks before the text goes to
   your AI provider; a link one only says which page it would open.
-- **Update** shows when there is a newer version; nothing updates by itself. **Remove…**, there or on the tile when you point at it, asks first, and the plugin's
+- **Update** shows when there is a newer version; nothing updates by itself. **Remove…**, or the red trash can on the tile you point at, asks first, and the plugin's
   folder goes to the Trash. A plugin that didn't load can be removed too. **Settings** has its preferences and the switches of its suggestions.
 
 The search field finds every command there, by name, `@name` and what they

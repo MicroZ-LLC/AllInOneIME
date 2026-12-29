@@ -6,6 +6,7 @@ struct BuiltinStage: View {
     let command: Command
     let compact: Bool
     let actions: CommandActions
+    let remove: (() -> Void)?
 
     var body: some View {
         let preset = BuiltinText.preset(of: command, in: model)
@@ -34,9 +35,9 @@ struct BuiltinStage: View {
             StageMainButton(label, of: title, action: open)
         }
         if command == .translate { Button(tr("语言…", "Languages…"), action: actions.languages) }
-        if let preset {
-            Button(tr("移除", "Remove")) { model.store.setPresetDeleted(preset.preset, true) }
-                .disabled(!model.canSave).accessibilityLabel(tr("移除", "Remove") + " " + title)
+        if preset != nil {
+            Button(tr("移除…", "Remove…")) { remove?() }
+                .disabled(remove == nil).accessibilityLabel(tr("移除…", "Remove…") + " " + title)
         }
     }
 }

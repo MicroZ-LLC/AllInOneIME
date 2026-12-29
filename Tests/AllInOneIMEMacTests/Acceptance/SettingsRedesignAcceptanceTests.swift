@@ -231,34 +231,61 @@ struct SettingsRedesignAcceptanceTests {
     }
 
     @Test(arguments: ["shelf", "installed"], Names.languages)
-    func onlyATileThatCanBeRemovedOffersItAndSaysWhetherItAsksFirst(_ place: String, _ language: String) throws {
-        let remove = Words("Remove", "移除").text(language), asks = Words("Remove…", "移除…").text(language)
+    func onlyATileThatCanBeRemovedOffersItAndAlwaysWithAQuestion(_ place: String, _ language: String) throws {
+        let remove = Words("Remove…", "移除…").text(language)
         for heading in 0...2 {
             for tile in try Self.texts("offers.\(place).\(heading)", language).map(Self.fields) {
-                let id = tile[0], wanted = heading > 0 || id == "add" ? [] : [id.hasPrefix("builtin:") ? remove : asks]
-                #expect(Array(tile.dropFirst()) == wanted, "\(id) offers \(tile.dropFirst())")
+                let wanted = heading > 0 || tile[0] == "add" ? [] : [remove]
+                #expect(Array(tile.dropFirst()) == wanted, "\(tile[0]) offers \(tile.dropFirst())")
             }
         }
     }
 
-    @Test(arguments: ["builtin:translate", "builtin:improve"], Names.languages)
-    func translateAndImproveGoAtOnceStayInTheirPlaceAndComeBack(_ tile: String, _ language: String) throws {
-        let remove = Words("Remove", "移除").text(language), addBack = Words("Add Back", "加回来").text(language)
-        let heading = Self.removable.text(language), states = try Self.texts("atOnce.\(tile)", language).map(Self.fields)
-        let wanted = [[remove, "false", "false", heading], [addBack, "true", "false", heading], [remove, "false", "false", heading]]
-        #expect(states == wanted, "what it offers, whether it is removed, whether it asked, its heading")
-    }
-
-    static let asking: [(id: String, name: String)] = [
+    static let presets: [(id: String, name: String)] = [("builtin:translate", "@translate"), ("builtin:improve", "@improve")]
+    static let asking: [(id: String, name: String)] = presets + [
         ("own:weekly", "@weekly"), ("refused:0", "@broken"), ("plugin:define", "@define"), ("addon:imessage", "@imessage"),
         ("unloaded:broken-plugin", "broken-plugin"),
     ]
 
     @Test(arguments: asking, Names.languages)
-    func theOthersAskBeforeTheyGo(_ tile: (id: String, name: String), _ language: String) throws {
+    func pressingATileOnlyChoosesIt(_ tile: (id: String, name: String), _ language: String) throws {
+        #expect(try Self.texts("pressed.\(tile.id)", language) == ["true", "false", "false"], "\(tile.id): chosen, asked, removed")
+    }
+
+    @Test(arguments: asking, Names.languages)
+    func everyTileAsksBeforeItGoes(_ tile: (id: String, name: String), _ language: String) throws {
         let question = try Self.texts("asks.\(tile.id)", language)
         #expect(question.contains { $0.contains(tile.name) } && question.contains(Words("Remove", "移除").text(language)), "\(tile.id): \(question)")
-        #expect(try Self.texts("asks.\(tile.id).after", language).contains(tile.id), "\(tile.id) went before the question was answered")
+        #expect(try Self.texts("asks.\(tile.id).gone", language) == ["false", "false"], "\(tile.id) went while it asked, or without a yes")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func theQuestionOfTranslateAndImproveSaysThatTheyCanBeAddedBack(_ tile: (id: String, name: String), _ language: String) throws {
+        for place in ["asks", "asks.top"] {
+            let question = try Self.texts("\(place).\(tile.id)", language), back = Words("back", "加回来").text(language)
+            #expect(question.contains { $0.contains(tile.name) && $0.contains(back) }, "\(place): \(question)")
+        }
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func theButtonAtTheTopAsksForTranslateAndImproveToo(_ tile: (id: String, name: String), _ language: String) throws {
+        #expect(try Self.texts("asks.top.\(tile.id)", language).contains(Words("Remove", "移除").text(language)))
+        #expect(try Self.texts("asks.top.\(tile.id).gone", language) == ["false", "false"], "\(tile.id) went while it asked, or without a yes")
+    }
+
+    @Test(arguments: ["builtin:translate", "builtin:improve", "own:weekly", "refused:0", "addon:imessage"], Names.languages)
+    func onceConfirmedItGoes(_ tile: String, _ language: String) throws {
+        let question = try Self.texts("confirmed.\(tile)", language)
+        #expect(try Self.texts("confirmed.\(tile).gone", language) == ["true"], "\(tile) is still there after: \(question)")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func removedTranslateAndImproveStayInTheirPlaceOfferNothingAndComeBackFromTheTop(_ tile: (id: String, name: String), _ language: String) throws {
+        let removable = try Self.texts("shelf.removed.0", language)
+        #expect(removable.first == Self.removable.text(language) && removable.contains(tile.id), "\(removable)")
+        let offers = try Self.texts("offers.removed.0", language).map(Self.fields).filter { $0[0] == tile.id }
+        #expect(offers == [[tile.id]], "\(offers)")
+        #expect(try Self.texts("addedBack.\(tile.id)", language) == ["true", "false"], "Add Back at the top, still removed")
     }
 
     @Test(arguments: Names.languages)

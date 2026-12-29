@@ -27,12 +27,12 @@ The result shows only there. Nothing is inserted. A plugin that uses AI asks you
 ## Remove a command
 
 1. Look under **Can be removed**.
-2. Point at the tile. **Remove…** shows on it.
-3. Click it, then **Remove**.
+2. Point at the tile. A small red trash can shows at its corner.
+3. Click the trash can, then **Remove**. Clicking the tile itself only shows the command.
 
 You can also choose the tile and click **Remove…** at the top.
 
-A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again. **Translate** and **Polish** go at once: point at the tile again and click **Add Back** to have them back.
+A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again. **Translate** and **Polish** stay in the list, dimmed: choose one and click **Add Back** to have it back.
 
 ## What the page shows
 
