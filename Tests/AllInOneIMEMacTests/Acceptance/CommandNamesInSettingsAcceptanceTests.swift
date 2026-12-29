@@ -15,7 +15,7 @@ struct CommandNamesInSettingsAcceptanceTests {
                         "builtin:agent", "builtin:note", "builtin:reply", "builtin:tasks", "builtin:js", "own:weekly", "own:lunch", "own:tickets",
                         "refused:0", "add"].map { "tile." + $0 }
     static let commands = ["commands.list", "commands.search"] + tiles
-    static let questions = ["own", "suggestions", "refused", "plugin", "addon", "ai"].map { "question." + $0 }
+    static let questions = ["own", "suggestions", "refused", "plugin", "addon", "builtin", "ai"].map { "question." + $0 }
     static let places = pages + searches + commands + questions + ["editor", "editor.examples", "review"]
     static let open = ["agent", "notes", "privacy", "common", "aiCommands", "advanced", "about", "week", "commands", "scripts"]
     static let namesNoCommand = ["notes"]

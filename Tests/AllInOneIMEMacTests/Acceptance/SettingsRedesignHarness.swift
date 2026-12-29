@@ -138,11 +138,177 @@ extension NamesChild {
         }
     }
 
+    static func tellShelf(_ place: String, _ model: SettingsModel) {
+        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
+            inOrder("\(place).\(index)", [section.heading.title] + section.tiles.map(\.id))
+        }
+    }
+
+    static func tileNodes(_ tile: CommandShelf.Tile, _ model: SettingsModel, among shown: [NSObject]) -> [NSObject] {
+        let look = CommandsContents(model: model, query: "", filter: .all).look(tile), comma = language == "en" ? ", " : "，"
+        let start = [look.title, look.nameBelow].filter { !$0.isEmpty }.joined(separator: comma)
+        return shown.filter { node in
+            guard role(node) == .button, let label = words(node).first(where: { !$0.isEmpty }) else { return false }
+            return label == start || label.hasPrefix(start + comma)
+        }
+    }
+
+    static func customActions(_ node: NSObject) -> [NSAccessibilityCustomAction] {
+        (ax(node, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []
+    }
+
+    static func tellOffers(_ place: String, _ model: SettingsModel, _ window: NSWindow) {
+        let shown = nodes([window])
+        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
+            inOrder("offers.\(place).\(index)", section.tiles.map { tile -> String in
+                let found = tileNodes(tile, model, among: shown)
+                let names = found.isEmpty ? ["not drawn"] : found.flatMap(customActions).map { $0.name }
+                return ([tile.id] + names).joined(separator: "\u{1F}")
+            })
+        }
+    }
+
+    static func act(_ name: String, on tile: CommandShelf.Tile, _ model: SettingsModel, _ window: NSWindow) -> Bool {
+        let actions = tileNodes(tile, model, among: nodes([window])).flatMap(customActions)
+        guard let action = actions.first(where: { $0.name == name }) else { return false }
+        if let handler = action.handler { return handler() }
+        guard let target = action.target as? NSObject, let selector = action.selector else { return false }
+        _ = target.perform(selector, with: action)
+        return true
+    }
+
+    static func isGone(_ tile: CommandShelf.Tile, _ model: SettingsModel) -> Bool {
+        if case let .builtin(name) = tile {
+            return Command.builtins.first { $0.name == name }.flatMap { BuiltinText.preset(of: $0, in: model) }?.deleted == true
+        }
+        let sections = CommandsContents(model: model, query: "", filter: .all).shelf.sections
+        return !sections.contains { $0.heading == .removable && $0.tiles.contains(tile) }
+    }
+
+    static func chooseByPressing(_ tiles: [CommandShelf.Tile], _ model: SettingsModel, _ window: NSWindow) {
+        for tile in tiles {
+            let before = Set(NSApp.windows.map { ObjectIdentifier($0) })
+            for node in tileNodes(tile, model, among: nodes([window])).prefix(1) { _ = node.perform(NSSelectorFromString("accessibilityPerformPress")) }
+            pump(0.5)
+            let asked = window.attachedSheet != nil || NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) }
+            inOrder("pressed.\(tile.id)", ["\(model.commandsPlace.picked(searching: false) == tile)", "\(asked)", "\(isGone(tile, model))"])
+        }
+    }
+
+    static func askThenCancel(_ place: String, _ tile: CommandShelf.Tile, _ model: SettingsModel, asking: (NSWindow) -> Bool) {
+        var gone: [Bool] = []
+        question(place, "Remove…", SettingsView(model: model, page: .commands, assistant: AssistantModel()), asking: asking, answering: { _ in
+            gone.append(isGone(tile, model))
+        })
+        gone.append(isGone(tile, model))
+        inOrder("\(place).gone", gone.map { "\($0)" })
+    }
+
+    static func confirm(_ tile: CommandShelf.Tile, _ model: SettingsModel) {
+        let (ask, remove) = language == "en" ? ("Remove…", "Remove") : ("移除…", "移除")
+        let view = SettingsView(model: model, page: .commands, assistant: AssistantModel())
+        question("confirmed.\(tile.id)", ask, view, asking: { act(ask, on: tile, model, $0) }, answering: { sheet in
+            _ = button(remove, in: sheet)?.perform(NSSelectorFromString("accessibilityPerformPress"))
+            let deadline = Date().addingTimeInterval(5)
+            while !isGone(tile, model), Date() < deadline { pump() }
+        })
+        inOrder("confirmed.\(tile.id).gone", ["\(isGone(tile, model))"])
+    }
+
+    static func addBack(_ tile: CommandShelf.Tile, _ model: SettingsModel) {
+        model.commandsPlace.land(on: tile)
+        let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
+        _ = settled(window)
+        let found = button(language == "en" ? "Add Back" : "加回来", in: window)
+        _ = found?.perform(NSSelectorFromString("accessibilityPerformPress"))
+        pump(0.5)
+        inOrder("addedBack.\(tile.id)", ["\(found != nil)", "\(isGone(tile, model))"])
+        close(window)
+    }
+
+    static func removals() {
+        let model = model { $0.setAddon("imessage", installed: true) }, remove = language == "en" ? "Remove…" : "移除…"
+        let presets: [CommandShelf.Tile] = [.builtin("translate"), .builtin("improve")]
+        let others: [CommandShelf.Tile] = [.own("weekly"), .refused(0), .plugin("define"), .addon("imessage"), .unloaded("broken-plugin")]
+        tellShelf("shelf.installed", model)
+        let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
+        _ = settled(window)
+        tellOffers("installed", model, window)
+        chooseByPressing(presets + others, model, window)
+        close(window)
+        for tile in presets + others { askThenCancel("asks.\(tile.id)", tile, model) { act(remove, on: tile, model, $0) } }
+        for tile in presets {
+            model.commandsPlace.land(on: tile)
+            askThenCancel("asks.top.\(tile.id)", tile, model) { pressButton(remove, in: $0) }
+        }
+        for tile in presets + [.own("weekly"), .refused(0), .addon("imessage")] { confirm(tile, model) }
+        tellShelf("shelf.removed", model)
+        let after = self.window(SettingsView(model: model, page: .commands, assistant: AssistantModel()))
+        _ = settled(after)
+        tellOffers("removed", model, after)
+        close(after)
+        for tile in presets { addBack(tile, model) }
+    }
+
+    static func pressButton(_ label: String, in window: NSWindow) -> Bool {
+        guard let button = button(label, in: window) else { return false }
+        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+        return true
+    }
+
+    static func removeInTheEditor(_ tile: CommandShelf.Tile, confirms: Bool, _ model: SettingsModel) {
+        let (edit, remove) = language == "en" ? ("Edit…", "Remove") : ("编辑…", "移除")
+        let place = "editor.\(tile.id).\(confirms ? "confirmed" : "cancelled")"
+        var steps: [Bool] = []
+        model.route = SettingsRoute()
+        model.commandsPlace.land(on: tile)
+        question(place, remove, SettingsView(model: model, page: .commands, assistant: AssistantModel()), asking: { shown in
+            let before = texts(shown)
+            guard pressButton(edit, in: shown) else { return false }
+            _ = settled(shown, after: before)
+            let pressed = pressButton(remove, in: shown)
+            steps.append(isGone(tile, model))
+            return pressed
+        }, answering: { sheet in
+            steps.append(isGone(tile, model))
+            steps.append((confirms ? [remove] : ["Cancel", "取消"]).contains { pressButton($0, in: sheet) })
+            pump(1)
+        })
+        steps.append(isGone(tile, model))
+        inOrder("\(place).steps", steps.map { "\($0)" })
+    }
+
+    static func removalsInTheEditor() {
+        for tile in [CommandShelf.Tile.builtin("translate"), .builtin("improve")] {
+            let model = model()
+            for confirms in [false, true] { removeInTheEditor(tile, confirms: confirms, model) }
+        }
+    }
+
+    static func removalsWhileInstalling() {
+        let model = model(), remove = language == "en" ? "Remove…" : "移除…"
+        let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
+        for busy in ["calculator", "rates", "broken-plugin", nil] as [String?] {
+            let place = "installing.\(busy ?? "none")"
+            model.installingPlugin = busy
+            pump(0.3)
+            _ = settled(window)
+            tellOffers(place, model, window)
+            for name in ["calculator", "define"] {
+                model.commandsPlace.land(on: .plugin(name))
+                pump(0.3)
+                _ = settled(window)
+                let enabled = button(remove, in: window).map { "\(ax($0, "isAccessibilityEnabled") as? Bool == true)" }
+                inOrder("\(place).top.\(name)", [enabled ?? "no button"])
+            }
+        }
+        close(window)
+    }
+
     static func shelf() {
         let model = model { $0.setAddon("imessage", installed: false) }
-        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
-            inOrder("shelf.\(index)", [section.heading.title] + section.tiles.map(\.id))
-        }
+        tellShelf("shelf", model)
+        inOrder("shelf.builtins", Command.included.map { CommandShelf.Tile.builtin($0.name).id })
         for query in ["translate", "lunch", "calculator", "rates"] {
             inOrder("shelf.found.\(query)", CommandsContents(model: model, query: query, filter: .all).shelf.tiles.map(\.id))
         }
@@ -151,6 +317,7 @@ extension NamesChild {
         let tabs = everything(window).compactMap(role).filter { [.radioGroup, .tabGroup, .radioButton].contains($0) }
         let segments = (window.contentView.map(views) ?? []).filter { $0 is NSSegmentedControl }
         emit("tabs.\(language)", "\(tabs.count + segments.count)")
+        tellOffers("shelf", model, window)
         close(window)
         CommandsShown.forImage = CommandsShown(query: "bookmarks")
         look("commands.scripts", SettingsView(model: model, page: .commands, assistant: AssistantModel()))
@@ -189,6 +356,9 @@ extension NamesChild {
         timed("helpBubbles", helpBubbles)
         timed("promises", promises)
         timed("shelf", shelf)
+        timed("removals", removals)
+        timed("removalsInTheEditor", removalsInTheEditor)
+        timed("removalsWhileInstalling", removalsWhileInstalling)
         timed("links", links)
         timed("foundRows", foundRowsOnTheirPages)
         timed("foundHeadings", foundHeadings)

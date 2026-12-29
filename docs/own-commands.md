@@ -2,7 +2,7 @@
 
 # Your own commands
 
-In Settings → Commands, at the end of "Yours", click "Add Command…": give it a name and choose what it does (an AI
+In Settings → Commands, at the end of "Can be removed", click "Add Command…": give it a name and choose what it does (an AI
 instruction, a program, a program in Terminal, a web page, a text to insert, or suggestions from a program as you type), or start from an example (Start from an Example → `@py` runs a line of Python with your `python3`, as the built-in `@py` did). Your commands come after the built-in
 ones; names are English letters only and can't be a built-in command's; they work from the next sentence.
 They're kept in `customCommands` in the config file (`~/.config/allinoneime/config.json`), which you can also edit:
@@ -93,8 +93,8 @@ fi
 - Rows, keys, the rows you picked first, the list's cache (`~/Library/Caches/AllInOneIME/suggestions/`, readable only by
   you, deleted with the command), back-off and pause are a plugin's. It's yours: no switch to turn on, it's on while it
   exists; the **Suggestions** switch (Settings → Commands → Scripts, Sources and Suggestions, the input menu) applies. The editor shows
-  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → My
-  Commands.
+  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands →
+  Can be removed.
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
   have it (a script extension of that name stays left out, as before).
 - Custom commands sync through iCloud as they do; a program missing on another Mac is that source's error there. One
@@ -235,15 +235,15 @@ The config keeps them as `extensionSources`; the repository layout is in [docs/e
 Plugins are ready-made `@` commands for things not everyone needs, like `@stock AAPL 600519 700` for stock quotes.
 Installed, they work like any command.
 
-Settings → Commands shows them all: the installed ones under "Yours", the others under "Available". Click one, or move with the arrow
+Settings → Commands shows them all: the installed ones under "Can be removed", the others under "Available". Click one, or move with the arrow
 keys, and it is at the top of the page, with where it sends your text, its version and its author:
 
 - Not installed, it plays a short demo; nothing is sent. **Install** starts at once.
 - Installed, you try it right there: type after its name and see the result. Nothing is inserted anywhere. A plugin that
   uses no network answers as you type; one that does runs only when you press ⏎; an AI one asks before the text goes to
   your AI provider; a link one only says which page it would open.
-- **Update** shows when there is a newer version; nothing updates by itself. **Remove…** asks first, and the plugin's
-  folder goes to the Trash. **Settings** has its preferences and the switches of its suggestions.
+- **Update** shows when there is a newer version; nothing updates by itself. **Remove…**, or the red trash can on the tile you point at, asks first, and the plugin's
+  folder goes to the Trash. A plugin that didn't load can be removed too. **Settings** has its preferences and the switches of its suggestions.
 
 The search field finds every command there, by name, `@name` and what they
 do. The library is fetched only when you click Browse Library…, Refresh Library or Retry; the installed plugins work without it. A

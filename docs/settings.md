@@ -43,8 +43,9 @@ Settings has five pages in the sidebar, in this order, and opens on Typing:
   the base URL, MCP servers and Test Connection. While the AI in use has a problem, these are on the AI page too. Autocomplete always uses
   AllInOneIME Cloud, whichever card is chosen; its switch is on Typing. Searching for "Choose the AI" or another AI's
   name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do.
-- **Commands**: every command in one list. **Yours** has the built-in commands, your own and the installed plugins (see
-  [Plugins](own-commands.md#plugins)), with "Add Command…" last; **Available** has the plugins you can install. The command you
+- **Commands**: every command in one list. **Can be removed** has your own, the installed plugins (see
+  [Plugins](own-commands.md#plugins)), `@translate` and `@improve`, with "Add Command…" last; point at one and a red trash can shows at its corner, which asks before it removes.
+  **Built in, can't be removed** has the other built-in commands; **Available** has the plugins you can install. The command you
   choose is at the top with an example and what you can do with it. Edit… opens an AI command's prompt on **AI commands**, which
   also has Translate to (`@translate`'s languages); Settings… opens `@question`'s conversations, the agent `@agent` hands to
   (and "On this Mac" when it isn't installed, or is your own command) or where `@note` saves. **Scripts, Sources and

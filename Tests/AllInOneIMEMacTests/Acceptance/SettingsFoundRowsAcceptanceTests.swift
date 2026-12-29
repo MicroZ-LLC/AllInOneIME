@@ -63,8 +63,9 @@ struct SettingsFoundRowsAcceptanceTests {
         for row in page.rows { try Self.onlyRings(row.spot, of: page, at: "opened.\(row.spot)", language) }
     }
 
-    static let yours = Words("Yours", "已有"), available = Words("Available", "可以安装")
-    static let commands = Page(name: "heading", rows: [("yours", yours), ("available", available)])
+    static let removable = Words("Can be removed", "可以移除"), available = Words("Available", "可以安装")
+    static let commands = Page(name: "heading", rows: [("removable", removable), ("available", available)],
+                               others: [Words("Built in, can't be removed", "自带，不能移除")])
 
     static func result(_ place: String, _ language: String) throws -> [String] {
         #expect(try list("heading.\(place).before.edges", language).isEmpty, "\(place): a ring before the result was chosen")
@@ -77,20 +78,20 @@ struct SettingsFoundRowsAcceptanceTests {
     func pluginLibraryRingsTheHeadingOfWhatCanBeInstalled(_ size: String, _ language: String) throws {
         _ = try Self.result("library.\(size)", language)
         try Self.onlyRings("available", of: Self.commands, at: "library.\(size)", language)
-        try Self.onlyRings("yours", of: Self.commands, at: "library.\(size).own", language)
+        try Self.onlyRings("removable", of: Self.commands, at: "library.\(size).own", language)
         try Self.onlyRings("available", of: Self.commands, at: "library.\(size).again", language)
     }
 
     @Test(arguments: ["tall", "small"], Names.languages)
-    func myCommandsRingsTheHeadingOfYours(_ size: String, _ language: String) throws {
+    func myCommandsRingsTheHeadingOfWhatCanBeRemoved(_ size: String, _ language: String) throws {
         _ = try Self.result("own.\(size)", language)
-        try Self.onlyRings("yours", of: Self.commands, at: "own.\(size)", language)
+        try Self.onlyRings("removable", of: Self.commands, at: "own.\(size)", language)
     }
 
     @Test(arguments: ["tall", "small"], Names.languages)
     func pluginLibraryRingsTheFirstHeadingWhenNothingCanBeInstalled(_ size: String, _ language: String) throws {
         let page = try Self.result("nothing.\(size)", language)
         #expect(!page.contains(Self.available.text(language)), "something can be installed: \(page)")
-        try Self.onlyRings("yours", of: Self.commands, at: "nothing.\(size)", language)
+        try Self.onlyRings("removable", of: Self.commands, at: "nothing.\(size)", language)
     }
 }

@@ -24,19 +24,23 @@ You want a new `@` command, or want to remove one you do not use.
 
 The result shows only there. Nothing is inserted. A plugin that uses AI asks you before it runs. A plugin that opens a web page only says what it would open.
 
-## Remove a plugin
+## Remove a command
 
-1. Choose the installed plugin.
-2. Click **Remove…**, then **Remove**.
+1. Look under **Can be removed**.
+2. Point at the tile. A small red trash can shows at its corner.
+3. Click the trash can, then **Remove**. Clicking the tile itself only shows the command.
 
-A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again.
+You can also choose the tile and click **Remove…** at the top.
+
+A plugin's folder goes to the Trash, so you can put it back. A plugin that did not load can be removed the same way. `@imessage` leaves the command list, and you can install it here again. **Translate** and **Polish** stay in the list, dimmed: choose one and click **Add Back** to have it back.
 
 ## What the page shows
 
-- **Yours**: commands that come with AllInOneIME, plugins you installed and commands you made. **Add Command…** is the last one.
+- **Can be removed**: plugins you installed, commands you made, **Translate** and **Polish**. **Add Command…** is the last one.
+- **Built in, can't be removed**: the other commands that come with AllInOneIME.
 - **Available**: plugins you can install.
 
-The search box looks in both.
+The search box looks in all of them.
 
 ## Plugins that work offline
 
