@@ -89,9 +89,8 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
   - Exchange rates: after you type an amount with a currency (`300 USD`), the day's table of all rates is downloaded from
     `open.er-api.com` (ExchangeRate-API), once a day at most; after a failure it tries again after an hour at the earliest.
     The request is the same for everybody: neither the amount nor the currency is in it. As with any website, the service sees your IP address. The table is kept in
-    `~/Library/Application Support/AllInOneIME/currency-rates.json`. If you
-    never turned Autocomplete on, or turned it off, nothing is downloaded. If it was on and you signed out, its switch shows
-    off, but the answers worked out on this Mac, and this download, go on.
+    `~/Library/Application Support/AllInOneIME/currency-rates.json`. While
+    Autocomplete's switch shows off, signed out included, nothing is downloaded.
   - The email you signed in to AllInOneIME with is kept in the input method's own preferences on this Mac, so that
     `my email is` can give it. Signing out removes it. If you signed in before this version, it is asked of AllInOneIME Cloud
     the first time you type such words, so the answer may come only the next time.

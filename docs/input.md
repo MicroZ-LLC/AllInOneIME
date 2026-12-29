@@ -155,7 +155,8 @@ until you turn it off (`autocomplete` in the config).
 
 With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same violet, and takes
 the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked and nothing
-you typed is sent. Only the exchange rates come from the network. It runs in the same places as Autocomplete, only at the
+you typed is sent. Two things come from the network: the exchange rates, and, if you signed in before this
+version, your email, asked once of AllInOneIME Cloud. It runs in the same places as Autocomplete, only at the
 end of the line.
 
 | You type | Violet text |
