@@ -35,21 +35,28 @@ extension SettingsModel {
         }
     }
 
-    func uninstall(_ plugin: InstalledPlugin) {
+    func uninstall(_ plugin: InstalledPlugin) { uninstall(named: plugin.name) { try PluginStore.uninstall(plugin) } }
+
+    func uninstall(_ skipped: PluginStore.Skipped) {
+        let folder = pluginsFolder
+        uninstall(named: skipped.folder) { try PluginStore.uninstall(skipped, from: folder) }
+    }
+
+    private func uninstall(named name: String, _ trash: @escaping @Sendable () throws -> Void) {
         guard persists else { return }
         Task { [weak self] in
-            let error = await Self.trash(plugin)
+            let error = await Self.problem(in: trash)
             guard let self else { return }
             self.pluginError = error
-            if error == nil, self.config.forgetPlugin(plugin.name) { self.save() }
+            if error == nil, self.config.forgetPlugin(name) { self.save() }
             await self.reloadPlugins()
             LivePlugins.rescan { SuggestionsShared.settingsChanged() }
         }
     }
 
-    private nonisolated static func trash(_ plugin: InstalledPlugin) async -> String? {
+    private nonisolated static func problem(in trash: @Sendable () throws -> Void) async -> String? {
         do {
-            try PluginStore.uninstall(plugin)
+            try trash()
             return nil
         } catch {
             return tr("无法删除插件：", "Couldn't remove the plugin: ") + error.localizedDescription

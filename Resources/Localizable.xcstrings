@@ -15622,6 +15622,59 @@
         }
       }
     },
+    "commands.fixed" : {
+      "comment" : "自带，不能移除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integriert, nicht entfernbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built in, can't be removed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluidos, no se pueden quitar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intégrées, ne peuvent pas être retirées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内蔵（削除できません）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 제공, 제거할 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluídos, não podem ser removidos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內建，不能移除"
+          }
+        }
+      }
+    },
     "commands.mine" : {
       "comment" : "我的命令",
       "localizations" : {
@@ -15675,55 +15728,55 @@
         }
       }
     },
-    "commands.yours" : {
-      "comment" : "已有",
+    "commands.removable" : {
+      "comment" : "可以移除",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine"
+            "value" : "Entfernbar"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yours"
+            "value" : "Can be removed"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tuyos"
+            "value" : "Se pueden quitar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les vôtres"
+            "value" : "Peuvent être retirées"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使えるコマンド"
+            "value" : "削除できるコマンド"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 명령"
+            "value" : "제거할 수 있음"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seus"
+            "value" : "Podem ser removidos"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已有"
+            "value" : "可以移除"
           }
         }
       }

@@ -27,9 +27,8 @@ struct CommandTiles: View {
     let focused: Bool
     let compact: Bool
     var spot: SettingsSpot?
+    let action: (CommandShelf.Tile) -> TileAction?
     let choose: (CommandShelf.Tile) -> Void
-
-    private var tileSize: CGFloat { compact ? 40 : 48 }
 
     private static let headingHeight: CGFloat = 28, spacing: CGFloat = 8
 
@@ -55,7 +54,7 @@ struct CommandTiles: View {
 
     static func section(for spot: SettingsSpot?, in shelf: CommandShelf) -> CommandShelf.Section? {
         guard let spot, [.customCommands, .plugins].contains(spot) else { return nil }
-        let wanted: [CommandShelf.Heading] = spot == .plugins ? [.available, .plugins, .installed] : [.yours, .mine]
+        let wanted: [CommandShelf.Heading] = spot == .plugins ? [.available, .plugins, .installed] : [.removable, .mine]
         return wanted.lazy.compactMap { heading in shelf.sections.first { $0.heading == heading } }.first ?? shelf.sections.first
     }
 
@@ -79,58 +78,16 @@ struct CommandTiles: View {
     }
 
     private func view(of tile: CommandShelf.Tile) -> some View {
-        let (isChosen, look) = (tile == chosen, look(tile))
-        return Button { choose(tile) } label: {
-            VStack(spacing: compact ? 4 : 6) {
-                LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
-                    .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
-                Text(look.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .background(isChosen ? Color.settingsChosen(dark: 0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                if isChosen, focused {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.settingsAccent, lineWidth: 2)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .help([look.title, look.nameBelow, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
-        .id(tile.id)
-        .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
-            .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-}
-
-private struct TileBadge: View {
-    let badge: CommandTileLook.Badge
-
-    var body: some View {
-        switch badge {
-        case .none: EmptyView()
-        case .update: mark("arrow.up", Color.accentText)
-        case .warning: mark("exclamationmark", Color.warningText)
-        }
-    }
-
-    private func mark(_ symbol: String, _ color: Color) -> some View {
-        Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color.settingsBase)
-            .frame(width: 17, height: 17)
-            .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(Color.settingsBase, lineWidth: 1.5).padding(-1.5))
-            .offset(x: 6, y: -6)
-            .accessibilityHidden(true)
+        CommandTile(look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, action: action(tile)) { choose(tile) }
+            .id(tile.id)
     }
 }
 
 extension CommandShelf.Heading {
     var title: String {
         switch self {
-        case .yours: return tr("已有", "Yours", key: "commands.yours")
+        case .removable: return tr("可以移除", "Can be removed", key: "commands.removable")
+        case .fixed: return tr("自带，不能移除", "Built in, can't be removed", key: "commands.fixed")
         case .installed: return tr("已安装", "Installed")
         case .available: return tr("可以安装", "Available", key: "pluginLibrary.available")
         case .plugins: return CommandShelf.Tab.plugins.title
