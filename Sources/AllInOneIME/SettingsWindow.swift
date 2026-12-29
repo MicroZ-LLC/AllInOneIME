@@ -750,22 +750,6 @@ struct SettingsView: View {
         .settingsRow(.actionKey, shown: model.spot)
     }
 
-    private var switchKeyRow: some View {
-        LabeledContent {
-            Picker("", selection: $model.config.switchKey) {
-                ForEach(SwitchKey.allCases, id: \.self) { Text(UIText.name($0)).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-        } label: {
-            if let note = UIText.switchKeyHelp(model.config.switchKey) {
-                explained(SettingsSpot.switchKey.title, note)
-            } else {
-                Text(SettingsSpot.switchKey.title)
-            }
-        }
-        .settingsRow(.switchKey, shown: model.spot)
-    }
-
     @ViewBuilder var inputSection: some View {
         BlockSection {
             VStack(alignment: .leading, spacing: 8) {
@@ -791,6 +775,7 @@ struct SettingsView: View {
                 packRows
                 CodeInputRow(model: model)
                 switchKeyRow
+                TranslateAsYouTypeRow(model: model)
             }
             .disabled(!model.canSave)
         }

@@ -66,8 +66,31 @@ enum SwitchTapHarness {
                 (tapped.name, tapped.from, tapped.switches) = ("backToEnglish", .english, twice)
                 say(tapped, [SwitchPace(name: "300", app: 0.3, first: 0.16, next: 0.03)])
             case "tap-switch-unchanged": unchanged()
+            case "tap-switch-translate-mode": translateMode()
             default: exit(3)
             }
+        }
+
+        static func translateMode() {
+            TranslateModeShared.defaults = UserDefaults(suiteName: "translate-switch-\(UUID().uuidString)") ?? .standard
+            set { $0.setOrder([OutputLanguage.english, .chinese]) }
+            controller.activateServer(KeyOrder.page)
+            controller.setTranslateMode(true)
+            sayMode("turnedOn")
+            set { $0.translateAsYouType = false }
+            sayMode("switchedOff")
+            controller.setTranslateMode(true)
+            sayMode("askedWhileOff")
+            set { $0.translateAsYouType = true }
+            sayMode("switchedOnAgain")
+            controller.setTranslateMode(true)
+            sayMode("turnedOnAgain")
+        }
+
+        static func sayMode(_ name: String) {
+            OffMain.pump(0.05)
+            let mode = controller.composer.translateMode != nil
+            OffMain.say(name, "\(TranslateModeShared.state.isOn) \(mode) \(MenuBarIcon.shared.translating)")
         }
 
         static func set(_ change: (inout Config) -> Void) {
