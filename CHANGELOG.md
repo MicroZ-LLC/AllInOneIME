@@ -2,6 +2,28 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## 0.8.1 (2026-12-29)
+
+**New:** Lock the keyboard for cleaning right from the magic key, see at a glance which commands you can remove, and sign out of AllInOneIME Cloud even when it can't be reached. Files left over from an update no longer take up space.
+
+### Added
+
+- Lock the keyboard from the magic key too: press it, type `lock keyboard` or `clean keyboard` and press ⏎. `lock` is
+  enough; `clean` or `keyboard` alone doesn't lock.
+
+### Changed
+
+- Settings → Commands puts the commands you can remove (plugins, your own, `@translate`, `@improve`) apart from the
+  built-in ones you can't. Point at one and a small red trash can shows at its corner; it asks before anything is
+  removed, now for `@translate` and `@improve` too. A plugin that didn't load can be removed there as well.
+
+### Fixed
+
+- You can sign out of AllInOneIME Cloud also when the service can't be reached: Settings shows **Sign Out** for as long as this Mac is signed in. Before, it was missing then.
+- After an update, the installer no longer says to sign in "the first time": only a new installation does.
+- Files left over from an update (about 90 MB each) are deleted within about an hour, not only when AllInOneIME next starts.
+- Report Issue's "Recent problems" no longer lists places in the app's code from a crash whose version of the app isn't known.
+
 ## 0.8.0 (2026-12-28)
 
 **New:** Ask Claude Code for something in Slack and the answer comes back into the message box. Chinese typed after the magic key works as it does everywhere else, letters such as xswl are remembered, and you can lock the keyboard to clean it. Settings is simpler and the panels have a new look.
