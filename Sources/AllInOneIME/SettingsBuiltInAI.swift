@@ -41,7 +41,7 @@ extension SettingsView {
         LabeledContent(tr("账号", "Account")) {
             HStack {
                 Text(name).textSelection(.enabled)
-                Button(tr("退出", "Sign Out")) { model.signOut() }
+                Button(tr("退出", "Sign Out")) { model.signOut() }.disabled(model.accountBusy)
             }
         }
     }

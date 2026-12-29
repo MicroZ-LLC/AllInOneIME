@@ -38,6 +38,11 @@ struct SignOutOfflineTests {
         #expect(lines.contains("LATEKEY looking=true key=false signOut=0 signIn=1"), "\(lines)")
     }
 
+    @Test func theSignOutWaitsWhileASignInIsUnderWay() throws {
+        let lines = try lines()
+        #expect(lines.contains("UNDERWAY during=false after=true key=true"), "\(lines)")
+    }
+
     @Test func aLateAnswerForTheEarlierSignInDoesntReplaceTheNewOne() throws {
         let lines = try lines()
         for answer in ["unreachable", "answered"] {
@@ -250,10 +255,26 @@ struct SignOutOfflineTests {
                 window.close()
             }
 
+            static func signOutWorks(_ window: NSWindow) -> Bool {
+                buttons(window, signOut).contains { read($0, "accessibilityEnabled") as? Bool == true }
+            }
+
+            static func underWay(_ model: SettingsModel) {
+                let window = begin(model, reachable: false)
+                model.signIn(.email)
+                pump(0.5)
+                let during = signOutWorks(window)
+                SignInPage.end(.cancelled)
+                pump(0.5)
+                say("UNDERWAY during=\(during) after=\(signOutWorks(window)) key=\(hasKey)")
+                window.close()
+            }
+
             static func signInAgain(_ model: SettingsModel) {
                 URLProtocol.unregisterClass(CloudWire.self)
                 SignInPage.standIn()
                 URLProtocol.registerClass(CloudWire.self)
+                underWay(model)
                 for (answer, reachable) in [("unreachable", false), ("answered", true)] {
                     let window = begin(model, reachable: reachable, delay: 3), opened = SignInPage.opened
                     let asked = CloudWire.now.asked == 1 && model.account == nil && model.accountError == nil
