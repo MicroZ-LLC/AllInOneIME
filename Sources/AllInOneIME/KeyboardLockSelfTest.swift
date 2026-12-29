@@ -27,10 +27,12 @@ extension SelfTest {
             magicKey(controller, field)
             type(typed, controller, field)
             let named = controller.composer.oneAtRows.first == .command(.lockKeyboard)
-            for _ in 0..<returns {
-                guard locks == 0 else { break }
+            for _ in 1..<returns {
                 _ = enter(controller, field)
+                let lockedEarly = pump(timeout: 0.3) { locks > 0 }
+                guard !lockedEarly, controller.composer.oneAt?.text == typed else { return false }
             }
+            _ = enter(controller, field)
             return named && pump(timeout: 2) { locks == 1 } && field.inserted.joined().isEmpty && controller.preedit.isEmpty
         }
         check(ask("lock keyboard", in: .english), "\(t)lock keyboard ⏎ locks, nothing goes in (\(locks), \(field.inserted))")
