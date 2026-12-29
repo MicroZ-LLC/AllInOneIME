@@ -174,18 +174,7 @@ end of the line.
 | `days until Christmas`, `离春节还有`, `离6月1日还有` | The days left |
 | `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
 
-An answer goes in one of two ways:
-
-| | `3+5=` | `5 miles` |
-|---|---|---|
-| **Tab** | `8`, in the place of `3+5=` | `5 miles (8 km)` |
-| **⇧Tab** | `3+5=8` | `8 km`, in the place of `5 miles` |
-
-- An arrow in the violet text (`→ 8`) says that Tab will replace. Only sums and a bare `我的邮箱` do. The email after
-  `my email is`, the link, the days left and the amount in capitals are only added, and ⇧Tab there is the app's.
-- Only the expression is replaced, never the words before it, and one ⌘Z brings it back where the app undoes our changes
-  as one.
-- Where the app doesn't tell where its text is (WeChat), there is no arrow: Tab adds, and ⇧Tab is the app's.
+- Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
 - **Rates** are by [ExchangeRate-API](https://www.exchangerate-api.com). The table is downloaded when you type an amount
   with a currency, once a day at most (after a failure, again after an hour at the earliest), and is kept on this Mac. A table older than seven days is not used. Bank and card
   rates differ.

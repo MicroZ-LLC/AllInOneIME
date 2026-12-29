@@ -136,13 +136,8 @@ not used again. Settings → Privacy → Learned… lists it; Forget lets it try
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
 
-Answers in violet (`3+5=`, `300 USD`) show in the same apps. Whether one can go in the place of what you typed:
-
-| App | State | Notes |
-|---|---|---|
-| Browsers, Electron apps (Slack, Discord, Notion …) | By design | Tab replaces a sum; ⇧Tab replaces a unit, currency, date, time, portion or duration. Not tested on screen yet. |
-| TextEdit, Notes, Mail and other apps with the Mac's own text field | By design | As above, but macOS 15 and later answers sums there itself. |
-| WeChat, other fields that do not tell where their text is | No | Tab adds the answer after what you typed. ⇧Tab is the app's. |
+Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. The new
+kinds are not tested on screen yet.
 
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 

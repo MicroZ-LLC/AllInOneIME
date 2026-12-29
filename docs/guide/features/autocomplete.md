@@ -26,12 +26,7 @@ Type one of these at the end of a line, then press `Tab` to put the violet answe
 - `15% of 230`, `30% off 200` and `480 split 3 ways` give the result.
 - `9am to 5pm` gives how long that is. `days until Christmas` gives the days left.
 
-### In its place, or after it
-
-- `→ 8` means `Tab` puts `8` in the place of `3+5=`.
-- Without the arrow, `Tab` adds it: `5 miles` becomes `5 miles (8 km)`.
-- `⇧Tab` does the other one: `3+5=8`, or only `8 km`. The email, the link and the days left can only be added.
-- WeChat does not tell where the text is, so there `Tab` always adds.
+`Tab` always adds the answer after what you typed: `3+5=8`, `5 miles (8 km)`.
 
 ## Turn a promise into a reminder
 
