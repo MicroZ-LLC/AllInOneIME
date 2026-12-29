@@ -25,18 +25,19 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     private let taken: Set<String>
     private let place: Install
     private var allowed: Set<String> = []
-    private var latest: ScriptDraft?
+    private var lastReady: ScriptMaker.Ready?
     private var making: ScriptMaker.Work?
     private var task: Task<Void, Never>?
 
     init(editing: MadeScripts.Made? = nil, provider: Provider, maker: ScriptMaker, taken: Set<String>, place: @escaping Install) {
         (self.editing, self.provider, self.maker, self.taken, self.place) = (editing, provider, maker, taken, place)
-        latest = editing?.draft
         (wish, typed, wanted) = (editing?.idea.wish ?? "", editing?.idea.typed ?? "", editing?.idea.wanted ?? "")
     }
 
     private var idea: ScriptIdea { ScriptIdea(wish: wish, typed: typed, wanted: wanted) }
+    private var latest: ScriptDraft? { lastReady?.draft ?? editing?.draft }
     private var isChange: Bool { latest != nil }
+    private var resting: Phase { lastReady.map(Phase.ready) ?? .asking }
 
     var canAsk: Bool {
         isChange ? !change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : idea.problem != .empty
@@ -61,16 +62,15 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         start(work, step: .trying) { [maker] in try await maker.proceed(with: draft, work, progress: $0) }
     }
 
-    func startOver() {
-        stop()
-        latest = editing?.draft
-        phase = .asking
+    func refuse() {
+        guard case .network = phase else { return }
+        phase = resting
     }
 
     func stop() {
         task?.cancel()
         task = nil
-        if case .working = phase { phase = .asking }
+        if case .working = phase { phase = resting }
     }
 
     func install(then done: @escaping @MainActor (InstalledPlugin) -> Void) {
@@ -97,16 +97,15 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         task?.cancel()
         making = work
         problem = nil
-        let before = phase
         phase = .working(step)
         task = Task { [weak self] in
             do {
-                let outcome = try await make { step in await self?.show(step) }
+                let outcome = try await make { [weak self] step in await self?.show(step) }
                 try Task.checkCancellation()
                 self?.finished(outcome)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.failed(error, before: before)
+                self?.failed(error)
             }
         }
     }
@@ -120,15 +119,15 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         switch outcome {
         case let .needsNetwork(draft): phase = .network(draft)
         case let .ready(ready):
-            latest = ready.draft
+            lastReady = ready
             change = ""
             phase = .ready(ready)
         }
     }
 
-    private func failed(_ error: Error, before: Phase) {
+    private func failed(_ error: Error) {
         problem = UIText.describe(error)
-        if case .ready = before { phase = before } else { phase = .asking }
+        phase = resting
     }
 
     private nonisolated static func placed(_ place: @Sendable () throws -> InstalledPlugin) async

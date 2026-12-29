@@ -21,7 +21,7 @@ struct ScriptMakerSheet: View {
         }
         .padding(20)
         .frame(width: 480)
-        .frame(minHeight: 340)
+        .frame(minHeight: 260)
         .onDisappear { maker.stop() }
     }
 
@@ -42,16 +42,18 @@ struct ScriptMakerSheet: View {
                 field(tr("我会打", "I type"), text: $maker.typed, prompt: tr("周三下午3点", "wed 3pm"), lines: 1...3)
                 field(tr("想得到", "I get"), text: $maker.wanted, prompt: "2027-01-06 15:00", lines: 1...3)
             }
-            note(tr("这几句会发给\(UIText.name(maker.provider))来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
-                    "These go to \(UIText.name(maker.provider)) to write the script. Once written, it runs on this Mac without AI."))
+            note(tr("这几句会发给 \(service) 来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
+                    "These go to \(service) to write the script. Once written, it runs on this Mac without AI."))
         }
     }
+
+    private var service: String { maker.provider == .hosted ? maker.provider.displayName : UIText.name(maker.provider) }
 
     private var changeForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             changeField
-            note(tr("这句话、原来的例子和脚本会发给\(UIText.name(maker.provider))。",
-                    "This, your first example and the script go to \(UIText.name(maker.provider))."))
+            note(tr("这句话、原来的例子和脚本会发给 \(service)。",
+                    "This, your first example and the script go to \(service)."))
         }
     }
 
@@ -65,7 +67,10 @@ struct ScriptMakerSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.subheadline.weight(.medium))
             TextField(title, text: text, prompt: Text(prompt), axis: .vertical)
-                .lineLimit(lines).textFieldStyle(.roundedBorder).labelsHidden()
+                .lineLimit(lines).textFieldStyle(.plain).labelsHidden()
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.separator))
         }
     }
 
@@ -172,7 +177,7 @@ struct ScriptMakerSheet: View {
             case .working:
                 cancel(tr("停下", "Stop")) { maker.stop() }
             case .network:
-                cancel(tr("不允许", "Don't Allow")) { maker.startOver() }
+                cancel(tr("不允许", "Don't Allow")) { maker.refuse() }
                 main(tr("允许并试一次", "Allow and Try It")) { maker.allow() }
             case .ready, .installing:
                 cancel(tr("取消", "Cancel")) { dismiss() }

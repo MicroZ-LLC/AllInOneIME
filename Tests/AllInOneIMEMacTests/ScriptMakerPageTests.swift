@@ -28,6 +28,7 @@ struct ScriptMakerPageTests {
     @Test func aFailedChangeKeepsTheVersionThatWorked() throws {
         let lines = try lines()
         #expect(lines.contains("CHANGE ready=true change=true problem=No email"), "\(lines)")
+        #expect(lines.contains("KEPT stopped=true refused=true"), "\(lines)")
         #expect(lines.last == "DONE", "\(lines)")
     }
 
@@ -86,7 +87,7 @@ struct ScriptMakerPageTests {
                 model.ask()
                 pump(0.5)
                 if case let .network(draft) = model.phase { say("NETWORK hosts=\(draft.hosts.joined()) runs=\(log.count("runs"))") }
-                model.startOver()
+                model.refuse()
                 pump(0.2)
                 say("REFUSED asking=\(model.phase == .asking) runs=\(log.count("runs"))")
                 model.ask()
@@ -113,6 +114,19 @@ struct ScriptMakerPageTests {
                 model.ask()
                 pump(0.5)
                 say("CHANGE ready=\(ready(model) != nil) change=\(!model.change.isEmpty) problem=\(model.problem ?? "nil")")
+
+                model = Self.model(ScriptLog(), [.success(answer()), .success(answer(hosts: "\"api.example.com\""))])
+                model.ask()
+                pump(0.5)
+                model.change = "Look it up"
+                model.ask()
+                model.stop()
+                pump(0.3)
+                let stopped = ready(model) != nil
+                model.ask()
+                pump(0.5)
+                model.refuse()
+                say("KEPT stopped=\(stopped) refused=\(ready(model)?.draft.hosts.isEmpty == true)")
             }
         }
         """#

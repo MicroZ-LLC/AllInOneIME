@@ -38181,7 +38181,7 @@
       }
     },
     "These go to %@ to write the script. Once written, it runs on this Mac without AI." : {
-      "comment" : "这几句会发给%@来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
+      "comment" : "这几句会发给 %@ 来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38222,7 +38222,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這幾句會發給%@來寫指令碼。寫好後在這台 Mac 上執行，不再用 AI。"
+            "value" : "這幾句會發給 %@ 來寫指令碼。寫好後在這台 Mac 上執行，不再用 AI。"
           }
         }
       }
@@ -38886,7 +38886,7 @@
       }
     },
     "This, your first example and the script go to %@." : {
-      "comment" : "这句话、原来的例子和脚本会发给%@。",
+      "comment" : "这句话、原来的例子和脚本会发给 %@。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38927,7 +38927,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這句話、原來的例子和指令碼會發給%@。"
+            "value" : "這句話、原來的例子和指令碼會發給 %@。"
           }
         }
       }
