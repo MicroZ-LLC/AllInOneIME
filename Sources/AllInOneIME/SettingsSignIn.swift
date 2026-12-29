@@ -83,10 +83,10 @@ extension SettingsModel {
             try HostedAccount.signOut()
             account = nil
             accountError = nil
+            cloudAccountChanged()
         } catch {
             accountError = UIText.describe(error)
         }
-        cloudAccountChanged()
     }
 
     func setAutocomplete(_ on: Bool) {

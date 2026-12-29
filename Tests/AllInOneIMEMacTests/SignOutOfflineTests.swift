@@ -33,6 +33,12 @@ struct SignOutOfflineTests {
         #expect(lines.contains("NOBODY signOut=0 signIn=1"), "\(lines)")
     }
 
+    @Test(arguments: ["cloud", "autocomplete"])
+    func aSignOutTheKeychainRefusesSaysSoAndStaysSignedIn(_ place: String) throws {
+        let lines = try lines()
+        #expect(lines.contains("REFUSED \(place) pressed=true key=true account=true signOut=1 signIn=0 before=false error=true"), "\(lines)")
+    }
+
     static let childSource = #"""
         import AllInOneIMECore
         import AppKit
@@ -148,6 +154,18 @@ struct SignOutOfflineTests {
                 text.map { nodes(window).flatMap(words).contains($0) } ?? false
             }
 
+            static func refused(_ model: SettingsModel, _ place: String, cloud: Bool) {
+                let window = begin(model, cloud: cloud, reachable: true), keychain = APIKeys.keychain
+                let before = model.accountError != nil
+                APIKeys.keychain.delete = { _ in .failed(-25293) }
+                let pressed = press(window)
+                pump(1)
+                say("REFUSED \(place) pressed=\(pressed) key=\(hasKey) account=\(model.account != nil) \(counts(window)) "
+                    + "before=\(before) error=\(shows(window, model.accountError))")
+                APIKeys.keychain = keychain
+                window.close()
+            }
+
             static func run(_ model: SettingsModel) {
                 _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
                 URLProtocol.registerClass(CloudWire.self)
@@ -168,6 +186,7 @@ struct SignOutOfflineTests {
                     say("MEANWHILE \(answer) asked=\(asked) key=\(hasKey) account=\(model.account != nil) error=\(model.accountError != nil) \(counts(window))")
                     window.close()
                 }
+                for (place, cloud) in [("cloud", true), ("autocomplete", false)] { refused(model, place, cloud: cloud) }
                 var window = begin(model, reachable: true)
                 say("REACHABLE email=\(shows(window, "someone@example.com")) \(counts(window))")
                 window.close()
