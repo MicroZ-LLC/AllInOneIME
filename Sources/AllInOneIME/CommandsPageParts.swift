@@ -33,6 +33,7 @@ struct CommandsProblems: View {
                 Button(tr("重试", "Retry")) { model.refreshLibrary() }.disabled(model.libraryBusy)
             }
         }
+        if let error = model.saveError { Text(error).foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true) }
         if let error = model.pluginError { Text(error).foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true) }
     }
 }

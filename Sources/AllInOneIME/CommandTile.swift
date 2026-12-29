@@ -25,7 +25,11 @@ struct CommandTile: View {
             .accessibilityActions { if let remove { Button(tr("移除…", "Remove…"), action: remove) } }
             .overlay(alignment: .top) {
                 if pointedAt, let remove {
-                    TileTrash(remove: remove).offset(x: -iconSize / 2 + 1, y: max(0, topPadding - TileTrash.size / 2 + 1))
+                    TileTrash {
+                        pointedAt = false
+                        remove()
+                    }
+                    .offset(x: -iconSize / 2 + 1, y: max(0, topPadding - TileTrash.size / 2 + 1))
                 }
             }
             .onHover { pointedAt = $0 }

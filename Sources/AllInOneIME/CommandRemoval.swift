@@ -34,6 +34,7 @@ struct AskBeforeUnloadedGoes: ViewModifier {
 struct AskBeforePresetGoes: ViewModifier {
     @ObservedObject var model: SettingsModel
     @Binding var removing: ResolvedPreset?
+    var gone: () -> Void = {}
 
     func body(content: Content) -> some View {
         content.background {
@@ -42,6 +43,7 @@ struct AskBeforePresetGoes: ViewModifier {
                 Button(tr("移除", "Remove"), role: .destructive) {
                     if let removing { model.store.setPresetDeleted(removing.preset, true) }
                     removing = nil
+                    gone()
                 }
             } message: {
                 if let removing {

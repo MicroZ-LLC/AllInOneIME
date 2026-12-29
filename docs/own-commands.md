@@ -93,8 +93,8 @@ fi
 - Rows, keys, the rows you picked first, the list's cache (`~/Library/Caches/AllInOneIME/suggestions/`, readable only by
   you, deleted with the command), back-off and pause are a plugin's. It's yours: no switch to turn on, it's on while it
   exists; the **Suggestions** switch (Settings → Commands → Scripts, Sources and Suggestions, the input menu) applies. The editor shows
-  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → My
-  Commands.
+  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands →
+  Can be removed.
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
   have it (a script extension of that name stays left out, as before).
 - Custom commands sync through iCloud as they do; a program missing on another Mac is that source's error there. One

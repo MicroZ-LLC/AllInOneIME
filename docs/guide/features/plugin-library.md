@@ -32,7 +32,7 @@ The result shows only there. Nothing is inserted. A plugin that uses AI asks you
 
 You can also choose the tile and click **Remove…** at the top.
 
-A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again. **Translate** and **Polish** stay in the list, dimmed: choose one and click **Add Back** to have it back.
+A plugin's folder goes to the Trash, so you can put it back. A plugin that did not load can be removed the same way. `@imessage` leaves the command list, and you can install it here again. **Translate** and **Polish** stay in the list, dimmed: choose one and click **Add Back** to have it back.
 
 ## What the page shows
 

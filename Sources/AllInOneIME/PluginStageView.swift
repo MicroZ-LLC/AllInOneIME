@@ -25,7 +25,7 @@ struct PluginStageView: View {
         CommandStageFrame(icon: icon, title: item.title, name: name, compact: compact) {
             state
             if let plugin {
-                Button(tr("移除…", "Remove…")) { remove(plugin) }.disabled(!model.canSave)
+                Button(tr("移除…", "Remove…")) { remove(plugin) }.disabled(!model.canSave || model.installingPlugin == item.id)
             }
         } right: {
             right

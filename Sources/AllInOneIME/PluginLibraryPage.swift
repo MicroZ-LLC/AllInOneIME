@@ -106,7 +106,8 @@ struct PluginLibraryPage<Extensions: View>: View {
             if let addon = Addon.named(name) { AddonStage(model: model, addon: addon, compact: compact) { removingAddon = addon } }
         case let .unloaded(folder):
             ReasonStage(title: folder, name: "", reason: contents.reason(folder), compact: compact) {
-                if let remove = removal(of: .unloaded(folder), contents) { Button(tr("移除…", "Remove…"), action: remove) }
+                let remove = removal(of: .unloaded(folder), contents)
+                Button(tr("移除…", "Remove…")) { remove?() }.disabled(remove == nil)
             }
         case let .builtin(name):
             if let command = Command.builtins.first(where: { $0.name == name }) {
@@ -129,6 +130,8 @@ struct PluginLibraryPage<Extensions: View>: View {
     private func removal(of tile: CommandShelf.Tile, _ contents: CommandsContents) -> (() -> Void)? {
         guard model.canSave else { return nil }
         switch tile {
+        case let .plugin(name) where name == model.installingPlugin: return nil
+        case let .unloaded(name) where name == model.installingPlugin: return nil
         case .plugin: return contents.plugin(tile).map { plugin in { removing = plugin } }
         case let .addon(name):
             guard model.config.hasAddon(name), let addon = Addon.named(name) else { return nil }
