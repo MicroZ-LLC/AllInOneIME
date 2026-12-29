@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## Gõ `@`, rồi gõ bất cứ điều gì.
+## Bạn gõ ở đâu, AI bừng sáng ở đó.
 
 **Trong bất kỳ ứng dụng nào, gõ `@` rồi gõ thứ bạn đang có. Danh sách gợi ý việc có thể làm với nó, khả năng cao nhất xếp trước. ⏎ là xong.**
 

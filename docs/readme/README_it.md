@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## Digita `@`, poi quello che vuoi.
+## Ovunque scrivi, l'IA si accende.
 
 **In qualsiasi app, digita `@` e quello che hai. L'elenco suggerisce cosa farne, prima la cosa più probabile. ⏎ ed è fatto.**
 

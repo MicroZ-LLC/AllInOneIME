@@ -8,7 +8,7 @@
 
 # AllInOneIME
 
-## Type `@`, then anything.
+## Wherever you type, AI lights up.
 
 A macOS input method with AI in every text field.
 

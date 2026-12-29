@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## Ketik `@`, lalu apa saja.
+## Di mana pun Anda mengetik, AI menyala.
 
 **Di aplikasi apa pun, ketik `@` dan apa pun yang Anda punya. Daftarnya menyarankan apa yang bisa dilakukan dengannya, yang paling mungkin lebih dulu. ⏎ dan selesai.**
 

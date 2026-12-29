@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## Tapez `@`, puis ce que vous voulez.
+## Partout où vous écrivez, l'IA s'allume.
 
 **Dans n'importe quelle app, tapez `@` et ce que vous avez. La liste propose quoi en faire, le plus probable en premier. ⏎ et c'est fait.**
 

@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## Tippe `@`, dann irgendetwas.
+## Wo immer du tippst, leuchtet KI auf.
 
 **Tippe in jeder App `@` und was du gerade hast. Die Liste schlägt vor, was sich damit machen lässt, das Wahrscheinlichste zuerst. ⏎, und schon ist es erledigt.**
 

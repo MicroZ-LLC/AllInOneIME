@@ -10,7 +10,7 @@
 
 # AllInOneIME
 
-## `@` yazın, ardından ne isterseniz.
+## Nerede yazarsanız, yapay zekâ orada parlar.
 
 **Herhangi bir uygulamada `@` ve elinizdekini yazın. Liste onunla ne yapılacağını önerir, en olası olan en üstte. ⏎, tamamdır.**
 
