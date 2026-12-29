@@ -29,18 +29,18 @@
 
 ## Fonctionnalités
 
-- **Un seul `@` pour tout** : Calculs, apps, rappels, questions à l'IA. Aucune commande à apprendre : la liste dit ce que fera `⏎`.
-- **Écrivez vite, choisissez mieux** : `@improve` améliore, `@translate` traduit et `@reply` répond à un message. Vous pouvez aussi sélectionner un texte existant et appuyer sur la touche magique.
+- **[Complétion automatique](../input.md#autocomplete-beta-new)** : tapez simplement. `3+5=` donne `8`, `5 miles` des kilomètres, `3pm PST` l'heure chez vous, et `Tab` l'insère. Écrivez une promesse avec sa date et `Tab` en fait un rappel. Vos phrases sont complétées aussi. Connectez-vous, puis activez-la dans les Réglages.
+- **Écrivez vite, choisissez mieux** : `@improve` améliore, `@translate` traduit et `@reply` répond à un message. Vous pouvez aussi sélectionner un texte existant et taper `@`.
+- **Pour demander quelque chose, `@`** : Posez une question, ouvrez une app ou confiez une tâche à Claude Code avec `@agent`. Aucune commande à apprendre : la liste dit ce que fera `⏎`.
 - **Le chinois et l'anglais sans changer de langue** : Il permet de taper en anglais, en chinois (pinyin, shuangpin, zhuyin, wubi, quick), en français, en coréen et en hindi.
 - **[Historique du presse-papiers](../input.md#clipboard-history-new)** : ⌃V affiche le texte et les images copiés récemment et insère celui que vous choisissez.
-- **[Complétion automatique](../input.md#autocomplete-beta-new)** : La suite de la phrase s'affiche en gris après le point d'insertion, et Tab l'insère (bêta).
 - **[Vos propres commandes](../own-commands.md)** : Ajoutez des commandes dans les Réglages : une instruction IA, un programme, une page web, un texte, ou des suggestions d'un programme.
 
 ## Nouveautés de la 0.8.0
 
 - **[`@agent` dans Slack](../guide/commands/agent.md)** : Claude Code travaille en arrière-plan et remet sa réponse dans le champ de message, à vous de la lire et de l'envoyer. Dans les autres apps, cliquez sur la tâche terminée pour revenir là où vous l'avez demandée : la réponse s'affiche à côté du curseur.
-- **[Le chinois après la touche magique](../guide/features/typing-chinese.md)** se tape comme partout ailleurs, et ⏎ insère les lettres telles quelles : un mot anglais entre dans une phrase chinoise sans changer de langue. Les lettres comme `xswl` insérées avec ⏎ sont mémorisées.
-- **Du pinyin tapé par erreur en anglais** : sélectionnez les lettres, appuyez sur la touche magique, et ⏎ les convertit en chinois, sur ce Mac et sans IA.
+- **[Le chinois après `@`](../guide/features/typing-chinese.md)** se tape comme partout ailleurs, et ⏎ insère les lettres telles quelles : un mot anglais entre dans une phrase chinoise sans changer de langue. Les lettres comme `xswl` insérées avec ⏎ sont mémorisées.
+- **Du pinyin tapé par erreur en anglais** : sélectionnez les lettres, tapez `@`, et ⏎ les convertit en chinois, sur ce Mac et sans IA.
 - **[Verrouiller le clavier](../guide/features/clean-keyboard.md)** (depuis le panneau de la barre des menus) pour le nettoyer ; maintenez le cadenas à l'écran pendant 3 secondes pour le déverrouiller.
 - **[Réglages](../settings.md)** tient en cinq pages plus légères, et un petit ⓘ dit à quoi sert une fonction.
 - **Une nouvelle apparence** pour le panneau de commandes, celui de la barre des menus et les Réglages, avec un curseur qui projette une lumière douce.

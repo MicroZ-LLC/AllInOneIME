@@ -27,10 +27,11 @@ A macOS input method with AI in every text field.
 
 ## What it does
 
-- **One `@` for anything**: `@3*7+2` does the sum, `@saf` opens Safari, `@call Bob tomorrow at 3pm` adds a reminder, and [a question](https://allinoneime.com/guide/commands/question/) gets its answer. No commands to learn: the list says what `⏎` will do.
+- **[Autocomplete](https://allinoneime.com/guide/features/autocomplete/), as you type**: `3+5=` shows `8`, `5 miles` shows kilometers, `3pm PST` shows your own time, and `Tab` puts it in. Write "I'll send you the quote tomorrow at 3pm" and `Tab` adds a reminder. It finishes your sentences too. Sign in and turn on Autocomplete (Beta) in Settings.
 - **Type it rough, pick a better one**: [`@improve`](https://allinoneime.com/guide/commands/improve/) polishes, [`@translate`](https://allinoneime.com/guide/commands/translate/) translates, [`@reply`](https://allinoneime.com/guide/commands/reply/) answers a message. It works on selected text too.
+- **Type `@` to get things done**: [ask a question](https://allinoneime.com/guide/commands/question/), [open an app](https://allinoneime.com/guide/commands/open/) or [hand a task to Claude Code](https://allinoneime.com/guide/commands/agent/). No commands to learn: the list says what `⏎` will do.
 - **Chinese and English in one line**: [Chinese](https://allinoneime.com/guide/features/typing-chinese/) in Pinyin, Shuangpin, Zhuyin, Wubi or Quick; English, French, Korean and Hindi too.
-- **And also**: [clipboard history](https://allinoneime.com/guide/features/clipboard-history/), [autocomplete](https://allinoneime.com/guide/features/autocomplete/) (beta, off by default) and [commands of your own](https://allinoneime.com/guide/features/plugin-library/).
+- **And also**: [clipboard history](https://allinoneime.com/guide/features/clipboard-history/) with `⌃V`, and [commands of your own](https://allinoneime.com/guide/features/plugin-library/).
 
 `@` works at the start of a line; set a key combination such as ⌥␣ to open the list anywhere.
 
@@ -38,7 +39,7 @@ A macOS input method with AI in every text field.
 
 - `@agent` in Slack puts the result back into the message box, for you to read and send.
 - Chinese after `@` types as it does everywhere else, and `⏎` puts an English word in without switching.
-- Typed pinyin in English by mistake? Select it, press the magic key, then `⏎`.
+- Typed pinyin in English by mistake? Select it, type `@`, then press `⏎`.
 - [Lock the keyboard](https://allinoneime.com/guide/features/clean-keyboard/) from the menu bar panel while you clean it.
 - Simpler Settings, and a new look.
 

@@ -29,18 +29,18 @@
 
 ## Özellikler
 
-- **Her şey için tek bir `@`**: Hesap, uygulama açma, anımsatıcı, yapay zekâya soru. Öğrenecek komut yok: `⏎` tuşunun ne yapacağını liste söyler.
-- **Aklınıza geldiği gibi yazın, iyisini seçin**: `@improve` düzeltir, `@translate` çevirir, `@reply` bir mesajı yanıtlar. Var olan bir metni seçip sihirli tuşa da basabilirsiniz.
+- **[Otomatik tamamlama](../input.md#autocomplete-beta-new)**: yalnızca yazın. `3+5=` size `8`, `5 miles` kilometre, `3pm PST` bulunduğunuz yerin saatini verir; `Tab` ekler. Zamanıyla birlikte bir söz yazın, `Tab` onu anımsatıcıya ekler. Yarım cümleleri de tamamlar. Giriş yapıp Ayarlar'dan açın.
+- **Aklınıza geldiği gibi yazın, iyisini seçin**: `@improve` düzeltir, `@translate` çevirir, `@reply` bir mesajı yanıtlar. Var olan bir metni seçip `@` da yazabilirsiniz.
+- **Bir şey yaptırmak için `@`**: Soru sorun, uygulama açın ya da `@agent` ile Claude Code'a iş verin. Öğrenecek komut yok: `⏎` tuşunun ne yapacağını liste söyler.
 - **Çince ve İngilizce, dil değiştirmeden**: İngilizce, Çince (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Fransızca, Korece ve Hintçe yazabilirsiniz.
 - **[Pano geçmişi](../input.md#clipboard-history-new)**: ⌃V son kopyaladığınız metin ve görselleri gösterir ve seçtiğinizi ekler.
-- **[Otomatik tamamlama](../input.md#autocomplete-beta-new)**: Cümlenin geri kalanı imleçten sonra gri görünür ve Tab onu ekler (beta).
 - **[Kendi komutlarınız](../own-commands.md)**: Settings'te komut ekleyin: bir yapay zekâ talimatı, bir program, bir web sayfası, bir metin ya da bir programdan gelen öneriler.
 
 ## 0.8.0'daki yenilikler
 
 - **[Slack'te `@agent`](../guide/commands/agent.md)**: Claude Code arka planda çalışır ve yanıtını mesaj kutusuna geri koyar; siz okuyup gönderirsiniz. Diğer uygulamalarda, biten göreve tıklayınca onu istediğiniz yere dönersiniz ve yanıt imlecin yanında görünür.
-- **[Sihirli tuştan sonra Çince](../guide/features/typing-chinese.md)** her yerdeki gibi yazılır; ⏎ harfleri olduğu gibi ekler, böylece İngilizce bir sözcük dil değiştirmeden Çince cümleye girer. ⏎ ile eklediğiniz `xswl` gibi harfler hatırlanır.
-- **Yanlışlıkla İngilizce olarak yazılan pinyin**: harfleri seçin, sihirli tuşa basın, ⏎ onları Çinceye çevirir; bu Mac'te ve yapay zekâ olmadan.
+- **[`@` işaretinden sonra Çince](../guide/features/typing-chinese.md)** her yerdeki gibi yazılır; ⏎ harfleri olduğu gibi ekler, böylece İngilizce bir sözcük dil değiştirmeden Çince cümleye girer. ⏎ ile eklediğiniz `xswl` gibi harfler hatırlanır.
+- **Yanlışlıkla İngilizce olarak yazılan pinyin**: harfleri seçin, `@` yazın, ⏎ onları Çinceye çevirir; bu Mac'te ve yapay zekâ olmadan.
 - Temizlemek için **[klavyeyi kilitleyin](../guide/features/clean-keyboard.md)** (menü çubuğu panelinden); açmak için ekrandaki kilidi 3 saniye basılı tutun.
 - **[Ayarlar](../settings.md)** artık daha sade beş sayfa; küçük bir ⓘ, özelliğin ne işe yaradığını söyler.
 - Komut paneli, menü çubuğu paneli ve ayarlar için **yeni bir görünüm** ve yumuşak bir ışık saçan imleç.

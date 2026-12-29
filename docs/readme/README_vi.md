@@ -29,18 +29,18 @@
 
 ## Tính năng
 
-- **Một `@` cho mọi thứ**: Tính toán, mở ứng dụng, lời nhắc, hỏi AI. Không phải học lệnh nào: danh sách cho biết `⏎` sẽ làm gì.
-- **Gõ vội một câu, chọn câu hay hơn**: `@improve` trau chuốt, `@translate` dịch và `@reply` trả lời tin nhắn. Bạn cũng có thể chọn đoạn văn bản có sẵn rồi nhấn phím ma thuật.
+- **[Tự động hoàn thành](../input.md#autocomplete-beta-new)**: cứ gõ bình thường. `3+5=` ra `8`, `5 miles` ra kilômét, `3pm PST` ra giờ nơi bạn ở, nhấn `Tab` để chèn. Viết lời hứa kèm thời gian, `Tab` sẽ thêm lời nhắc. Câu đang viết dở cũng được gợi ý tiếp. Đăng nhập rồi bật trong phần cài đặt.
+- **Gõ vội một câu, chọn câu hay hơn**: `@improve` trau chuốt, `@translate` dịch và `@reply` trả lời tin nhắn. Bạn cũng có thể chọn đoạn văn bản có sẵn rồi gõ `@`.
+- **Muốn nhờ việc gì, gõ `@`**: Đặt câu hỏi, mở ứng dụng, hoặc giao việc cho Claude Code bằng `@agent`. Không phải học lệnh nào: danh sách cho biết `⏎` sẽ làm gì.
 - **Tiếng Trung và tiếng Anh, không cần chuyển**: Gõ được tiếng Anh, tiếng Trung (pinyin, song bính, chú âm, ngũ bút, quick), tiếng Pháp, tiếng Hàn và tiếng Hindi.
 - **[Lịch sử bảng nhớ tạm](../input.md#clipboard-history-new)**: ⌃V hiện văn bản và hình ảnh bạn vừa sao chép và chèn mục bạn chọn.
-- **[Tự động hoàn thành](../input.md#autocomplete-beta-new)**: Phần còn lại của câu hiện màu xám sau con trỏ, và Tab chèn nó vào (beta).
 - **[Lệnh của riêng bạn](../own-commands.md)**: Thêm lệnh trong phần cài đặt: chỉ dẫn cho AI, chương trình, trang web, đoạn văn bản, hoặc gợi ý từ một chương trình.
 
 ## Có gì mới trong 0.8.0
 
 - **[`@agent` trong Slack](../guide/commands/agent.md)**: Claude Code làm việc ngầm và đặt câu trả lời trở lại ô tin nhắn để bạn đọc rồi gửi. Trong các ứng dụng khác, bấm vào tác vụ đã xong để quay lại nơi bạn đã yêu cầu, câu trả lời hiện cạnh con trỏ.
-- **[Tiếng Trung sau phím ma thuật](../guide/features/typing-chinese.md)** được gõ như ở mọi nơi khác, và ⏎ chèn nguyên các chữ cái, nên một từ tiếng Anh nằm trong câu tiếng Trung mà không cần chuyển. Các chữ như `xswl` chèn bằng ⏎ sẽ được ghi nhớ.
-- **Gõ nhầm pinyin khi đang ở tiếng Anh**: chọn các chữ cái, nhấn phím ma thuật, rồi ⏎ chuyển chúng thành tiếng Trung, ngay trên máy Mac này, không dùng AI.
+- **[Tiếng Trung sau `@`](../guide/features/typing-chinese.md)** được gõ như ở mọi nơi khác, và ⏎ chèn nguyên các chữ cái, nên một từ tiếng Anh nằm trong câu tiếng Trung mà không cần chuyển. Các chữ như `xswl` chèn bằng ⏎ sẽ được ghi nhớ.
+- **Gõ nhầm pinyin khi đang ở tiếng Anh**: chọn các chữ cái, gõ `@`, rồi ⏎ chuyển chúng thành tiếng Trung, ngay trên máy Mac này, không dùng AI.
 - **[Khóa bàn phím](../guide/features/clean-keyboard.md)** (từ bảng trên thanh menu) để lau; giữ ổ khóa trên màn hình trong 3 giây để mở khóa.
 - **[Cài đặt](../settings.md)** còn năm trang gọn hơn, và một biểu tượng ⓘ nhỏ cho biết tính năng dùng để làm gì.
 - **Giao diện mới** cho bảng lệnh, bảng trên thanh menu và phần cài đặt, với con trỏ tỏa ánh sáng dịu.

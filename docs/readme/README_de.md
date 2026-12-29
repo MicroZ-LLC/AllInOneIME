@@ -29,18 +29,18 @@
 
 ## Funktionen
 
-- **Ein `@` für alles**: Rechnen, Apps öffnen, Erinnerungen, Fragen an die KI. Du musst keine Befehle lernen: Die Liste sagt, was `⏎` tut.
-- **Schnell hinschreiben, Besseres aussuchen**: `@improve` verbessert, `@translate` übersetzt und `@reply` beantwortet eine Nachricht. Oder markiere vorhandenen Text und drücke die magische Taste.
+- **[Autovervollständigen](../input.md#autocomplete-beta-new)**: einfach tippen. `3+5=` ergibt `8`, `5 miles` Kilometer, `3pm PST` deine Ortszeit, und `Tab` fügt es ein. Schreib eine Zusage mit Zeitpunkt, und `Tab` macht daraus eine Erinnerung. Auch angefangene Sätze werden ergänzt. Anmelden und in den Einstellungen einschalten.
+- **Schnell hinschreiben, Besseres aussuchen**: `@improve` verbessert, `@translate` übersetzt und `@reply` beantwortet eine Nachricht. Oder markiere vorhandenen Text und tippe `@`.
+- **Für Aufgaben: `@`**: Stell eine Frage, öffne eine App oder gib Claude Code mit `@agent` eine Aufgabe. Du musst keine Befehle lernen: Die Liste sagt, was `⏎` tut.
 - **Chinesisch und Englisch ohne Umschalten**: Du kannst Englisch, Chinesisch (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Französisch, Koreanisch und Hindi tippen.
 - **[Verlauf der Zwischenablage](../input.md#clipboard-history-new)**: ⌃V zeigt die zuletzt kopierten Texte und Bilder und fügt das gewählte ein.
-- **[Autovervollständigen](../input.md#autocomplete-beta-new)**: Der Rest des Satzes erscheint grau hinter der Schreibmarke, und Tab fügt ihn ein (Beta).
 - **[Eigene Befehle](../own-commands.md)**: Füge in den Einstellungen Befehle hinzu: eine KI-Anweisung, ein Programm, eine Webseite, einen Text oder Vorschläge aus einem Programm.
 
 ## Neu in 0.8.0
 
 - **[`@agent` in Slack](../guide/commands/agent.md)**: Claude Code arbeitet im Hintergrund und legt die Antwort zurück ins Nachrichtenfeld, damit du sie liest und sendest. In anderen Apps bringt dich ein Klick auf die fertige Aufgabe dorthin zurück, wo du gefragt hast, und die Antwort erscheint neben der Schreibmarke.
-- **[Chinesisch nach der magischen Taste](../guide/features/typing-chinese.md)** tippst du wie überall sonst, und ⏎ setzt die Buchstaben unverändert ein: So passt ein englisches Wort ohne Umschalten in einen chinesischen Satz. Buchstaben wie `xswl`, die du mit ⏎ einsetzt, werden gemerkt.
-- **Pinyin versehentlich auf Englisch getippt**: Buchstaben auswählen, magische Taste drücken, und ⏎ macht daraus Chinesisch, auf diesem Mac und ohne KI.
+- **[Chinesisch nach `@`](../guide/features/typing-chinese.md)** tippst du wie überall sonst, und ⏎ setzt die Buchstaben unverändert ein: So passt ein englisches Wort ohne Umschalten in einen chinesischen Satz. Buchstaben wie `xswl`, die du mit ⏎ einsetzt, werden gemerkt.
+- **Pinyin versehentlich auf Englisch getippt**: Buchstaben auswählen, `@` tippen, und ⏎ macht daraus Chinesisch, auf diesem Mac und ohne KI.
 - **[Tastatur sperren](../guide/features/clean-keyboard.md)** (im Menüleistenfenster), um sie zu putzen; zum Entsperren das Schloss auf dem Bildschirm 3 Sekunden gedrückt halten.
 - **[Einstellungen](../settings.md)** hat fünf übersichtlichere Seiten, und ein kleines ⓘ sagt, wozu eine Funktion da ist.
 - **Ein neues Aussehen** für Befehlsfenster, Menüleistenfenster und Einstellungen, mit einer Schreibmarke, die ein weiches Licht wirft.

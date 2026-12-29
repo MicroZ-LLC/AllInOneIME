@@ -29,18 +29,18 @@
 
 ## Fitur
 
-- **Satu `@` untuk apa saja**: Berhitung, membuka aplikasi, pengingat, bertanya ke AI. Tidak ada perintah yang perlu dihafal: daftarnya memberi tahu apa yang dilakukan `⏎`.
-- **Tulis seadanya, pilih yang lebih baik**: `@improve` memperhalus, `@translate` menerjemahkan, dan `@reply` membalas pesan. Anda juga bisa memilih teks yang sudah ada lalu menekan tombol ajaib.
+- **[Pelengkapan otomatis](../input.md#autocomplete-beta-new)**: ketik saja. `3+5=` menjadi `8`, `5 miles` menjadi kilometer, `3pm PST` menjadi waktu setempat Anda, dan `Tab` memasukkannya. Tulis janji beserta waktunya, lalu `Tab` menambahkan pengingat. Kalimat yang belum selesai juga dilengkapi. Masuk, lalu aktifkan di pengaturan.
+- **Tulis seadanya, pilih yang lebih baik**: `@improve` memperhalus, `@translate` menerjemahkan, dan `@reply` membalas pesan. Anda juga bisa memilih teks yang sudah ada lalu mengetik `@`.
+- **Untuk meminta sesuatu, `@`**: Ajukan pertanyaan, buka aplikasi, atau serahkan tugas ke Claude Code dengan `@agent`. Tidak ada perintah yang perlu dihafal: daftarnya memberi tahu apa yang dilakukan `⏎`.
 - **Bahasa Mandarin dan Inggris tanpa beralih**: Bisa mengetik bahasa Inggris, Mandarin (Pinyin, Shuangpin, Zhuyin, Wubi, Quick), Prancis, Korea, dan Hindi.
 - **[Riwayat papan klip](../input.md#clipboard-history-new)**: ⌃V menampilkan teks dan gambar yang baru Anda salin dan memasukkan yang Anda pilih.
-- **[Pelengkapan otomatis](../input.md#autocomplete-beta-new)**: Sisa kalimat tampil abu-abu setelah kursor, dan Tab memasukkannya (beta).
 - **[Perintah buatan sendiri](../own-commands.md)**: Tambahkan perintah di pengaturan: instruksi AI, program, halaman web, teks, atau saran dari program.
 
 ## Baru di 0.8.0
 
 - **[`@agent` di Slack](../guide/commands/agent.md)**: Claude Code bekerja di latar belakang dan menaruh jawabannya kembali ke kotak pesan, untuk Anda baca dan kirim. Di aplikasi lain, klik tugas yang selesai untuk kembali ke tempat Anda memintanya, dan jawabannya tampil di samping kursor.
-- **[Bahasa Mandarin setelah tombol ajaib](../guide/features/typing-chinese.md)** diketik seperti di tempat lain, dan ⏎ memasukkan huruf apa adanya, sehingga kata bahasa Inggris masuk ke kalimat Mandarin tanpa beralih. Huruf seperti `xswl` yang Anda masukkan dengan ⏎ akan diingat.
-- **Pinyin yang keliru diketik dalam bahasa Inggris**: pilih hurufnya, tekan tombol ajaib, lalu ⏎ mengubahnya menjadi aksara Mandarin, di Mac ini, tanpa AI.
+- **[Bahasa Mandarin setelah `@`](../guide/features/typing-chinese.md)** diketik seperti di tempat lain, dan ⏎ memasukkan huruf apa adanya, sehingga kata bahasa Inggris masuk ke kalimat Mandarin tanpa beralih. Huruf seperti `xswl` yang Anda masukkan dengan ⏎ akan diingat.
+- **Pinyin yang keliru diketik dalam bahasa Inggris**: pilih hurufnya, ketik `@`, lalu ⏎ mengubahnya menjadi aksara Mandarin, di Mac ini, tanpa AI.
 - **[Kunci papan ketik](../guide/features/clean-keyboard.md)** (dari panel bilah menu) untuk membersihkannya; tahan gembok di layar selama 3 detik untuk membukanya.
 - **[Pengaturan](../settings.md)** kini lima halaman yang lebih ringkas, dan ⓘ kecil menjelaskan kegunaan sebuah fitur.
 - **Tampilan baru** untuk panel perintah, panel bilah menu, dan pengaturan, dengan kursor yang memancarkan cahaya lembut.

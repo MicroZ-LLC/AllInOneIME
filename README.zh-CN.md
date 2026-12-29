@@ -27,10 +27,11 @@
 
 ## 能做什么
 
-- **一个 `@`，什么都行**：`@3*7+2` 算数，`@saf` 打开 Safari，`@明天下午3点开会` 加提醒，[直接问问题](https://allinoneime.com/guide/zh-cn/commands/question/)也行。不用记命令，列表会写明按 `⏎` 会做什么。
+- **[自动补全](https://allinoneime.com/guide/zh-cn/features/autocomplete/)，直接打就行**：打 `3+5=` 出 `8`，`5 miles` 出公里，`3pm PST` 出你这边的时间，按 `Tab` 放进去。写“我明天下午3点把报价发给你”，按 `Tab` 就加一条提醒。后半句也能帮你续上。登录后在设置里打开“续写（Beta）”就有。
 - **粗略打一句，挑一句好的**：[`@improve`](https://allinoneime.com/guide/zh-cn/commands/improve/) 润色，[`@translate`](https://allinoneime.com/guide/zh-cn/commands/translate/) 翻译，[`@reply`](https://allinoneime.com/guide/zh-cn/commands/reply/) 帮你回消息。选中已有的文字也能改。
+- **要它做事，打 `@`**：[问问题](https://allinoneime.com/guide/zh-cn/commands/question/)，[打开 App](https://allinoneime.com/guide/zh-cn/commands/open/)，或[把活交给 Claude Code](https://allinoneime.com/guide/zh-cn/commands/agent/)。不用记命令，列表会写明按 `⏎` 会做什么。
 - **中文里夹英文，不用切换**：[中文](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)支持全拼、双拼、注音、五笔和速成，还能打英文、法语、韩语和印地语。
-- **还有**：[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)、[续写](https://allinoneime.com/guide/zh-cn/features/autocomplete/)（Beta，默认关），以及[自己加的命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)。
+- **还有**：按 `⌃V` 打开[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)，也可以[自己加命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)。
 
 `@` 打在行首才有用；也可以设一个组合键，如 ⌥␣，在哪里按都能打开列表。
 
@@ -38,7 +39,7 @@
 
 - 在 Slack 里用 `@agent`，做完后结果放回消息框，由你看过再发送。
 - 在 `@` 后面打中文和平时一样；中间要打英文，按 `⏎` 就原样放进去，不用切换。
-- 忘了切中文，打成一串字母？选中它们，按魔法键，再按 `⏎` 就变成中文。
+- 忘了切中文，打成一串字母？选中它们，打 `@`，再按 `⏎` 就变成中文。
 - 想擦键盘，先从菜单栏面板[把键盘锁住](https://allinoneime.com/guide/zh-cn/features/clean-keyboard/)。
 - 设置更简单，界面换了新样子。
 
