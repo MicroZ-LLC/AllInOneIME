@@ -10,7 +10,7 @@ You keep typing the same signature, address or meeting link.
 
 ## How to use it
 
-1. In **Settings → Commands → Your Commands**, click **Add Command…** and choose **Insert text**.
+1. In **Settings → Commands → Your Commands**, click **Add Command…**, then **Fill It In Yourself…**, and choose **Insert text**.
 2. Give it a short name, such as `sig`, and write the text.
 3. At the start of a line, type `@sig` and press `⏎`.
 

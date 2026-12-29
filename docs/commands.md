@@ -48,7 +48,7 @@ A terminal inside an editor (VS Code, Cursor, JetBrains) can't be told apart fro
 It also works inside another command's sentence: `@reply the answer is @js 2n ** 100n`; put code with spaces in quotes: `@question explain @js "[1, 2, 3].map(x => x * x)"`.
 Not the other way round: the code of `@js` always runs exactly as you typed it, and commands in it don't run first.
 
-For Python, add `@py` in Settings → Commands → Add Command… → Start from an Example (it was built in before 0.7.5): your own command, which runs a line of Python with your Mac's `python3` the same way (`@py 2**100`, `@py import math; math.sqrt(2)`), inside other commands' sentences too, and isn't offered without `python3` (Xcode's command line tools have it). On an error it shows the last line Python printed, e.g. `ZeroDivisionError: division by zero`. Until you add it, `@py` is just text.
+For Python, add `@py` in Settings → Commands → Add Command… → Fill It In Yourself… → Start from an Example (it was built in before 0.7.5): your own command, which runs a line of Python with your Mac's `python3` the same way (`@py 2**100`, `@py import math; math.sqrt(2)`), inside other commands' sentences too, and isn't offered without `python3` (Xcode's command line tools have it). On an error it shows the last line Python printed, e.g. `ZeroDivisionError: division by zero`. Until you add it, `@py` is just text.
 
 ![Typing @ opens the command list; @question plus a question, then ⏎ for the answer](en/commands.png)
 

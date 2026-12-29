@@ -11,6 +11,7 @@ struct PluginStageView: View {
     let compact: Bool
     var fieldFocused: FocusState<CommandsFocus?>.Binding
     let install: () -> Void
+    let change: (MadeScripts.Made) -> Void
     let remove: (InstalledPlugin) -> Void
     @State private var settings = CommandsShown.forImage.settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,6 +26,7 @@ struct PluginStageView: View {
         CommandStageFrame(icon: icon, title: item.title, name: name, compact: compact) {
             state
             if let plugin {
+                if item.state == .local { ChangeScriptButton(plugin: plugin, change: change).disabled(!model.canSave) }
                 Button(tr("移除…", "Remove…")) { remove(plugin) }.disabled(!model.canSave || model.installingPlugin == item.id)
             }
         } right: {

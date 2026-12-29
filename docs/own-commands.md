@@ -2,7 +2,7 @@
 
 # Your own commands
 
-In Settings → Commands, at the end of "Can be removed", click "Add Command…": give it a name and choose what it does (an AI
+In Settings → Commands, at the end of "Can be removed", click "Add Command…". For a conversion, a lookup or a bit of formatting, say what you want and give one example, and the AI writes the script (see [Let AI write it](#let-ai-write-it)). For the rest, click "Fill It In Yourself…": give it a name and choose what it does (an AI
 instruction, a program, a program in Terminal, a web page, a text to insert, or suggestions from a program as you type), or start from an example (Start from an Example → `@py` runs a line of Python with your `python3`, as the built-in `@py` did). Your commands come after the built-in
 ones; names are English letters only and can't be a built-in command's; they work from the next sentence.
 They're kept in `customCommands` in the config file (`~/.config/allinoneime/config.json`), which you can also edit:
@@ -46,6 +46,20 @@ They're kept in `customCommands` in the config file (`~/.config/allinoneime/conf
 - When the program in `argv` isn't found (say, no `python3`), the command isn't offered and `@python …` is inserted as text; once it's installed, the command appears in the next text field.
 
 `run` and `terminal` run code on your Mac: only add commands you wrote and trust. They, too, run only when you press the action key, and never during secure input.
+
+## Let AI write it
+
+"Add Command…" opens with two boxes: what you want, in a sentence, and one example (what you type, what you get). "Let AI
+Write It" sends them to the AI you chose, which writes a small script. AllInOneIME runs it on your example and a few other
+inputs, and sends a wrong result back to be fixed, at most twice. You then see its name, the results and the code; nothing
+is installed until you click "Install". From then on it is a local [plugin](#plugins): it runs on this Mac, without AI.
+
+- A script that needs the network names its sites first. Until you click "Allow and Try It" it neither connects nor runs,
+  and it can reach only those sites, over https, to read.
+- To change it, choose it in Settings → Commands, click "Change…", say what to change, look at the result and click "Use
+  This Version".
+- It can convert, look up and format text. It can't send messages, control apps, read files or ask an AI.
+- Apple Intelligence can't write scripts: pick another AI provider for this.
 
 ## Suggestions from a program of your own (new)
 
