@@ -2,9 +2,17 @@
 
 # 隐私详情
 
-另有三项写在 [README 的「隐私」一节](../../README.zh-CN.md#隐私)里：用 CLI 的 `@question` 会话、中文、韩语和印地语语言包的更新
-（一次下载；中文的可能带来在这台 Mac 上运行的代码）、「本周统计」记下什么。
+打字在本地完成。只有你特意发送时（对命令按执行键），或者你打开了说明会发送文字的功能（比如续写），文字才会发出去，而且只发给为它指定的 AI 服务或网站。日志不记录输入内容。下面逐项列出发到哪里、用哪个开关关掉。
 
+- 在设置 →「AI」里选了 Claude Code、Codex、Antigravity 或 Kiro CLI 时，`@question` 和 AI 命令对话的后几轮（带着命令的提示词）发给本机的那个 CLI，用它自己的账号和服务，而不是 AI 服务：发的是现在问的问题，像发给 AI 服务时一样隐藏敏感信息，问 AllInOneIME 本身的问题时还有使用指南的几段。每个对话在会话里都是新的，记录留在那个 CLI 那里（它自己的会话历史，CLI 能给会话起名的就叫 AllInOneIME）；一个对话的内容不会带到下一个。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页）：不能读、列出或改动这台 Mac 上的文件，不能运行命令，也不能用那个 CLI 的扩展、插件或别的 agent；MCP 服务器只用你在设置 →「AI」→「模型和连接」里勾上的，而且只用它们的只读工具（搜索、读取）：这种工具发给它服务器的内容（一次搜索、要读的页面）去往那个服务器去的地方，和在 CLI 里直接用时一样；问题里有不是你打的文字时一个都不给。这时会话照样能打开网页：网页或工具结果里如果带着指令，可能让它把工具读到的内容放进它打开的网址里，同时给了这两样的任何 agent 都是这样。为了显示勾上的服务器有几个只读工具，设置 →「AI」→「模型和连接」自己会向它要工具列表（只发 `initialize` 和 `tools/list`），在你勾上时和每次打开这一页时：本机程序形式的服务器为此启动一下再关掉，远程的服务器会收到这两个请求，带着 CLI 配置里给它的请求头（比如登录令牌），且拒绝跨协议、跨主机或跨端口的重定向；你打的任何内容都不会带上。问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别人的地址：这时会话只能打开你自己打的网址，一个都没打就关掉网页工具（对粘贴或听写进来的文字运行的 AI 命令，它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算）。Claude Code 只能打开那些网址所在的网站；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具（Antigravity 的钩子在该模式下也会拒绝包括网页搜索在内的所有工具）。在终端里接着聊（⌘⏎）时，就是你自己设置的那个 CLI：一个普通的交互式会话，用你自己的规则、设置、权限提示、工具和 MCP 服务器，不再是只读网页的会话。各个 CLI 登没登录，只由设置 →「AI」在选了 CLI 或打开选项时检查。没有设置更快的 AI 时（见上），改写和翻译也发给它，并各自使用独立的脱敏表，避免无关 `@question` 会话里隐藏的敏感信息被还原到其他应用。
+- 语言包的更新（中文 0.7.7 起，韩语和印地语 0.7.9 起）：装了其中任何一个时，输入法启动约 30 秒后，以及每次检查更新时，AllInOneIME 会请求
+  https://languages.allinoneime.com/packs.json 和它的签名 `packs.json.sig`（签过名的语言包列表）；列表里有给这个版本用的
+  新版、而你又装了那个语言包时，就自动从列表给的地址下载，在我们自己的网站（https://allinoneime.com/download/）或 GitHub release 上，连不上那个 release 或者太慢时自动改从我们自己的网站下载（中文约 35 MB，另外两个几 KB），不用你点，核对签名和 SHA-256 后在后台装上。这些请求
+  只带系统默认的 User-Agent（App 的名字和构建号、macOS 网络库和 Darwin 的版本），此外不带你的任何东西：不带安装 ID，不带你打的字，
+  也不带你的设置。关掉「自动检查更新」（设置 →「通用」→「软件更新」）就不再请求；你移除了的语言包也不会再下载。中文语言包（1.1.0 起）带着
+  雾凇拼音的 Lua 脚本，它们在输入法里以你的用户权限运行（能读写你的文件）：掌握语言包签名密钥的人可以借此把代码送到这台 Mac
+  上，不用你点。
+- 本周统计（设置 →「通用」→「本周」、`@stats`、菜单栏面板里的卡片）只记次数和命令名，不记你打的字。按天记：每次执行的指令（名字、是我的命令、内置还是插件、有没有用到 AI）、在哪些 App 里用的（bundle ID 加盐后的散列；只显示有几个 App），从剪贴板历史粘贴的次数，以及用输入法打了多少字（只是一个数字，从不记打的是哪些字），保留最近 8 个自然周，存在 `~/Library/Application Support/AllInOneIME/usage.json`（只有你的用户能读），不在 config.json 里。你删掉或改名的自己的命令，名字就从里面去掉（次数留着，不带名字；那时还在等回答的不再算）。盐是随机的，不在这个文件里：存在输入法自己的钥匙串项里，只在这台 Mac 上，不同步（丢了就新生成一个，这周的 App 数从那时重新算；钥匙串存不下或读不出盐时，直到输入法重新启动都不再算 App，之前算过的照样留着）。读不了的 usage.json 会改名留在旁边（`usage.json.unreadable-<日期>`），不会被覆盖。安全输入时、以及 AllInOneIME 认得出的密码框里什么都不算。从不记你打的字、命令后面的内容或粘贴了什么，也不记比「哪一天」更细的时间。只留在这台 Mac 上：不同步（也不通过 iCloud），不上传。图片只去你复制或保存到的地方。设置 →「隐私」→「学到的内容…」里列着它，在那里「忘掉」或「全部忘掉」会删掉统计（连同留在旁边的）和盐，还在等回答的指令回答来了也不再算。
 - 问题里粘贴的截图（在 `@question`、一个 @ 或追问里按 ⌃V，新）在本机识别；认出的文字随问题发出，图片本身缩小后（长边最多 1568 像素）
   只发给你选的、能看图的 AI（Claude API、Gemini、OpenAI 官方 API、Bedrock 上的 Claude 和 Nova 模型，或回答提问的 CLI）。
   AllInOneIME 不保存、不记日志；隐藏敏感信息替换掉了内容时不发图片。回答提问的 CLI 会像保存问题一样，把图片留在它自己的会话记录里。
@@ -92,3 +100,23 @@
   `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`；黑话库同步时，它最近的几份内容存在旁边的 `jargon-base.json`
   里（只有你的用户能读），用来合并两台 Mac 的列表。
 - 日志不记录输入内容。macOS 对所有第三方输入法都会提示"开发者能获取你输入的内容"，这是系统的通用提示。
+
+## 各样东西存在哪里
+
+API 密钥、令牌和密码在钥匙串里。其余的：
+
+| 位置 | 内容 |
+|---|---|
+| `~/.config/allinoneime/config.json` | 设置，从不放密钥或密码 |
+| `~/.config/allinoneime/jargon.txt`、`plugins/`、`extensions/` | 黑话库、装好的插件、你的脚本扩展 |
+| `~/Library/Application Support/AllInOneIME/LanguagePacks/`、`CodingPacks/` | 下载的语言包和代码包 |
+| `~/Library/Application Support/AllInOneIME/Rime` | Rime 用户目录：拼音学到的词、个人词库的副本。你自己的 `*.custom.yaml` 也放这里，放好后在输入法菜单里点「重新部署词库」。重装不会动它 |
+| `~/Library/Application Support/AllInOneIME/recent-questions.json` | 最近 5 个 `@question` 和答案 |
+| `~/Library/Application Support/AllInOneIME/clipboard-history.json`、`clipboard-history-images/` | 剪贴板历史 |
+| `~/Library/Application Support/AllInOneIME/learned.json` | 输入法学到的：每个 App 从哪种输入开始、选过的建议等 |
+| `~/Library/Application Support/AllInOneIME/usage.json` | 本周统计 |
+| `~/Library/Application Support/AllInOneIME/claude-session`、`codex-session`、`antigravity-session`、`kiro-session` | `@question` 在那个 CLI 里自己的会话用的文件夹 |
+| `~/Library/Application Support/AllInOneIME/Sources/` | 扩展来源的克隆，记着每个的地址和提交 |
+| `~/Library/Application Support/AllInOneIME/iCloudSync/` | 这台 Mac 通过 iCloud 同步过什么（只有打开同步才有） |
+| `~/Library/Caches/AllInOneIME` | 缓存：建议来源的列表、脚本扩展最后的状态行、成功连接过的 AI 服务地址 |
+| `~/Library/Logs/AllInOneIME` | 日志：Rime 的，以及记录更新过程的 `update.log` |

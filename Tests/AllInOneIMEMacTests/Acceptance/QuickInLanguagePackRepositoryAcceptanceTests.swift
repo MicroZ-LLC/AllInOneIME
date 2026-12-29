@@ -497,31 +497,35 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         #expect(tableSaysPack, "THIRD_PARTY_NOTICES.md says the Cangjie table (\(Self.cangjieTable)) is in the pack")
     }
 
-    @Test func theReadmesNoLongerSayTheAppCarriesQuick() throws {
-        let english = try read("README.md").components(separatedBy: "\n").filter { $0.hasPrefix("- **Quick (Sucheng)**") }
-        try #require(english.count == 1, "README.md's paragraph on Quick")
+    @Test func theDocsNoLongerSayTheAppCarriesQuick() throws {
+        let english = try read("docs/typing-chinese.md").components(separatedBy: "\n").filter { $0.hasPrefix("- **Quick (Sucheng)**") }
+        try #require(english.count == 1, "docs/typing-chinese.md's paragraph on Quick")
         let englishSaysApp = english[0].contains("the app carries")
         let englishSaysPack = english[0].contains("Chinese pack") || english[0].contains("Chinese language pack")
-        #expect(!englishSaysApp, "README.md still says the app carries Quick's data (\"the app carries\")")
-        #expect(englishSaysPack, "README.md: Quick's data comes with the Chinese pack")
+        #expect(!englishSaysApp, "docs/typing-chinese.md still says the app carries Quick's data (\"the app carries\")")
+        #expect(englishSaysPack, "docs/typing-chinese.md: Quick's data comes with the Chinese pack")
+        let readmeSaysApp = try read("README.md").components(separatedBy: "\n").contains { $0.contains("Quick") && $0.contains("the app carries") }
+        #expect(!readmeSaysApp, "README.md still says the app carries Quick's data (\"the app carries\")")
 
-        let chinese = try read("README.zh-CN.md").components(separatedBy: "\n").filter { $0.hasPrefix("- **速成**") }
-        try #require(chinese.count == 1, "README.zh-CN.md's paragraph on Quick")
+        let chinese = try read("docs/zh-CN/typing-chinese.md").components(separatedBy: "\n").filter { $0.hasPrefix("- **速成**") }
+        try #require(chinese.count == 1, "docs/zh-CN/typing-chinese.md's paragraph on Quick")
         let chineseSaysApp = chinese[0].contains("随 App 一起带着")
         let chineseSaysPack = chinese[0].contains("中文语言包")
-        #expect(!chineseSaysApp, "README.zh-CN.md still says the app carries Quick's data (\"随 App 一起带着\")")
-        #expect(chineseSaysPack, "README.zh-CN.md: Quick's data comes with the Chinese pack (中文语言包)")
+        #expect(!chineseSaysApp, "docs/zh-CN/typing-chinese.md still says the app carries Quick's data (\"随 App 一起带着\")")
+        #expect(chineseSaysPack, "docs/zh-CN/typing-chinese.md: Quick's data comes with the Chinese pack (中文语言包)")
+        let chineseReadmeSaysApp = try read("README.zh-CN.md").components(separatedBy: "\n").contains { $0.contains("速成") && $0.contains("随 App 一起带着") }
+        #expect(!chineseReadmeSaysApp, "README.zh-CN.md still says the app carries Quick's data (\"随 App 一起带着\")")
     }
 
     @Test func theReleaseChecklistPublishesTheNewPack() throws {
-        let readme = try read("README.md")
-        let start = try #require(readme.range(of: "Releasing a version"), "README.md's release checklist")
-        let rest = readme[start.upperBound...]
+        let page = try read("docs/releasing.md")
+        let start = try #require(page.range(of: "Releasing a version"), "docs/releasing.md's release checklist")
+        let rest = page[start.upperBound...]
         let end = rest.range(of: "\n#")?.lowerBound ?? rest.endIndex
         let checklist = rest[..<end]
         for step in ["MicroZ-LLC/AllInOneIME-languages", LanguagePack.chinesePinyin.id, "packs.json", "`PACK_VERSION`", "`PACK_SHA256`"] {
             let named = checklist.contains(step)
-            #expect(named, "README.md's release checklist (\"Releasing a version\") doesn't name \(step)")
+            #expect(named, "docs/releasing.md's release checklist (\"Releasing a version\") doesn't name \(step)")
         }
     }
 }

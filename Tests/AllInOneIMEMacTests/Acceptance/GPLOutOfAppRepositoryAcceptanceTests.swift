@@ -217,17 +217,21 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
         #expect(rows.isEmpty, "THIRD_PARTY_NOTICES.md's table still says rime-ice's \"Lua scripts in the app\"")
     }
 
-    @Test func theReadmesSayWhatThePackCarriesAndThatItUpdatesItself() throws {
-        let english = try read("README.md")
-        let neverCode = english.contains("A pack is data only (dictionaries, tables and schemas, never code)")
-        let onlyWhenAsked = english.contains("A newer version of a pack is downloaded only when you ask")
-        #expect(!neverCode, "README.md still says a pack is data only, never code (the Chinese pack has rime-ice's Lua)")
-        #expect(!onlyWhenAsked, "README.md still says a newer pack is downloaded only when you ask (the Chinese pack updates itself)")
-        let chinese = try read("README.zh-CN.md")
-        let noCode = chinese.contains("语言包只有数据（词库、表和方案，不含代码）")
-        let onlyAsked = chinese.contains("语言包的新版本只在你要的时候下载")
-        #expect(!noCode, "README.zh-CN.md still says a pack has no code (不含代码)")
-        #expect(!onlyAsked, "README.zh-CN.md still says a newer pack comes only when asked for (只在你要的时候下载)")
+    @Test func theDocsSayWhatThePackCarriesAndThatItUpdatesItself() throws {
+        for path in ["README.md", "docs/privacy.md", "docs/typing-chinese.md"] {
+            let english = try read(path)
+            let neverCode = english.contains("A pack is data only (dictionaries, tables and schemas, never code)")
+            let onlyWhenAsked = english.contains("A newer version of a pack is downloaded only when you ask")
+            #expect(!neverCode, "\(path) still says a pack is data only, never code (the Chinese pack has rime-ice's Lua)")
+            #expect(!onlyWhenAsked, "\(path) still says a newer pack is downloaded only when you ask (the Chinese pack updates itself)")
+        }
+        for path in ["README.zh-CN.md", "docs/zh-CN/privacy.md", "docs/zh-CN/typing-chinese.md"] {
+            let chinese = try read(path)
+            let noCode = chinese.contains("语言包只有数据（词库、表和方案，不含代码）")
+            let onlyAsked = chinese.contains("语言包的新版本只在你要的时候下载")
+            #expect(!noCode, "\(path) still says a pack has no code (不含代码)")
+            #expect(!onlyAsked, "\(path) still says a newer pack comes only when asked for (只在你要的时候下载)")
+        }
     }
 
     @Test func theDiskImageCarriesNoRimeIceLicence() throws {

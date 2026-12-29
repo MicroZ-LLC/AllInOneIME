@@ -60,11 +60,11 @@ struct WeekStatsCharactersStoreTests {
         #expect(!png.isEmpty)
     }
 
-    @Test func readmeAndUserGuideExplainThatOnlyTheCharacterNumberIsKept() throws {
-        let english = try String(contentsOf: Self.repository.appendingPathComponent("README.md"), encoding: .utf8)
-        let chinese = try String(contentsOf: Self.repository.appendingPathComponent("README.zh-CN.md"), encoding: .utf8)
+    @Test func privacyPagesAndUserGuideExplainThatOnlyTheCharacterNumberIsKept() throws {
+        let english = try String(contentsOf: Self.repository.appendingPathComponent("docs/privacy.md"), encoding: .utf8)
+        let chinese = try String(contentsOf: Self.repository.appendingPathComponent("docs/zh-CN/privacy.md"), encoding: .utf8)
         let guide = try String(contentsOf: Self.repository.appendingPathComponent("Resources/user-guide.md"), encoding: .utf8)
-        let englishStats = try #require(english.components(separatedBy: "## This week's stats").last?.components(separatedBy: "\n## ").first)
+        let englishStats = try #require(english.components(separatedBy: "- This week's stats (Settings").last?.components(separatedBy: "\n-").first)
         let chinesePrivacy = try #require(chinese.components(separatedBy: "- 本周统计（设置").last?.components(separatedBy: "\n-").first)
         let guideStats = try #require(guide.components(separatedBy: "## This week's stats").last?.components(separatedBy: "\n## ").first)
         #expect(englishStats.localizedCaseInsensitiveContains("characters") && englishStats.localizedCaseInsensitiveContains("number"))
