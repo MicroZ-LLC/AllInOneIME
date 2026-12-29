@@ -6,7 +6,7 @@ import SwiftUI
 extension SettingsView {
     @ViewBuilder
     var hostedSettings: some View {
-        if let account = model.account {
+        if model.isSignedIn, let account = model.account {
             accountRow(account.email ?? "")
             LabeledContent(tr("今天免费", "Free today")) {
                 Text("\(account.freeRemaining) / \(account.freeLimit)").monospacedDigit()

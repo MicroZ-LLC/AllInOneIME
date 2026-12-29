@@ -31,7 +31,9 @@ struct SignOutOfflineTests {
         let lines = try lines()
         #expect(lines.contains("REACHABLE email=true signOut=1 signIn=0"), "\(lines)")
         #expect(lines.contains("NOBODY signOut=0 signIn=1"), "\(lines)")
-        #expect(lines.contains("ENDED key=true signOut=0 signIn=1"), "a sign-in the service ended isn't asked for again: \(lines)")
+        for account in [false, true] {
+            #expect(lines.contains("ENDED account=\(account) key=true signOut=0 signIn=1"), "a sign-in the service ended isn't asked for again: \(lines)")
+        }
     }
 
     @Test(arguments: ["cloud", "autocomplete"])
@@ -195,9 +197,11 @@ struct SignOutOfflineTests {
                 say("NOBODY \(counts(window))")
                 window.close()
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
-                window = begin(model, reachable: false)
-                say("ENDED key=\(hasKey) \(counts(window))")
-                window.close()
+                for known in [false, true] {
+                    window = begin(model, reachable: known)
+                    say("ENDED account=\(model.account != nil) key=\(hasKey) \(counts(window))")
+                    window.close()
+                }
             }
         }
         """#
