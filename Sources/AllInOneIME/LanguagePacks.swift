@@ -317,10 +317,11 @@ final class LanguagePackManager: ObservableObject {
             try store.remove(pack)
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
             log.notice("language pack \(pack.id, privacy: .public) removed")
+            removeAddOns(of: pack)
         } catch {
             states[pack.id] = .failed(error.localizedDescription)
+            if isInstalled(.chinesePinyin) { SentenceModel.followForReadAhead(sharedData: RimeDirectories.shared) }
         }
-        removeAddOns(of: pack)
         if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
