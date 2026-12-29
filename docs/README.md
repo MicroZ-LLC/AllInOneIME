@@ -19,6 +19,8 @@ Every detail of each feature. To learn how to use one, start with the [user guid
 | <a id="suggestions-from-a-program-of-your-own-new"></a>[Your own commands](own-commands.md) | Add commands in Settings: an AI instruction, a program, a web page, a text, or suggestions from a program. |
 | [Snippets](own-commands.md#snippets-text-you-insert-often-new) | Text you insert often, such as a signature or a meeting link, by its name. |
 | [Script extensions and plugins](own-commands.md#script-extensions) | Scripts in any language (Raycast Script Commands too) and ready-made plugins work as commands. |
+| [Writing a script extension](extensions.md) | The protocol: what a script gets and what it prints. |
+| [How plugins are planned](plugins.md) | Built-in commands, plugins and your own, and how a plugin is made. |
 | [Input and translation](input.md) | Type English, Chinese, French, Korean and Hindi, and choose what `@translate` translates into. |
 | [Translate as You Type](input.md#translate-as-you-type) | Hold Shift for 1 second, and what you type is translated as you type it (a prototype). |
 | [Autocomplete](input.md#autocomplete-beta-new) | The rest of the sentence shows in gray after the caret, and Tab puts it in (beta). |
