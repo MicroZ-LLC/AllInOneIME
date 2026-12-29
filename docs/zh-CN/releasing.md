@@ -35,7 +35,9 @@
    它的第一个任务会检查上面这些，还有没有打开着的 `release-blocker` issue；在那个仓库的 checkout 里运行
    `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建，但不保存调试符号；
    没有符号，这一版的崩溃报告里就没有函数名。发布提交的 Quality 运行会在同样的文件夹里再构建一次，符号保存 90 天（`release-parts` 的附件
-   `symbols-…`），日志里有各个 App 的 UUID。第二次点击前，先核对候选版的 UUID（`dwarfdump --uuid`）和它一样，再把符号另存到能长期保留的地方。它签名的东西都固定在它的
+   `symbols-…`）。同一个提交编两次，UUID 也不同，所以第二次点击前要核对代码是不是一样：
+   对候选版三个 App（输入法、设置和安装程序）的可执行文件运行 `Scripts/code-hashes.py`，打印的哈希值要和各自 `.dSYM` 里的 `code.txt` 一样。把它打印的内容存成 `.dSYM`
+   旁边的 `shipped-code.txt`，`Scripts/symbolicate.py` 才会接受公开那一版的崩溃报告；再把整个文件夹另存到能长期保留的地方。它签名的东西都固定在它的
    `pins.json` 里：描述文件、entitlements、App 里的二进制文件或磁盘映像上的文件有变化时，要先在那边开 pull request。
 5. 第一次点击，大约 50 分钟以后，由所有者来：在 GitHub Mobile 上批准 `1-sign-rc`。流水线给两个 App、安装程序和磁盘映像签名、公证，
    再检查一遍。

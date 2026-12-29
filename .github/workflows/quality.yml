@@ -391,7 +391,7 @@ jobs:
         run: |
           [ -d "$DEVELOPER_DIR" ] || { echo "::error::The image has no $DEVELOPER_DIR: the pipeline's pins.json names it too"; exit 1; }
           xcodebuild -version
-      # The folder the release pipeline builds in: a path can end up in a binary, and the same binary has the same symbols.
+      # The folder the release pipeline builds in: a path can end up in a binary.
       - name: The app, in the pipeline's folder
         run: |
           APP_DIR="$(dirname "$(dirname "$GITHUB_WORKSPACE")")/AllInOneIME-release/AllInOneIME-release/app"
@@ -413,9 +413,9 @@ jobs:
       - name: The parts, by name
         working-directory: ${{ env.APP_DIR }}
         run: Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"
-      # The pipeline keeps no symbols. Its apps are this build's when their UUIDs are the same: compare them before a release.
-      - name: The apps' UUIDs, which the pipeline's have to match
-        run: find "$RUNNER_TEMP/parts" -path "*/Contents/MacOS/*" -type f -exec dwarfdump --uuid {} +
+      # The pipeline keeps no symbols; these fit its apps when the code is the same (docs/releasing.md, step 4).
+      - name: The apps' code
+        run: find "$RUNNER_TEMP/parts" -path "*/Contents/MacOS/*" -type f -exec Scripts/code-hashes.py {} +
       - name: Keep the symbols
         uses: actions/upload-artifact@v4
         with:
