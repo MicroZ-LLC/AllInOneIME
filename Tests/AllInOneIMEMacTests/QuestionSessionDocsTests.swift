@@ -37,7 +37,7 @@ struct QuestionSessionDocsTests {
     @Test func thePrivacyTextSaysTheWebIsKeptToTheAddressesTyped() throws {
         let privacy = try section(try read("docs/privacy.md"), "# Privacy in detail")
         #expect(privacy.contains("only the addresses you typed yourself") && privacy.contains("web tools are off"))
-        let chinese = try read("docs/zh-CN/privacy.md") + read("docs/zh-CN/question.md")
+        let chinese = try read("docs/zh-CN/privacy.md")
         #expect(chinese.contains("只能打开你自己打的网址"))
     }
 }

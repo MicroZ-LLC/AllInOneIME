@@ -58,8 +58,9 @@ It needs macOS 14 or later, on Apple silicon or Intel. [Updating, uninstalling a
 Sign in to AllInOneIME Cloud for 200 free requests a day, or use your own: Claude, Gemini, OpenAI-compatible services,
 Amazon Bedrock, Apple Intelligence on this Mac, or a CLI you already have, such as Claude Code. [Set up the AI](docs/ai-setup.md)
 
-What you type stays on your Mac. Text goes out only when you run an AI command, or turn on a feature that says it sends
-text, such as Autocomplete. Logs never record it. [What is sent, and when](https://allinoneime.com/guide/features/privacy/) · [Every detail](docs/privacy.md)
+What you type stays on your Mac. Text goes out only when you send it on purpose, such as with an AI command or a report,
+or with a feature you turned on that says it sends text, such as Autocomplete, and only to the AI or service named for
+it. Logs never record it. [What is sent, and when](https://allinoneime.com/guide/features/privacy/) · [Every detail](docs/privacy.md)
 
 ## More
 
