@@ -55,7 +55,7 @@ enum ScriptMakerImages {
         return input.hasPrefix("wed") ? "Wed, Dec 30, 15:00–\(end)" : "2026-12-30（周三）15:00–\(end)"
     }
 
-    private static func snapshot(_ maker: ScriptMakerModel, _ dark: Bool, _ file: URL) {
+    static func snapshot(_ maker: ScriptMakerModel, _ dark: Bool, _ file: URL) {
         let view = ScriptMakerSheet(maker: maker, trigger: "@", byHand: {}, installed: { _ in })
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 480, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
