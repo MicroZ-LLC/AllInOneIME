@@ -14,7 +14,7 @@ extension SettingsView {
                     if let reason = state.reason {
                         HStack {
                             Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
-                            if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
+                            if reason == .signIn, !showsTheAccount || model.isSignedIn { signInButtons(choosing: false).controlSize(.small) }
                         }
                     }
                     if state.reason == .signIn, !showsTheAccount, let error = model.accountError {
@@ -22,9 +22,9 @@ extension SettingsView {
                     }
                     Text(AutocompleteSwitch.words.destination(model.config)).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if state.reason != .signIn, let email = model.account?.email, model.config.ai != .provider(.hosted) {
+                    if state.reason != .signIn, model.isSignedIn, model.config.ai != .provider(.hosted) {
                         HStack {
-                            Text(tr("已登录：\(email)", "Signed in as \(email)")).font(.callout).foregroundStyle(.secondary)
+                            Text(model.signedInLine).font(.callout).foregroundStyle(.secondary)
                             Button(tr("退出", "Sign Out")) { model.signOut() }.controlSize(.small)
                         }
                     }
@@ -49,6 +49,43 @@ extension SettingsView {
 }
 
 extension SettingsModel {
+    var isSignedIn: Bool { aiFacts.hostedSignedIn }
+
+    var signedInLine: String {
+        guard let email = account?.email else { return tr("已登录", "Signed in") }
+        return tr("已登录：\(email)", "Signed in as \(email)")
+    }
+
+    func refreshAccount() {
+        guard persists, HostedService.isConfigured else { return }
+        accountRefresh?.cancel()
+        accountRefresh = Task { [weak self] in
+            do {
+                let account = try await HostedAccount.current()
+                guard !Task.isCancelled else { return }
+                let changed = self?.changes(account) == true
+                self?.account = account
+                if changed { self?.cloudAccountChanged() }
+                self?.accountError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.accountError = UIText.describe(error)
+            }
+        }
+    }
+
+    func signOut() {
+        accountRefresh?.cancel()
+        do {
+            try HostedAccount.signOut()
+            account = nil
+            accountError = nil
+        } catch {
+            accountError = UIText.describe(error)
+        }
+        cloudAccountChanged()
+    }
+
     func setAutocomplete(_ on: Bool) {
         config.turnAutocomplete(on)
         save()

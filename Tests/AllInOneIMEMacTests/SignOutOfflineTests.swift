@@ -1,0 +1,173 @@
+import Foundation
+import Testing
+
+struct SignOutOfflineTests {
+    static let output = Result { try SettingsOffMainTests.run("signOut") }
+
+    private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
+
+    @Test(arguments: ["cloud", "autocomplete"])
+    func whoIsSignedInCanSignOutWhileTheServiceCantBeReached(_ place: String) throws {
+        let lines = try lines()
+        #expect(lines.contains("UNREACHABLE \(place) account=false key=true signOut=1 signIn=0"), "\(lines)")
+        #expect(lines.contains("PRESSED \(place) pressed=true key=false signOut=0 error=false"), "\(lines)")
+        #expect(lines.last == "DONE", "\(lines)")
+    }
+
+    @Test func theErrorAndRefreshShowBesideTheSignOut() throws {
+        let lines = try lines()
+        #expect(lines.contains("OFFERED error=true refresh=1"), "\(lines)")
+    }
+
+    @Test func signingOutWhileTheAccountIsAskedForLeavesNoAccountAndNoError() throws {
+        let lines = try lines()
+        for answer in ["unreachable", "answered"] {
+            #expect(lines.contains("MEANWHILE \(answer) asked=true key=false account=false error=false signOut=0 signIn=1"), "\(answer): \(lines)")
+        }
+    }
+
+    @Test func aReachableServiceShowsTheEmailAndNobodySignedInSeesTheSignInOnly() throws {
+        let lines = try lines()
+        #expect(lines.contains("REACHABLE email=true signOut=1 signIn=0"), "\(lines)")
+        #expect(lines.contains("NOBODY signOut=0 signIn=1"), "\(lines)")
+    }
+
+    static let childSource = #"""
+        import AllInOneIMECore
+        import AppKit
+        import SwiftUI
+
+        final class CloudWire: URLProtocol {
+            struct Way { var reachable = false, delay: TimeInterval = 0, asked = 0 }
+            private static let lock = NSLock()
+            nonisolated(unsafe) private static var way = Way()
+            static var now: Way { lock.withLock { way } }
+            static func set(reachable: Bool, delay: TimeInterval = 0) { lock.withLock { way = Way(reachable: reachable, delay: delay) } }
+
+            override class func canInit(with request: URLRequest) -> Bool { request.url?.path.hasSuffix("/me") == true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+            override func startLoading() {
+                let way = Self.lock.withLock { () -> Way in
+                    Self.way.asked += 1
+                    return Self.way
+                }
+                Thread.sleep(forTimeInterval: way.delay)
+                guard way.reachable, let url = request.url,
+                      let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil) else {
+                    client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                    return
+                }
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(#"{"email":"someone@example.com","freeLimit":20,"freeRemaining":19,"credits":0,"plan":"free"}"#.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+
+            override func stopLoading() {}
+        }
+
+        struct SignOutPlace: View {
+            @ObservedObject var model: SettingsModel
+            let cloud: Bool
+            var body: some View {
+                Form {
+                    if cloud {
+                        SettingsView(model: model, page: .connection).hostedSettings
+                    } else {
+                        SettingsView(model: model, page: .autocomplete).autocompleteSection
+                    }
+                }
+                .formStyle(.grouped)
+            }
+        }
+
+        @MainActor
+        enum SignOutOfflineChild {
+            static let signOut = tr("退出", "Sign Out"), refresh = tr("刷新", "Refresh")
+            static let signIn = tr("用邮箱登录 / 注册", "Sign in / Sign up with Email")
+            static let pump = SettingsOffMainChild.pump, say = SettingsOffMainChild.say
+
+            static var hasKey: Bool { APIKeys.keychain.attributes(Provider.hosted.rawValue) != nil }
+
+            static func read(_ node: NSObject, _ key: String) -> Any? {
+                node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
+            }
+
+            static func nodes(_ node: NSObject, _ depth: Int = 0) -> [NSObject] {
+                guard depth < 60 else { return [] }
+                return [node] + ((read(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap { nodes($0, depth + 1) }
+            }
+
+            static func words(_ node: NSObject) -> [String] {
+                ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].compactMap { read(node, $0) as? String }
+            }
+
+            static func buttons(_ window: NSWindow, _ title: String) -> [NSObject] {
+                nodes(window).filter { read($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue && words($0).contains(title) }
+            }
+
+            static func press(_ window: NSWindow) -> Bool {
+                guard let button = buttons(window, signOut).first else { return false }
+                _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+                return true
+            }
+
+            static func show(_ model: SettingsModel, cloud: Bool) -> NSWindow {
+                let size = NSSize(width: 640, height: 480)
+                let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless],
+                                      backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.alphaValue = 0
+                window.contentView = NSHostingView(rootView: SignOutPlace(model: model, cloud: cloud).frame(width: size.width, height: size.height))
+                window.contentView?.layoutSubtreeIfNeeded()
+                pump(0.3)
+                return window
+            }
+
+            static func begin(_ model: SettingsModel, cloud: Bool = true, signedIn: Bool = true, reachable: Bool, delay: TimeInterval = 0) -> NSWindow {
+                CloudWire.set(reachable: reachable, delay: delay)
+                try? APIKeys.remove(.hosted)
+                if signedIn { try? APIKeys.save("v1.eyJzdWIiOiJ0ZXN0LXVzZXIifQ.EXAMPLE", for: .hosted) }
+                model.account = nil
+                model.reopened()
+                model.config.ai = .provider(cloud ? .hosted : .apple)
+                model.refreshKeys()
+                pump(0.5)
+                model.refreshAccount()
+                pump(delay > 0 ? 0.3 : 1)
+                return show(model, cloud: cloud)
+            }
+
+            static func counts(_ window: NSWindow) -> String {
+                "signOut=\(buttons(window, signOut).count) signIn=\(buttons(window, signIn).count)"
+            }
+
+            static func run(_ model: SettingsModel) {
+                URLProtocol.registerClass(CloudWire.self)
+                for (place, cloud) in [("cloud", true), ("autocomplete", false)] {
+                    let window = begin(model, cloud: cloud, reachable: false)
+                    say("UNREACHABLE \(place) account=\(model.account != nil) key=\(hasKey) \(counts(window))")
+                    if cloud { say("OFFERED error=\(model.accountError != nil) refresh=\(buttons(window, refresh).count)") }
+                    let pressed = press(window)
+                    pump(1)
+                    say("PRESSED \(place) pressed=\(pressed) key=\(hasKey) signOut=\(buttons(window, signOut).count) error=\(model.accountError != nil)")
+                    window.close()
+                }
+                for (answer, reachable) in [("unreachable", false), ("answered", true)] {
+                    let window = begin(model, reachable: reachable, delay: 2)
+                    let asked = CloudWire.now.asked == 1 && model.account == nil && model.accountError == nil
+                    _ = press(window)
+                    pump(3)
+                    say("MEANWHILE \(answer) asked=\(asked) key=\(hasKey) account=\(model.account != nil) error=\(model.accountError != nil) \(counts(window))")
+                    window.close()
+                }
+                var window = begin(model, reachable: true)
+                say("REACHABLE email=\(nodes(window).flatMap(words).contains("someone@example.com")) \(counts(window))")
+                window.close()
+                window = begin(model, signedIn: false, reachable: true)
+                say("NOBODY \(counts(window))")
+                window.close()
+            }
+        }
+        """#
+}

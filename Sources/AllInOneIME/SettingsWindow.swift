@@ -395,24 +395,10 @@ final class SettingsModel: ObservableObject {
 
     @Published var account: HostedAccount?
     @Published private(set) var accountBusy = false
-    @Published private(set) var accountError: String?
+    @Published var accountError: String?
+    var accountRefresh: Task<Void, Never>?
     private var authSession: ASWebAuthenticationSession?
     private let presenter = AuthPresenter()
-
-    func refreshAccount() {
-        guard persists, HostedService.isConfigured else { return }
-        Task { [weak self] in
-            do {
-                let account = try await HostedAccount.current()
-                let changed = self?.changes(account) == true
-                self?.account = account
-                if changed { self?.cloudAccountChanged() }
-                self?.accountError = nil
-            } catch {
-                self?.accountError = UIText.describe(error)
-            }
-        }
-    }
 
     func signIn(_ method: HostedSignIn.Method, choosing: Bool = true) {
         let signIn = HostedSignIn()
@@ -451,12 +437,6 @@ final class SettingsModel: ObservableObject {
             accountBusy = false
             accountError = tr("无法打开登录页面", "Couldn't open the sign-in page")
         }
-    }
-
-    func signOut() {
-        try? HostedAccount.signOut()
-        account = nil
-        cloudAccountChanged()
     }
 
     @Published var plugins: [InstalledPlugin] = []

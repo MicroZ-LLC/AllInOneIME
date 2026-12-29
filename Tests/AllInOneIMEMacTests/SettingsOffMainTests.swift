@@ -122,9 +122,11 @@ struct SettingsOffMainTests {
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
         let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
         try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
+        let signOut = scratch.appendingPathComponent("SignOutOfflineChild.swift")
+        try SignOutOfflineTests.childSource.write(to: signOut, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path, signOut.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -205,6 +207,8 @@ struct SettingsOffMainTests {
                     becomingKey(model)
                 case "library":
                     PluginLibraryChild.run(model)
+                case "signOut":
+                    SignOutOfflineChild.run(model)
                 case "watched":
                     watched(model)
                 case "folders":
