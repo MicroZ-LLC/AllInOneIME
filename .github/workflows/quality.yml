@@ -415,7 +415,7 @@ jobs:
         run: Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"
       # The pipeline keeps no symbols; these fit its apps when the code's layout is the same (the README's release step 4).
       - name: The apps' UUIDs
-        run: find "$RUNNER_TEMP/parts" -path "*/Contents/MacOS/*" -type f -exec dwarfdump --uuid {} +
+        run: find "$RUNNER_TEMP/parts" -path "*/Contents/MacOS/*" -type f -exec Scripts/code-hashes.py {} +
       - name: Keep the symbols
         uses: actions/upload-artifact@v4
         with:
