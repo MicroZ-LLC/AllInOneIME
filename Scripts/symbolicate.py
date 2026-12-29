@@ -8,7 +8,9 @@ issue's "Recent problems", or macOS's crash report (.ips). The shipped app has n
   … --arch x86_64                                      for text from an Intel Mac, whose places are named wrongly without
                                                        it (a crash report says its own)
 
-A crash report of another build than the symbols' is refused; text doesn't say its build, so take its version's."""
+A crash report of another build than the symbols' is refused, unless SYMBOLS_DIR/shipped-uuids.txt has its UUID: there
+docs/releasing.md puts what `dwarfdump --uuid` says of the shipped apps, once their code is found to be laid out as the
+symbols say. Text doesn't say its build, so take its version's."""
 import argparse
 import json
 import os
@@ -39,6 +41,14 @@ def symbols_of(folder, app):
     return os.path.join(folder, app + ".dSYM", "Contents", "Resources", "DWARF", app)
 
 
+def shipped(folder):
+    path = os.path.join(folder, "shipped-uuids.txt")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8") as file:
+        return file.read()
+
+
 def crash(folder, told):
     body = json.loads(told.split("\n", 1)[1])
     images, threads = body["usedImages"], body["threads"]
@@ -49,7 +59,7 @@ def crash(folder, told):
         sys.exit("symbolicate: no symbols in %s for the report's app" % folder)
     symbols = symbols_of(folder, app["name"])
     known = subprocess.run(["dwarfdump", "--uuid", symbols], check=True, capture_output=True, text=True).stdout
-    if app["uuid"].lower() not in known.lower():
+    if app["uuid"].lower() not in (known + shipped(folder)).lower():
         sys.exit("symbolicate: the report is of another build (%s) than the symbols:\n%s" % (app["uuid"], known))
     # Every frame but the interrupted one is where its call returns to, which can already be the next function: look before it.
     places = [hex(frame["imageOffset"] - (1 if raised or index else 0)) for index, frame in enumerate(frames)]

@@ -35,7 +35,8 @@ The apps are built without their debug symbols, which makes them about a third s
 `build/AllInOneIME-<version>-symbols.zip`. Keep that file for every version you ship: a build made again, even of the same commit, may not match it. The logs, an issue's "Recent
 problems" and macOS's crash reports of such a build name the app's own functions only by place, as `offset:0x1a2b3c`;
 `Scripts/symbolicate.py <the symbols' folder> <file>` puts the names, files and lines back (`--arch x86_64` for text from an
-Intel Mac; it refuses a crash report of another build).
+Intel Mac; it refuses a crash report of another build,
+unless `shipped-uuids.txt` in that folder has its UUID, as [releasing.md](releasing.md) says).
 
 Interface text is written as `tr("中文", "English")`: Simplified Chinese and English come from the code, other languages
 from the String Catalogs, the core's [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings) for the core's
