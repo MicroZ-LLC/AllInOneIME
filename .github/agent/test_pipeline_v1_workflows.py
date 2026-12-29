@@ -488,7 +488,7 @@ case "$*" in *git/ref/heads/release-0.7.9*) echo {base} ;; *contents/Scripts?ref
 """)
                 gh.chmod(0o755)
                 output.touch()
-                run = subprocess.run(["bash", "-c", step["run"]], capture_output=True, text=True, env={
+                run = subprocess.run(["bash", "-c", step["run"]], stdin=subprocess.DEVNULL, capture_output=True, text=True, env={
                     "PATH": f"{folder}:/usr/bin:/bin", "EVENT": event, "CI_REPO": "o/r", "BASE": branch, "PR_BASE": pr_base,
                     "PUSHED_SHA": head, "RUNNER_TEMP": folder, "GITHUB_OUTPUT": str(output)})
                 values = dict(line.split("=", 1) for line in output.read_text().splitlines())
