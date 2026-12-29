@@ -7,21 +7,19 @@ struct AgentSettingsPage: View {
     @State private var commandLine = ""
 
     var body: some View {
-        Section {
-            Picker(selection: $model.config.agent) {
+        BlockSection {
+            BlockPicker(selection: $model.config.agent) {
                 ForEach(AgentKind.allCases, id: \.self) { kind in
                     Text(title(kind) + (installed(kind) ? "" : tr("（未安装）", " (not installed)"))).tag(kind)
                 }
             } label: {
-                titled(model.triggered(tr("@agent 交给", "@agent hands it to")),
-                       tr("在终端打开它，你打的字是第一句话。", "It opens in Terminal with what you typed as its first message."))
+                explained(model.triggered(tr("@agent 交给", "@agent hands it to")),
+                          tr("在终端打开它，你打的字是第一句话。", "It opens in Terminal with what you typed as its first message."))
             }
             .settingsRow(.agent, shown: model.spot)
             if model.config.agent == .custom || !installed(model.config.agent) { status(model.config.agent) }
             if model.config.agent == .claude || !model.config.claudeInBackground { claudeSettings }
             if model.config.agent == .custom || !model.config.agentCommand.isEmpty { customSettings }
-        } header: {
-            SectionTitle(model.triggered(tr("Agent（@agent）", "Agent (@agent)")), icon: CommandIcons.agent)
         }
         .disabled(!model.canSave)
     }
@@ -34,7 +32,7 @@ struct AgentSettingsPage: View {
             } else if installed(kind) {
                 Label(tr("已安装", "Installed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Label(tr("未安装", "Not installed"), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                Label(tr("未安装", "Not installed"), systemImage: "exclamationmark.circle").foregroundStyle(Color.warningText)
             }
         } label: {
             titled(tr("在这台 Mac 上", "On this Mac"),
@@ -44,16 +42,18 @@ struct AgentSettingsPage: View {
     }
 
     @ViewBuilder private var claudeSettings: some View {
-        Toggle(isOn: $model.config.claudeInBackground) {
-            titled(tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"),
-                   model.triggered(tr("做完弹通知，点通知在终端里接着聊；@tasks 和菜单栏面板列出这些任务。",
-                      "A notification says when it's done and opens it in Terminal; @tasks and the menu bar panel list these tasks.")))
+        BlockToggle(isOn: $model.config.claudeInBackground) {
+            explained(tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"),
+                      model.triggered(tr("做完弹通知，点通知在终端里接着聊；@tasks 和菜单栏面板列出这些任务。",
+                         "A notification says when it's done and opens it in Terminal; @tasks and the menu bar panel list these tasks.")))
         }
     }
 
     @ViewBuilder private var customSettings: some View {
-        TextField(text: $commandLine, prompt: Text(tr("例如 ", "e.g. ") + "muse --")) {
-            titled(tr("命令", "Command"), tr("你打的字加在最后，作为最后一个参数。", "What you typed is added as its last argument."))
+        LabeledContent {
+            BlockField(title: tr("命令", "Command"), text: $commandLine, prompt: tr("例如 ", "e.g. ") + "muse --")
+        } label: {
+            explained(tr("命令", "Command"), tr("你打的字加在最后，作为最后一个参数。", "What you typed is added as its last argument."))
         }
             .onAppear { commandLine = CustomCommand.commandLine(model.config.agentCommand) }
             .onChange(of: commandLine) {

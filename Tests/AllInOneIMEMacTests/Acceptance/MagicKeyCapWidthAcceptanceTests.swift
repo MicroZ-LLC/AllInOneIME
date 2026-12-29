@@ -66,7 +66,7 @@ struct MagicKeyCapWidthAcceptanceTests {
         return true
     }
 
-    let wideKeys: [(height: CGFloat, width: CGFloat)] = [(52, 156), (22, 66), (26, 78), (20, 60)]
+    let wideKeys: [(height: CGFloat, width: CGFloat)] = [(72, 216), (22, 66), (26, 78), (20, 60)]
 
     """#
 
@@ -85,12 +85,12 @@ struct MagicKeyCapWidthAcceptanceTests {
             let ratio = space.width / option.width
             expect(ratio >= 1.4 && ratio <= 1.6, "the open box is \(space.width) wide, the option sign \(option.width): ratio \(ratio), wanted 1.5 \(what)")
         }
-        guard let big = inkOf("\u{2423}", height: 52, width: 156) else {
+        guard let big = inkOf("\u{2423}", height: 72, width: 216) else {
             expect(false, "no ink for the big key")
             print("WIDE SPACE FAIL")
             exit(1)
         }
-        expect(abs(big.midX - 78) <= 1, "the big key's open box is centred at x = \(big.midX), wanted 78")
+        expect(abs(big.midX - 108) <= 1, "the big key's open box is centred at x = \(big.midX), wanted 108")
     }
     print(failures == 0 ? "WIDE SPACE PASS" : "WIDE SPACE FAIL \(failures)")
     exit(failures == 0 ? 0 : 1)
@@ -117,7 +117,7 @@ struct MagicKeyCapWidthAcceptanceTests {
     static let squareProgram = helpers + #"""
     MainActor.assumeIsolated {
         _ = NSApplication.shared
-        for height in [52, 26, 22, 20] as [CGFloat] {
+        for height in [72, 26, 22, 20] as [CGFloat] {
             for symbol in ["\u{2423}", "\u{2325}", "J", "~"] {
                 guard let plain = bitmap(KeyCap(symbol: symbol, size: height, alone: 1), width: height, height: height),
                       let same = bitmap(KeyCap(symbol: symbol, size: height, width: height, alone: 1), width: height, height: height),

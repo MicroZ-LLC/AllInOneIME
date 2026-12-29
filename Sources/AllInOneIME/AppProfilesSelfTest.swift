@@ -62,7 +62,7 @@ extension SelfTest {
         check(controller.composer.inputLanguage == .chinese && controller.composer.typesResults && controller.composer.aiRefusal() == nil,
               "the mail app's field starts in pinyin, types results out, may use AI")
         improve(controller, client)
-        type("wojintianyoudianbushufu", controller, client)
+        pick("wojintianyoudianbushufu", controller, client)
         act(controller, client)
         if finishConversion(controller, "@improve in the mail app") {
             let rewrites = controller.composer.choices.filter(\.kind.isRewrite)
@@ -159,7 +159,8 @@ extension SelfTest {
             let preview = SettingsModel(configURL: Config.defaultURL, persists: false)
             preview.config.setOrder([Language.chinese, .english])
             preview.config.appProfiles = AppProfileSamples.profiles
-            for (page, suffix) in [(SettingsPage.suggestions, ""), (.privacy, "-privacy"), (.advanced, "-advanced")] {
+            for (page, suffix) in [(SettingsPage.scripts, ""), (.privacy, "-privacy"), (.advanced, "-general")] {
+                preview.spot = page == .scripts ? .appInserts : nil
                 let url = snapshotDirectory.appendingPathComponent("\(name)\(suffix).png")
                 SettingsImage.render(preview, page: page, to: url) { seconds in _ = pump(timeout: seconds) { false } }
                 check(FileManager.default.fileExists(atPath: url.path), "the per-app settings rendered on \(page.rawValue) (\(language))")

@@ -32,7 +32,7 @@ enum BuiltinText {
         case .js: return tr("结果可以直接上屏", "Insert the result of a line of code")
         case .tasks: return tr("Claude 任务的进度和回复", "Progress and replies from Claude")
         case .settings: return tr("打开这个窗口", "Opens this window")
-        case .reportIssue: return tr("在 GitHub 上新建，附上版本等信息", "On GitHub, with your versions and settings")
+        case .reportIssue: return tr("发给我们，附上版本等信息", "To us, with your versions and settings")
         default: return UIText.summary(command)
         }
     }

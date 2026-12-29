@@ -83,8 +83,8 @@ struct AutocompleteCardAcceptanceTests {
         #expect(places.allSatisfy { $0.bottom <= heights[1] + 0.5 }, "\(places.filter { $0.bottom > heights[1] })")
         #expect(heights.last == 600, "the premise: the panel's cap on a screen with room: \(heights)")
         let end = try #require(places.filter { $0.top >= under.bottom - 0.5 }.map(\.bottom).max(), "nothing in the last card: \(places)")
-        let cardPadding = 12.0, panelPadding = 12.0, rowHover = 2.0
-        #expect(heights[1] - end >= cardPadding + panelPadding - rowHover - 0.5, "the last card's row ends at \(end), the panel at \(heights[1])")
+        let roomUnderTheLastBlock = 16.0
+        #expect(heights[1] - end >= roomUnderTheLastBlock - 0.5, "the last block ends at \(end), the panel at \(heights[1])")
         let scrolls = try Self.texts(words.language, contents, "scrolls").map { $0.components(separatedBy: "\u{1F}").compactMap(Double.init) }
         #expect(!scrolls.isEmpty && scrolls.allSatisfy { $0.count == 2 && $0[0] > 0 && $0[0] <= $0[1] + 0.5 },
                 "what scrolls is this high, in this room: \(scrolls); the panel needs, shows, can show at most: \(heights)")

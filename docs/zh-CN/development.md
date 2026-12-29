@@ -29,6 +29,11 @@ unsetenv` 再同样重启），它对文本框的每次调用（IMK 的）、文
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl`（或用绝对路径代替 `1`），每行一个 JSON 对象，到 50 MB 为止。你打的字不会在里面，
 只有长度。录下的只留在这台 Mac 上，也没有设置能打开它。
 
+App 里不带调试符号，体积能小大约三分之一：`make app` 把符号移到 `build/symbols`（每个 App 一个 `.dSYM`），`make dmg` 和
+`make release-parts` 还会把它们打成 `build/AllInOneIME-<版本>-symbols.zip`。每个发出去的版本都要把这个文件存好：重新编译一次，哪怕是同一个提交，也不一定对得上。这样的版本，日志、
+反馈问题里的 “Recent problems” 和 macOS 的崩溃报告只会写出 App 自己的函数在什么位置，例如 `offset:0x1a2b3c`；
+`Scripts/symbolicate.py <符号文件夹> <文件>` 会把函数名、文件和行号补回去（Intel Mac 上来的文字加 `--arch x86_64`；别的版本的崩溃报告它会拒绝）。
+
 界面文字写成 `tr("中文", "English")`：简体中文和英文来自代码，别的语言来自 String Catalog：核心的文字在核心仓库的
 [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)（由那边自己的 `make strings` 维护），App 自己的在 `Resources/Localizable.xcstrings`（Makefile 把两个合在一起，用 Xcode 的
 `xcstringstool` 编译进每个 App），以英文（插值写成 `%@`）为 key。加了或改了文字后运行 `make strings`（否则 `make test` 不通过；自测 `*SelfTest.swift` 里的文字不拿去翻译）。同一句英文有两种意思时（`make strings` 会列出来，`make strings-check` 会不通过），给其中一个单独的
@@ -56,13 +61,16 @@ https://languages.allinoneime.com/packs.json ，先核对签名，再核对压�
 签名）：`make test-pack`，或者
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <测试公钥> --packs-dir <文件夹>`。
 
-App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
+App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载
+（GitHub 下不来的 release 文件改从 `https://allinoneime.com/download/<文件名>` 下载，前提是发版时把压缩包也放到了那里；发版流程现在还没有这一步）；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
 自己的可执行文件（`--apply-update`）：它等输入法退出，像安装程序一样换 App（旧的先挪开，出错就放回去），再注册新的。
 
 更新要不要自己安装，由核心的 `AutomaticUpdate.swift` 里的纯函数决定（分批比例、是否空闲、失败次数、提醒）；`AllInOneIMEMac`
 里的 `AutomaticUpdater` 负责下载和安装，`Updates+Automatic.swift` 向它提供各项状态。清单里可选的 `share`（1 到 100）
-是自己安装这个版本的 Mac 的百分比；没有它就是全部。
+是自己安装这个版本的 Mac 的百分比；没有它就是全部。`betaUpdates` 打开时，`Updater.latest(beta:)`（核心的
+`UpdateChannels.swift`）还会读 update-beta.json，取两者中较新的；beta 的清单没有或坏了，不影响正式版更新。
+比的是版本号，所以每个 beta 都要有自己的、比上一个高的版本号。
 
 在本机试：`make update-test`，或者用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再
 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<端口>/update-v2.json --key <测试公钥> --target-dir <目录>`。
@@ -79,10 +87,10 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 这个版本的访问组里：输入法启动时把每个导入登录钥匙串，成为自己的项目（macOS 不会为此询问），再删掉交接项；0.7.1 的清理没删掉的，
 列在 `~/Library/Application Support/AllInOneIME/identity-cleanup.json` 里，输入法启动时按里面列的标识删完，从不碰这个身份自己的东西
 （`Sources/AllInOneIMEMac/IdentityHandover.swift`、`IdentityFinish.swift`）。新的输入法只能由用户自己添加（0.7.1 不会请求启用它）：
-这个输入法的输入源还没启用时，AllInOneIME 打不了字，「关于」页最先列出这一步（系统设置 → 键盘 → 输入法 → + → 英语 → AllInOneIME，
+这个输入法的输入源还没启用时，AllInOneIME 打不了字，「通用」页最先列出这一步（系统设置 → 键盘 → 输入法 → + → 英语 → AllInOneIME，
 带打开「键盘」设置的按钮；`Sources/AllInOneIME/InputSourceStep.swift`），App 回到前台、文本框启用它时再看一次；刚换过来时输入法会马上
-打开「关于」页，先于其他任何页面。记录里之前的输入法已经不能用了，它那一项要等这个启用了才删。
-换过来以后，输入法会说一次哪些权限要重新允许（「关于」页，带「排查问题」）。
+打开「通用」页，先于其他任何页面。记录里之前的输入法已经不能用了，它那一项要等这个启用了才删。
+换过来以后，输入法会说一次哪些权限要重新允许（「通用」页，带「排查问题」）。
 
 ## 参与开发
 
@@ -96,8 +104,8 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   （`make update-test`，不联网）；同样的改动和推送，GitHub 的机器还会用发布流水线的 Xcode 构建一遍流水线要构建的东西
   （`make release-parts`），目前只给警告。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
   里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
-- **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，第二台 runner 空闲时与 mac-test 并行；pull request 新开、推送、
-  重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md
+- **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，用自己的 runner，与 mac-test 并行；pull request 新开、推送、
+  重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code；在那台 Mac 上只能读检出的仓库和系统自带的文件）按 AGENTS.md
   独立审查改动，在 pull request 上留一条评论并设状态 `review`。只有高把握的正确性或隐私问题才会让它失败。同一个工作流也可以手动对某个
   pull request 再跑一次（先检查：未关闭、来自本仓库、不是草稿、目标是 `mainline` 或发布分支）。两者的检出脚本（以及 review 的 `review.py`）都取自目标分支，并固定在运行开始时该分支最新提交的 SHA 上（pull request 的目标分支只能是 `mainline` 或 `release-N.N`，其他名字一律拒绝；推送到受保护分支时用推送的那个提交）。目标分支上还没有 `Scripts/ci-checkout.sh` 时，会在日志里说明，并改用 actions/checkout 检出（不留令牌，完整历史）。review 的令牌（能评论、设状态）
   不会交给 pull request 自己的脚本；mac-test 按设计会运行 pull request 的 Makefile 和测试，但它的令牌只读。pull request 事件运行的是合并提交里的

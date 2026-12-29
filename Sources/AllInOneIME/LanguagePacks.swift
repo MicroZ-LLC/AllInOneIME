@@ -22,6 +22,7 @@ final class LanguagePackManager: ObservableObject {
     private var silentTurn: (pack: LanguagePack, task: Task<Void, Never>)?
     private var startedSilently = false
     private var waitsForQuiet = false
+    private var whyOff = ""
     private nonisolated static let silentPacks = [LanguagePack.chinesePinyin, .koreanHangul, .hindiPhonetic]
     private nonisolated static let quietCheck: Duration = .seconds(60)
 
@@ -86,6 +87,7 @@ final class LanguagePackManager: ObservableObject {
 
     static func failedTitle(_ pack: LanguagePack, installed: Bool) -> String {
         let name = pack.name.text(chinese: true)
+        if installed, isOff(pack) { return tr("\(name)语言包已暂时停用", "The \(pack.name.en) language pack is off for now") }
         return installed ? tr("\(name)语言包没有更新成功", "The \(pack.name.en) language pack wasn't updated")
             : tr("\(name)语言包没有下载成功", "The \(pack.name.en) language pack didn't download")
     }
@@ -95,14 +97,33 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func usable(_ languages: [Language]) -> [Language] {
-        let usable = languages.filter(isUsable)
+        let usable = languages.filter { isUsable($0) && !Self.isOff($0) }
         return usable.isEmpty ? [.english] : usable
+    }
+
+    static func isOff(_ language: Language) -> Bool { LanguagePack.for(language).map(isOff) ?? false }
+
+    static func isOff(_ pack: LanguagePack) -> Bool { pack == .chinesePinyin && RimeStartup.isOff }
+
+    func turnedOff(_ pack: LanguagePack, why: String) {
+        whyOff = why
+        states[pack.id] = .failed(why)
+    }
+
+    fileprivate func staysOff(_ pack: LanguagePack) {
+        guard states[pack.id] != .notInstalled else { return }
+        states[pack.id] = .failed(whyOff)
+    }
+
+    fileprivate func turnedOnAgain(_ pack: LanguagePack) {
+        if case .failed = states[pack.id] { states[pack.id] = nil }
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
     func launch() {
         settleLastSwitch()
         updateAfterTheStart()
-        if isInstalled(.chinesePinyin) { return RimeStartup.start() }
+        if isInstalled(.chinesePinyin) { return RimeStartup.start(askedByUser: false) }
         guard LanguagePackMigration.wantsChinese(rimeUserFolder: RimeDirectories.user) else { return }
         keepChineseInSettings()
         log.notice("Chinese pack missing for a user who had Chinese: downloading it")
@@ -137,6 +158,11 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func download(_ pack: LanguagePack, done: (@MainActor () -> Void)? = nil) {
+        if Self.isOff(pack), isInstalled(pack) {
+            RimeStartup.start()
+            done?()
+            return
+        }
         let earlier = downloads[pack.id]?.task
         guard earlier?.isCancelled != false else { return }
         let (turn, takesBackARemoval) = (UUID(), states[pack.id] == .notInstalled && store.installed(pack) != nil)
@@ -175,6 +201,7 @@ final class LanguagePackManager: ObservableObject {
             log.notice("language pack \(pack.id, privacy: .public) \(record.version, privacy: .public) installed")
             guard isWanted else { return false }
             states[pack.id] = .installed(record)
+            if Self.isOff(pack) { RimeStartup.start() }
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
             return isLast
         case let .failure(error):
@@ -218,7 +245,7 @@ final class LanguagePackManager: ObservableObject {
 
     private func updatedSilently(_ pack: LanguagePack, _ outcome: LanguagePackAutoUpdate.Outcome) {
         (silentTurn, waitsForQuiet) = (nil, false)
-        guard case let .installed(record) = outcome, states[pack.id] != .notInstalled else { return }
+        guard case let .installed(record) = outcome, states[pack.id] != .notInstalled, !Self.isOff(pack) else { return }
         states[pack.id] = .installed(record)
     }
 
@@ -269,6 +296,7 @@ final class LanguagePackManager: ObservableObject {
         } else if states[pack.id] != .notInstalled {
             states[pack.id] = store.installed(pack).map(State.installed) ?? .notInstalled
         }
+        if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
@@ -284,6 +312,7 @@ final class LanguagePackManager: ObservableObject {
     }
 
     private func removeNow(_ pack: LanguagePack) {
+        if pack == .chinesePinyin || pack == .chineseSentences { SentenceModel.followForReadAhead(sharedData: nil) }
         do {
             try store.remove(pack)
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
@@ -291,7 +320,20 @@ final class LanguagePackManager: ObservableObject {
         } catch {
             states[pack.id] = .failed(error.localizedDescription)
         }
+        removeAddOns(of: pack)
+        if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+    }
+
+    private func removeAddOns(of pack: LanguagePack) {
+        for addOn in pack.addOns {
+            let isOnDisk = FileManager.default.fileExists(atPath: store.folder(addOn).path)
+            if isOnDisk || downloads[addOn.id] != nil { remove(addOn) }
+        }
+    }
+
+    private func startRimeIfInstalled() {
+        if isInstalled(.chinesePinyin) { RimeStartup.start() }
     }
 }
 
@@ -302,13 +344,15 @@ enum RimeStartup {
         UserDefaults.standard.removeObject(forKey: deployedKey)
     }
 
-    @MainActor
-    static func start() {
-        guard let shared = RimeDirectories.shared else {
-            log.fault("Chinese pack missing; pinyin input disabled")
-            return
-        }
-        let store = LanguagePackStore()
+    struct CrashGuard {
+        var begin: @MainActor (_ pack: String, _ askedByUser: Bool) -> EngineStartGuard.Start
+        var failed: @MainActor () -> Void
+    }
+
+    @MainActor static var crashGuard: CrashGuard?
+    @MainActor private(set) static var isOff = false
+
+    private static func linkWhatThePackLacks(_ store: LanguagePackStore) {
         do {
             try store.linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)
         } catch {
@@ -334,12 +378,34 @@ enum RimeStartup {
         } catch {
             log.error("could not link the shape codes' tables: \(String(describing: error), privacy: .public)")
         }
+        do {
+            let model = store.installed(.chineseSentences).map { _ in store.folder(.chineseSentences) }
+            try store.linkData(.chinesePinyin, from: model, names: [SentenceModel.fileName])
+        } catch {
+            log.error("could not link the sentence model: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    @MainActor
+    static func start(askedByUser: Bool = true) {
+        guard let shared = RimeDirectories.shared else {
+            log.fault("Chinese pack missing; pinyin input disabled")
+            return
+        }
+        let store = LanguagePackStore()
+        let record = store.installed(.chinesePinyin)
+        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
+        let start = RimeService.shared.isStarted ? .normal : crashGuard?.begin(deployed, askedByUser) ?? .normal
+        guard start != .skipped else {
+            isOff = true
+            return
+        }
+        linkWhatThePackLacks(store)
+        SentenceModel.followForReadAhead(sharedData: shared)
         let fuzzy = LiveConfig.currentIfValid.flatMap {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
         }
         let listed = fuzzy != nil && RimeFuzzy.schemaListWritten
-        let record = store.installed(.chinesePinyin)
-        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
         let packChanged = UserDefaults.standard.string(forKey: deployedKey) != deployed
         if RimeService.shared.isStarted {
             RimeService.shared.redeploy()
@@ -347,12 +413,18 @@ enum RimeStartup {
             do {
                 try RimeService.shared.start(
                     sharedDataDir: shared, userDataDir: RimeDirectories.user, logDir: RimeDirectories.logs,
-                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged, openCCDir: RimeDirectories.openCC)
+                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged || start == .rebuilding, openCCDir: RimeDirectories.openCC)
                 RimeReadinessLogger.shared.start()
             } catch {
                 log.fault("could not start Rime: \(String(describing: error), privacy: .public)")
+                crashGuard?.failed()
+                if isOff { LanguagePackManager.shared.staysOff(.chinesePinyin) }
                 return
             }
+        }
+        if isOff {
+            isOff = false
+            LanguagePackManager.shared.turnedOnAgain(.chinesePinyin)
         }
         UserDefaults.standard.set(deployed, forKey: deployedKey)
     }

@@ -2,7 +2,7 @@
 
 # Your own commands
 
-In Settings → Commands, under "My Commands", click "Add Command…": give it a name and choose what it does (an AI
+In Settings → Commands, at the end of "Yours", click "Add Command…": give it a name and choose what it does (an AI
 instruction, a program, a program in Terminal, a web page, a text to insert, or suggestions from a program as you type), or start from an example (Start from an Example → `@py` runs a line of Python with your `python3`, as the built-in `@py` did). Your commands come after the built-in
 ones; names are English letters only and can't be a built-in command's; they work from the next sentence.
 They're kept in `customCommands` in the config file (`~/.config/allinoneime/config.json`), which you can also edit:
@@ -52,7 +52,7 @@ They're kept in `customCommands` in the config file (`~/.config/allinoneime/conf
 A `suggestions` command ("Suggestions" in the editor) makes a program of yours a source of suggestions, like a plugin's
 completions but without writing a plugin: type its prefix (`#`, `PROJ-`) in any text field and the rows that match show
 under the caret; Tab inserts one. You use it by its prefix alone: it isn't in the @ command list, and `@issues` typed is
-just text, as a name no command has is; you manage it in Settings → Commands → My Commands. The program runs as a
+just text, as a name no command has is; you manage it in Settings → Commands. The program runs as a
 `run` command's does (in your home folder, with your login shell's PATH, never through a shell unless `argv` starts
 one). Run with no input, it prints every item, one a line, `match⇥title⇥url` (a tab between them; title and url may be
 left out), or the plugins' JSON (`{"items": [...]}`, [docs/plugins.md](plugins.md#completions-suggestions)). A line
@@ -92,13 +92,13 @@ fi
   **With title and link** (`{arg} {title} {url}` in chat apps); **Advanced** has the templates as `insert` writes them.
 - Rows, keys, the rows you picked first, the list's cache (`~/Library/Caches/AllInOneIME/suggestions/`, readable only by
   you, deleted with the command), back-off and pause are a plugin's. It's yours: no switch to turn on, it's on while it
-  exists; the **Suggestions** switch (Settings → More Settings → Suggestions, the input menu) applies. The editor shows
+  exists; the **Suggestions** switch (Settings → Commands → Scripts, Sources and Suggestions, the input menu) applies. The editor shows
   how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → My
   Commands.
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
   have it (a script extension of that name stays left out, as before).
 - Custom commands sync through iCloud as they do; a program missing on another Mac is that source's error there. One
-  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands → My Commands shows it
+  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands shows it
   as from another Mac, with the program it would run, and **Allow** or **Remove** (a notice says when one comes).
   Allowing is this Mac's own, never synced; its program changed on another Mac asks again; one you make or edit on this
   Mac never asks.
@@ -142,7 +142,7 @@ Nothing is ever replaced by itself: a space or a punctuation mark after
 the shortcut does what it always does. Only shortcuts of letters are offered (none with digits, spaces or marks), and
 only where the input method gets the letters as you type them (not where the app takes the keys itself, such as secure
 input). It works in terminals too. The list is read as you start typing, so a change in System Settings shows from the next
-word, no restart. Turn them off in Settings → More Settings → Input and keys → Chinese → Text Replacements (`textReplacements`),
+word, no restart. Turn them off in Settings → Typing → Chinese → Text Replacements (`textReplacements`; hidden while it is on: search Settings for it),
 for instance when a shortcut of yours is a syllable you type (`wo`), whose full text would push the second candidate
 down. Both remain: snippets are AllInOneIME's own, with placeholders, typed after `@`; Text Replacements are the Mac's,
 plain text, and sync through iCloud as macOS syncs them.
@@ -235,7 +235,7 @@ The config keeps them as `extensionSources`; the repository layout is in [docs/e
 Plugins are ready-made `@` commands for things not everyone needs, like `@stock AAPL 600519 700` for stock quotes.
 Installed, they work like any command.
 
-Settings → Commands → **Plugins** shows them all, the installed ones first. Click one, or move with the arrow
+Settings → Commands shows them all: the installed ones under "Yours", the others under "Available". Click one, or move with the arrow
 keys, and it is at the top of the page, with where it sends your text, its version and its author:
 
 - Not installed, it plays a short demo; nothing is sent. **Install** starts at once.
@@ -245,8 +245,8 @@ keys, and it is at the top of the page, with where it sends your text, its versi
 - **Update** shows when there is a newer version; nothing updates by itself. **Remove…** asks first, and the plugin's
   folder goes to the Trash. **Settings** has its preferences and the switches of its suggestions.
 
-The search field finds commands in all three tabs at once, Plugins, Built-in and My Commands, by name, `@name` and what they
-do. The library is fetched only when you click Browse Library…, Refresh Library or Retry in Plugins; the installed plugins work without it. A
+The search field finds every command there, by name, `@name` and what they
+do. The library is fetched only when you click Browse Library…, Refresh Library or Retry; the installed plugins work without it. A
 plugin that isn't loaded has a warning mark, and choosing it says why.
 
 `@imessage` is offered there too, as a part of the app: nothing is downloaded, it works offline, and **Install** and
@@ -256,7 +256,7 @@ installed. See [@imessage](commands.md#commands).
 Plugins are JavaScript run in a separate process: they can reach only the websites they declare
 (HTTPS), and can't read files or run other programs. They come from the
 [plugin library](https://github.com/MicroZ-LLC/AllInOneIME-plugins): its index is signed and every file must match it. Your own plugins go in `~/.config/allinoneime/plugins/` ("Open Plugins
-Folder", under Commands → "Folders and sources"): local plugins, marked "your own, not reviewed" and never overwritten by the library.
+Folder", under Commands → Scripts, Sources and Suggestions → "Folders and sources"): local plugins, marked "your own, not reviewed" and never overwritten by the library.
 "Link" plugins run no code: they put the text into a web address and open it in the browser, like `@x nice weather
 today`, which opens X's composer with the text filled in; posting is up to you on the page. The library has four
 (`@x`, `@threads`, `@bsky`, `@weibo`). `@xe` converts currencies: `@xe 100 USD CNY`, `@xe 1000 JPY EUR`, one line

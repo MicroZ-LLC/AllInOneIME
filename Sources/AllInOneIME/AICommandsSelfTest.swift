@@ -134,7 +134,7 @@ extension SelfTest {
             let settingsModel = SettingsModel(configURL: url)
             AICommandsList.openedForImage = opened
             for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                SettingsImage.render(settingsModel, page: .ai, to: snapshotDirectory.appendingPathComponent("\(name)-\(suffix).png"),
+                SettingsImage.render(settingsModel, page: .aiCommands, to: snapshotDirectory.appendingPathComponent("\(name)-\(suffix).png"),
                                      appearance: appearance) { _ = pump(timeout: $0) { false } }
             }
         }

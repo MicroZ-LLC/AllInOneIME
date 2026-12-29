@@ -53,7 +53,7 @@ struct SettingsChips<Item: Hashable>: View {
                     }
                 }
             if items.count > 1 || !keepsOne {
-                Button { remove(item) } label: { Image(systemName: "xmark.circle.fill") }
+                Button { remove(item) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.borderless)
                     .help(tr("移除\(name(item))", "Remove \(name(item))"))
                     .accessibilityLabel(tr("移除\(name(item))", "Remove \(name(item))"))

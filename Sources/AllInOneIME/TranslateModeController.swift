@@ -235,7 +235,7 @@ extension AllInOneIMEInputController {
         TranslateModeShared.chipToken += 1
         let token = TranslateModeShared.chipToken
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            guard let self, token == TranslateModeShared.chipToken, !self.composer.wantsPanel else { return }
+            guard let self, token == TranslateModeShared.chipToken, self.session.shownPanel() == nil else { return }
             self.refreshTranslateChip()
         }
     }

@@ -8,11 +8,8 @@ struct ReportDraftReviewSourceTests {
         String(try #require(InputMenuWritesTests.body(of: function, in: try source(file)), "\(file): \(function)"))
     }
 
-    @Test func settingsDraftAsksNoAIDuringSecureInput() throws {
-        let start = try Self.body("start", in: "ReportIssueSheet.swift")
-        let gate = try #require(start.range(of: "SecureInput.isOn"), "no secure input gate in SettingsReportDraft.start")
-        let ask = try #require(start.range(of: "sharedConverter.generate"))
-        #expect(gate.lowerBound < ask.lowerBound)
+    @Test func settingsDraftAsksNoAI() throws {
+        #expect(try !Self.source("ReportIssueSheet.swift").contains("sharedConverter"), "the sheet asks an AI whose draft it can't use")
     }
 
     @Test func theMenusReportWithNoFieldGoesToSettingsSheet() throws {

@@ -8,9 +8,9 @@ struct PrivacySection: View {
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        Section {
+        BlockSection {
             let hiding = model.config.redaction.enabled
-            Toggle(isOn: $model.config.redaction.enabled) {
+            BlockToggle(isOn: $model.config.redaction.enabled) {
                 titled(.hideSensitive)
             }
             .settingsRow(.hideSensitive, standingIn: hiding ? [] : [.wordsToHide], shown: model.spot)
@@ -24,8 +24,8 @@ struct PrivacySection: View {
                     }
                 }
                 LabeledContent {
-                    TextField("", text: Binding(get: { model.wordsField }, set: { model.editWords($0) }),
-                              prompt: Text(tr("项目代号、名字…，用逗号分开", "A codename, a name…, separated by commas")))
+                    BlockField(title: SettingsSpot.wordsToHide.title, text: Binding(get: { model.wordsField }, set: { model.editWords($0) }),
+                               prompt: tr("项目代号、名字…，用逗号分开", "A codename, a name…, separated by commas"))
                         .focused($wordsFocused)
                         .onSubmit(model.commitWords)
                         .onChange(of: wordsFocused) { if !wordsFocused { model.commitWords() } }
@@ -35,12 +35,10 @@ struct PrivacySection: View {
                 }
                 .settingsRow(.wordsToHide, shown: model.spot)
             }
-        } header: {
-            SectionTitle(tr("发给 AI 的内容", "What Goes to the AI"), icon: SettingsPage.privacy.icon)
         } footer: {
             Text(model.triggered(tr("只用于发给你的 AI 服务的请求；@agent、从网站取数据或打开网站的插件（@stock、@x）和脚本扩展照原样发送文字。",
                                     "Applies to requests to your AI service; @agent, plugins that fetch from or open a website (@stock, @x) and script extensions send text as typed.")))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(BlockLayout.note).foregroundStyle(Color.quietText)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
@@ -53,12 +51,12 @@ struct PrivacySection: View {
             if !model.wordsEdited { model.showWords(model.config.redaction.customWords) }
         }
         .onChange(of: model.config.redaction) { model.save() }
-        Section {
+        BlockSection {
             AppsWithoutAISection(model: model)
         }
         .disabled(!model.canSave)
-        Section {
-            Toggle(isOn: $model.config.agentPageContext) {
+        BlockSection {
+            BlockToggle(isOn: $model.config.agentPageContext) {
                 VStack(alignment: .leading, spacing: 2) {
                     titled(.pageContext)
                     if model.autocompleteState.on, Autocomplete.sendsMessages(model.config) {
@@ -69,40 +67,22 @@ struct PrivacySection: View {
                 }
             }
             .settingsRow(.pageContext, shown: model.spot)
-            TextField(text: Binding(get: { nameField ?? model.config.yourName }, set: { nameField = $0 }),
-                      prompt: Text(tr("例如：张伟, zhangwei", "e.g. Alex Chen, alexc"))) {
-                titled(tr("你的名字", "Your name"),
-                       tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
-                          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing."))
+            LabeledContent {
+                BlockField(title: tr("你的名字", "Your name"), text: Binding(get: { nameField ?? model.config.yourName }, set: { nameField = $0 }),
+                           prompt: tr("例如：张伟, zhangwei", "e.g. Alex Chen, alexc"))
+                    .focused($nameFocused)
+                    .onSubmit(commitName)
+                    .onChange(of: nameFocused) { if !nameFocused { commitName() } }
+            } label: {
+                explained(tr("你的名字", "Your name"),
+                          tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
+                             "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing."))
             }
-            .focused($nameFocused)
-            .onSubmit(commitName)
-            .onChange(of: nameFocused) { if !nameFocused { commitName() } }
-            Toggle(isOn: $model.config.learnsEnglishWords) {
-                titled(.learnEnglishWords)
-            }
-            .settingsRow(.learnEnglishWords, shown: model.spot)
             LearnedRow(model: model)
-        } header: {
-            SectionTitle(tr("记住和学习", "Remembered and Learned"), icon: SettingsPage.privacy.icon)
         }
         .disabled(!model.canSave)
-        .onChange(of: model.config.learnsEnglishWords) { model.save() }
         .onDisappear(perform: commitName)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification).receive(on: RunLoop.main)) { _ in commitName() }
-        Section {
-            Toggle(isOn: $model.config.sendsInstallID) {
-                titled(.installID)
-            }
-            .settingsRow(.installID, shown: model.spot)
-        } header: {
-            SectionTitle(tr("发给 allinoneime.com 的内容", "What Goes to allinoneime.com"), icon: SettingsPage.privacy.icon)
-        }
-        .disabled(!model.canSave)
-        .onChange(of: model.config.sendsInstallID) {
-            model.save()
-            if !model.config.sendsInstallID { UpdateController.shared.forgetInstallID() }
-        }
     }
 
     private func commitName() {

@@ -11,7 +11,7 @@ Installing AllInOneIME
    provider in AllInOneIME Settings first (Amazon Bedrock, the Claude API, Gemini, an
    OpenAI-compatible service, or Apple Intelligence on this Mac).
 
-To update: Settings → About → Check for Updates, or install again from the new disk image; there's
+To update: Settings → General → Software Update → Check for Updates, or install again from the new disk image; there's
 no need to uninstall first. Updating from 0.6.2 or earlier, macOS asks once for your login password
 for each key AllInOneIME saved in the keychain: enter it and click "Always Allow".
 To uninstall: open "Install AllInOneIME" and click Uninstall…. Settings and learned words are kept.
@@ -31,7 +31,7 @@ AllInOneIME 安装说明
    先在「AllInOneIME 设置」里选好 AI 服务（Amazon Bedrock、Claude API、Gemini、
    兼容 OpenAI 的服务，或本机的 Apple Intelligence）。
 
-更新：设置 →「关于」→「检查更新」，或者用新版的磁盘映像再安装一次，不用先卸载。
+更新：设置 →「通用」→「软件更新」→「检查更新」，或者用新版的磁盘映像再安装一次，不用先卸载。
 从 0.6.2 或更早的版本更新后，AllInOneIME 存在钥匙串里的每个 key，macOS 都会问一次登录密码：
 输入后点「始终允许」。
 卸载：打开「安装 AllInOneIME」，点「卸载…」。设置和学到的词会保留。

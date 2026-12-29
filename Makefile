@@ -150,7 +150,7 @@ QUICK_DATA    := $(DEPS)/rime-quick
 QUICK_BUILT   := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 
-.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE symbols-zip symbols-check test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-promote update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -327,6 +327,17 @@ strings:
 strings-check:
 	$(STRINGS_TOOL) --check
 
+# The debug symbols taken out of the apps as they are built (Scripts/split-symbols.sh), a .dSYM each: Scripts/symbolicate.py
+# needs them to name the functions in a crash report or a log of that build. Keep every shipped build's: `make dmg` and
+# `make release-parts` leave them in SYMBOLS_ZIP too (not in the update or on the disk image).
+SYMBOLS_DIR := $(BUILD_DIR)/symbols
+SYMBOLS_ZIP  = $(BUILD_DIR)/$(APP_NAME)-$(VERSION)-symbols.zip
+
+symbols-zip:
+	rm -f "$(SYMBOLS_ZIP)"
+	ditto -c -k --norsrc --noextattr --noacl "$(SYMBOLS_DIR)" "$(SYMBOLS_ZIP)"
+	@echo "Built $(SYMBOLS_ZIP) (keep it: only these symbols name the functions in this build's crash reports)"
+
 app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md
 	rm -rf "$(APP)"
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" "$(APP)/Contents/Frameworks" "$(APP)/Contents/SharedSupport"
@@ -337,6 +348,7 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	test -s "$(APP)/Contents/Resources/$(CORE_RESOURCES)/Contents/Resources/NamedGlyphsOwn.txt"
 	Scripts/check-weak-links.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
 	Scripts/strip-rpaths.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
+	Scripts/split-symbols.sh "$(APP)/Contents/MacOS/$(APP_NAME)" "$(SYMBOLS_DIR)"
 	cp Resources/Info.plist "$(APP)/Contents/Info.plist"
 	# The licenses travel with the binaries (librime's BSD license asks for its notice). The user guide is what @question
 	# reads for a question about AllInOneIME (UserGuide in the core).
@@ -457,6 +469,7 @@ settings-app: $(STRINGS_BUILD) Resources/AppIcon.icns
 	mkdir -p "$(SETTINGS_APP)/Contents/MacOS" "$(SETTINGS_APP)/Contents/Resources"
 	cp "$$($(SWIFT_BUILD) --show-bin-path)/AllInOneIMESettings" "$(SETTINGS_APP)/Contents/MacOS/AllInOneIMESettings"
 	Scripts/strip-rpaths.sh "$(SETTINGS_APP)/Contents/MacOS/AllInOneIMESettings"
+	Scripts/split-symbols.sh "$(SETTINGS_APP)/Contents/MacOS/AllInOneIMESettings" "$(SYMBOLS_DIR)"
 	cp Resources/Settings-Info.plist "$(SETTINGS_APP)/Contents/Info.plist"
 	cp Resources/AppIcon.icns "$(SETTINGS_APP)/Contents/Resources/AppIcon.icns"
 	for lang in en zh-Hans; do \
@@ -490,6 +503,7 @@ installer-bundle: app settings-app $(STRINGS_BUILD)
 	cp "$$($(SWIFT_BUILD) --show-bin-path)/AllInOneIMEInstaller" "$(INSTALLER_APP)/Contents/MacOS/AllInOneIMEInstaller"
 	Scripts/check-weak-links.sh "$(INSTALLER_APP)/Contents/MacOS/AllInOneIMEInstaller"
 	Scripts/strip-rpaths.sh "$(INSTALLER_APP)/Contents/MacOS/AllInOneIMEInstaller"
+	Scripts/split-symbols.sh "$(INSTALLER_APP)/Contents/MacOS/AllInOneIMEInstaller" "$(SYMBOLS_DIR)"
 	cp Resources/Installer-Info.plist "$(INSTALLER_APP)/Contents/Info.plist"
 	cp Resources/AppIcon.icns "$(INSTALLER_APP)/Contents/Resources/AppIcon.icns"
 	for lang in en zh-Hans; do \
@@ -532,7 +546,7 @@ dmg:
 	@[ -n "$(DIST_PROFILE)" ] || { echo "error: make dmg needs DIST_PROFILE (the Developer ID provisioning profile)" >&2; exit 1; }
 	$(MAKE) installer-app SIGN_IDENTITY="$(DIST_IDENTITY)" ARCHS="$(DIST_ARCHS)" PROFILE="$(DIST_PROFILE)" PROFILE_ALL_DEVICES=1
 	Scripts/make-dmg.sh "$(INSTALLER_APP)" "$(DMG)" "$(APP_NAME) $(VERSION)" "$(DIST_IDENTITY)" "$(NOTARY_PROFILE)"
-	$(MAKE) update-zip
+	$(MAKE) update-zip symbols-zip
 
 # What the release pipeline (MicroZ-LLC/AllInOneIME-release: its scripts/build.sh) builds, then signs and ships, into
 # PARTS_DIR (a new or empty folder), and nothing else there: payload/ with the two apps, installer/ with the installer
@@ -557,6 +571,7 @@ release-parts:
 	mv "$(INSTALLER_APP)" "$(PARTS_DIR)/installer/"
 	cp "$(DIST_PROFILE)" "$(PARTS_DIR)/payload/$(APP_NAME).app/Contents/embedded.provisionprofile"
 	Scripts/stage-dmg-files.sh "$(PARTS_DIR)/dmg-stage"
+	$(MAKE) symbols-zip
 	@echo "Built $(PARTS_DIR)"
 
 # release-parts's three apps, in build/ (a make of its own, for its settings).
@@ -588,13 +603,20 @@ update-zip:
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
 # A staged release adds UPDATE_SHARE=25 (1 to 100, the percentage of Macs that install it by themselves): running the
 # target again with a larger number raises it later, and leaving it out means everyone.
+# UPDATE_BETA=1 writes update-beta.json and its .sig instead: only the Macs with "Get beta updates" on read it (0.8.0 and
+# later). The same build then goes to everyone with `make update-promote`, which copies both files, as they are, over
+# update-v2.json and its .sig: the signature stays good.
 # Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
 # and the apps check it once a day.
 SITE_DIR ?= ../AllInOneIME-site
-RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v$(VERSION)
+# Where the v<version> release is: this repository (README's steps make it here), or
+# RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases. The app downloads from no other.
+RELEASE_REPOSITORY ?= MicroZ-LLC/AllInOneIME
+RELEASE_DOWNLOADS = https://github.com/$(RELEASE_REPOSITORY)/releases/download/v$(VERSION)
 UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
 UPDATE_SHARE ?=
+UPDATE_BETA ?=
 
 # The updater end to end against a temporary install and a test server on 127.0.0.1 (Scripts/test-update.sh):
 # never the installed app, nothing registered. Offline: the apps are signed ad hoc (no signing identity, so no
@@ -614,8 +636,14 @@ update-manifest:
 	@test -d "$(SITE_DIR)/public" || { echo "error: no $(SITE_DIR)/public; check out MicroZ-LLC/AllInOneIME-site there, or set SITE_DIR"; exit 1; }
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
-		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
-		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+		--notes "https://github.com/$(RELEASE_REPOSITORY)/releases/tag/v$(VERSION)" \
+		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(filter 1,$(UPDATE_BETA)),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+
+update-promote:
+	@for file in update-beta.json update-beta.json.sig; do \
+		test -s "$(SITE_DIR)/public/$$file" || { echo "error: no $(SITE_DIR)/public/$$file; nothing changed"; exit 1; }; done
+	cp "$(SITE_DIR)/public/update-beta.json" "$(SITE_DIR)/public/update-v2.json"
+	cp "$(SITE_DIR)/public/update-beta.json.sig" "$(SITE_DIR)/public/update-v2.json.sig"
 
 # The tests: `make test` is `make test-mac`, the macOS shell's, which CI runs on the Mac mini when the change can affect
 # it (quality.yml, Scripts/test-scope.sh). The core's own tests, its build for iOS and its portability guards are the
@@ -662,19 +690,23 @@ test: test-mac
 # the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (the Chinese pack is there after
 # `make deps`: a Rime test without it fails, not skips), told where the core is (ALLINONEIME_CORE_DIR: the tests that
 # read its files, Tests/AllInOneIMEMacTests/CoreCheckout.swift). This package's tests run even when the core's fail.
+# Scripts/check-warnings.py builds everything that ships (`swift build`) and compares its compiler warnings with
+# Scripts/compiler-warnings.txt (3: they changed). The tests still run then, and the target fails after them.
 # First of all Scripts/held-modifiers.swift: a modifier key that stands as pressed on this Mac (left so by an earlier
 # run) makes about ninety tests fail, so it is let go, or the run ends at once and says which key it is.
 test-mac: deps strings-check
 	swift Scripts/held-modifiers.swift
 	python3 -B -m unittest Scripts/test_changelog.py
-	swift build --product $(APP_NAME)
-	@bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
+	@warnings=0; python3 -B Scripts/check-warnings.py -- swift build || warnings=$$?; \
+	[ $$warnings -eq 0 ] || [ $$warnings -eq 3 ] || exit $$warnings; \
+	bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
 	binary="$$bin/$(APP_NAME)"; \
 	[ -f "$$binary" ] && [ -x "$$binary" ] || { echo "test-mac: no input method at $$binary to run the core's tests with" >&2; exit 1; }; \
 	with_app=$$(Scripts/core-tests-with-app.sh "$(CORE)") || exit; \
 	hosted=$$($(TEST_TMP) "$(CORE)/Scripts/hosted-runner-skips.sh" --check --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)") || exit; status=0; \
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$binary" $(TEST_TMP) $(TEST_RETRY) swift test --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)" --filter "$$with_app|$$hosted" || status=$$?; \
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_CORE_DIR="$(CORE)" ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) $(TEST_RETRY) swift test $(if $(TEST_SKIP),--skip "$(TEST_SKIP)") || exit; \
+	[ $$warnings -eq 0 ] || { echo "test-mac: the compiler's warnings changed (check-warnings, before the tests)" >&2; exit $$warnings; }; \
 	exit $$status
 
 # The tests that need windows really drawn on screen (Scripts/on-screen-tests.txt), alone: on an unlocked Mac, when CI
@@ -693,7 +725,8 @@ test-pack: deps
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
 # against its table: Scripts/test-scope-test.sh); what `make release-parts` leaves where, with fake build tools
-# (Scripts/release-parts-test.sh); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
+# (Scripts/release-parts-test.sh); how the debug symbols are kept and used (Scripts/symbols-test.sh); the list of the compiler's warnings, which test-mac's build is held to
+# (Scripts/check-warnings.py, after its own tests); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
 # its own tests); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
 # gets a token, the issue's digest, the artifact and bundles it publishes and those it refuses, the branches and PRs it
 # never replaces, what it puts back, and its workflows' permissions; offline);
@@ -709,13 +742,17 @@ test-pack: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet strings-check changelog-check scope-check release-parts-check no-comments pr-rules pipeline-check
+lint-local: swiftlint ratchet warnings-list strings-check changelog-check scope-check release-parts-check symbols-check no-comments pr-rules pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
 
 ratchet:
 	"$(CORE)/Scripts/check-ratchet.sh" $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
+
+warnings-list:
+	python3 -B Scripts/test_check_warnings.py
+	$(if $(LINT_BASE),python3 -B Scripts/check-warnings.py --base $(LINT_BASE))
 
 core-pin:
 	Scripts/check-core-pin-test.sh
@@ -732,6 +769,9 @@ scope-check:
 
 release-parts-check:
 	Scripts/release-parts-test.sh
+
+symbols-check:
+	Scripts/symbols-test.sh
 
 no-comments:
 	python3 -B Scripts/check-no-comments.py --check
@@ -755,6 +795,11 @@ pipeline-check:
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
 	"$(CORE)/Scripts/check-ratchet.sh" --update Sources
+
+# Lowers Scripts/compiler-warnings.txt to today's warnings: apart from lint-baseline, as it builds, and with the Mac
+# mini's Xcode, as another one tells other warnings.
+warnings-baseline: deps
+	python3 -B Scripts/check-warnings.py --update -- swift build
 
 check: lint test
 

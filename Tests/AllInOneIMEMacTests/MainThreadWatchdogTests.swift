@@ -69,7 +69,8 @@ struct MainThreadWatchdogTests {
         let watchdog = MainThreadWatchdog(limit: 0.3, every: 0.1) { line in lines.withLock { $0.append(line) } }
         try await Task.sleep(for: .milliseconds(200))
         Self.holdUp(seconds: 1)
-        for _ in 0..<50 where !lines.withLock({ $0.contains { $0.hasPrefix("main thread answers again after ") } }) {
+        let awaited = ["main thread stack while stalled (", "main thread answers again after "]
+        for _ in 0..<100 where !lines.withLock({ lines in awaited.allSatisfy { start in lines.contains { $0.hasPrefix(start) } } }) {
             try await Task.sleep(for: .milliseconds(100))
         }
         let told = lines.withLock { $0 }

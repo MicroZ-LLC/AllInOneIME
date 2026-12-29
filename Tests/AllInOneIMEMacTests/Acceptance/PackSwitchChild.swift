@@ -44,6 +44,7 @@ enum PackSwitchChild {
         PackSettlesAtStartAcceptanceTests.scenes, PackTurnsAcceptanceTests.scenes, PackAsksNobodyAcceptanceTests.scenes,
         PackNeighboursAcceptanceTests.scenes, PackRoomAcceptanceTests.scenes, PackSwitchClockTests.scenes,
         KoreanHindiPackUpdateAcceptanceTests.scenes, KoreanHindiPackUpdateTurnsAcceptanceTests.scenes,
+        SentenceModelPackAcceptanceTests.scenes, ChineseCrashGuardAcceptanceTests.scenes,
     ]
 
     private static func compile() throws -> URL {
@@ -53,6 +54,7 @@ enum PackSwitchChild {
             + ".reduce(into: [:]) { $0.merge($1) { first, _ in first } }\n"
         var own = ["StandIns": PackSwitchStandIns.swift, "Shelf": PackSwitchShelf.swift, "Stage": PackSwitchStage.swift, "Scenes": list]
         for scene in scenes { own[scene.name] = scene.swift }
+        own["RemovalText"] = try removalText()
         var sources: [String] = []
         for (name, swift) in own.sorted(by: { $0.key < $1.key }) {
             let file = folder.appendingPathComponent("\(name).swift")
@@ -67,6 +69,17 @@ enum PackSwitchChild {
                                                parseAsLibrary: true, timeout: 600)
         guard built.status == 0 else { throw Failure(description: "compiling the pack manager with its stand-ins:\n\(built.output)") }
         return executable
+    }
+
+    private static func removalText() throws -> String {
+        let file = repository.appendingPathComponent("Sources/AllInOneIME/SentenceModelRow.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        guard let start = source.range(of: "\nextension LanguagePackManager {\n"),
+              let end = source.range(of: "\n}\n", range: start.upperBound..<source.endIndex),
+              source[start.upperBound..<end.lowerBound].contains("func addOnsRemoved(with") else {
+            throw Failure(description: "no extension of LanguagePackManager with addOnsRemoved(with:) in \(file.path)")
+        }
+        return "import AllInOneIMECore\nimport Foundation\n" + source[start.lowerBound..<end.upperBound]
     }
 
     private static func launch(_ scene: String, home: URL) throws -> Report {

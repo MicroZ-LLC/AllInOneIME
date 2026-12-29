@@ -63,13 +63,15 @@ extension CandidateView {
         var color: NSColor
         var dark: Bool
         var cutOut: Bool
+        var weight: NSFont.Weight
     }
     private static var symbols: [SymbolKey: NSImage] = [:]
 
-    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, cutOut: Bool = false) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, cutOut: cutOut)
+    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, cutOut: Bool = false,
+                       weight: NSFont.Weight = .semibold) -> NSImage? {
+        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, cutOut: cutOut, weight: weight)
         if let image = symbols[key] { return image }
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
             .applying(cutOut ? .preferringMonochrome() : NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let plain = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
             return nil
@@ -148,7 +150,11 @@ extension CandidateView {
         view.needsDisplay = true
     }
 
-    func voiceBarsShown(_ shown: Bool) { voiceBars?.shown = shown }
+    func motionShown(_ shown: Bool) {
+        voiceBars?.shown = shown
+        lightShown(shown)
+        ringShown(shown)
+    }
 
     private var voiceBars: VoiceBarsView? { subviews.lazy.compactMap { $0 as? VoiceBarsView }.first }
 
@@ -162,13 +168,6 @@ extension CandidateView {
 }
 
 extension CandidateView {
-    static func inputLine(_ text: String) -> NSAttributedString {
-        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
-        let caret = (text as NSString).range(of: "▏")
-        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
-        return line
-    }
-
     static func laidOut<T>(_ text: NSAttributedString, _ body: (NSLayoutManager, NSTextContainer) -> T) -> T {
         let storage = NSTextStorage(attributedString: text), layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: Metrics.maxTextWidth, height: .greatestFiniteMagnitude))
@@ -179,7 +178,7 @@ extension CandidateView {
     }
 
     static func boundary(in input: PanelModel.Input, at point: NSPoint) -> Int {
-        laidOut(inputLine(input.line)) { layout, container in
+        laidOut(inputLine(input)) { layout, container in
             guard layout.numberOfGlyphs > 0 else { return 0 }
             var fraction: CGFloat = 0
             let glyph = layout.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: &fraction)
@@ -393,14 +392,8 @@ extension NSColor {
     }
 }
 
-extension NSColor {
-    convenience init(_ rgb: IconTone.RGB) {
-        self.init(srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
-    }
-}
-
 extension CandidateView.Icon {
-    func lightTone(dark: Bool) -> IconTone { (tone ?? Self.token(of: color)).tone(dark: dark) }
+    var token: IconToken.Color { tone ?? Self.token(of: color) }
 
     private static func token(of color: NSColor) -> IconToken.Color {
         if let name = IconToken.Color.names.first(where: { IconToken.Color.named($0).map(NSColor.icon) == color }) {

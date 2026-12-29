@@ -42,11 +42,13 @@ struct AutocompleteChatDocsAcceptanceTests {
         return Array(lines[(first + 1)...].prefix { $0.hasPrefix("  ") })
     }
 
-    @Test func p29_bothPrivacyPagesNameSettingsAIWhereItSaysWhatAutocompleteSends() throws {
+    @Test func p29_bothPrivacyPagesNameSettingsTypingAloneAsTheSwitchsPlace() throws {
         let english = try Self.autocompleteItem("docs/privacy.md", from: "- Autocomplete (off by default)").joined()
         let chinese = try Self.autocompleteItem("docs/zh-CN/privacy.md", from: "- 续写（默认关）").joined()
-        #expect(english.contains("Settings → AI"))
-        #expect(chinese.range(of: #"设置 ?→ ?「?AI」?"#, options: .regularExpression) != nil, "the Chinese page doesn't say it")
+        #expect(english.contains("Settings → Typing"))
+        #expect(!english.contains("Settings → AI"), "the switch isn't on the AI page")
+        #expect(chinese.range(of: #"设置 ?→ ?「?打字」?"#, options: .regularExpression) != nil, "the Chinese page doesn't say it")
+        #expect(chinese.range(of: #"设置 ?→ ?「?AI」?"#, options: .regularExpression) == nil, "the switch isn't on the AI page")
     }
 
     @Test func p29_bothPrivacyPagesSayThatAShortcutOnlyTheAppSeesSendsNothing() throws {

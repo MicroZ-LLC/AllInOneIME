@@ -4,8 +4,9 @@ public enum PanelGround {
     public typealias RGB = MagicKeyPalette.RGB
 
     public static let textContrast = 4.7
+    public static let chosenContrast = 4.8
 
-    public static func base(dark: Bool) -> (white: Double, alpha: Double) { dark ? (0.16, 0.75) : (0.995, 0.5) }
+    public static func base(dark: Bool) -> (white: Double, alpha: Double) { dark ? (0.085, 0.75) : (0.995, 0.5) }
 
     public static func materialOverWindow(dark: Bool) -> [RGB] { (dark ? [0.1, 0.29] : [0.698, 0.965]).map(gray) }
 

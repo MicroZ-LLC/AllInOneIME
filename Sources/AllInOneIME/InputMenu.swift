@@ -8,9 +8,9 @@ enum SettingsSpot: String, CaseIterable {
     case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, textReplacements
     case englishWords, codingLanguage
     case switchKey, candidateLayout, keyHints
-    case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory
+    case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory, voiceInput
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
-    case provider, model, apiKey, awsProfile, baseURL, testConnection
+    case provider, model, apiKey, awsProfile, baseURL, testConnection, mcpServers
     case aiCommands, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
     case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
     case customCommands, agent, notes, plugins, scriptExtensions, extensionSources
@@ -65,15 +65,7 @@ extension AllInOneIMEInputController {
                                    action: nil, keyEquivalent: "")
         let inputs = NSMenu()
         for language in current.inputLanguages {
-            let usable = LanguagePackManager.shared.isUsable(language)
-            let title = SessionText.inputName(language, language: UIText.language, chinese: current.typedChinese)
-                + (usable ? "" : tr("（还没有语言包）", " (no language pack yet)"))
-            let item = NSMenuItem(title: title, action: #selector(setDefaultInput(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = language.rawValue
-            item.state = current.defaultInput == language ? .on : .off
-            item.isEnabled = config != nil && usable
-            inputs.addItem(item)
+            inputs.addItem(inputChoice(language, current: current, canChange: config != nil))
         }
         inputs.addItem(.separator())
         if current.inputs.count > 1 {
@@ -110,6 +102,24 @@ extension AllInOneIMEInputController {
         update.target = self
         menu.addItem(update)
         return menu
+    }
+
+    @MainActor
+    private func inputChoice(_ language: Language, current: Config, canChange: Bool) -> NSMenuItem {
+        let isInstalled = LanguagePackManager.shared.isUsable(language)
+        let isOff = LanguagePackManager.isOff(language)
+        var title = SessionText.inputName(language, language: UIText.language, chinese: current.typedChinese)
+        if !isInstalled {
+            title += tr("（还没有语言包）", " (no language pack yet)")
+        } else if isOff {
+            title += tr("（暂时停用）", " (off for now)")
+        }
+        let item = NSMenuItem(title: title, action: #selector(setDefaultInput(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = language.rawValue
+        item.state = current.defaultInput == language ? .on : .off
+        item.isEnabled = canChange && isInstalled && !isOff
+        return item
     }
 
     static func menuItem(from sender: Any?) -> NSMenuItem? {
@@ -150,7 +160,7 @@ extension AllInOneIMEInputController {
         autocomplete.state = shown.on ? .on : .off
         autocomplete.isEnabled = config != nil && shown.available
         autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
-            ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
+            ?? tr("停一下，光标后出现浅紫色的字，按 Tab 接受", "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it")
         items.append(autocomplete)
         for line in AutocompleteSwitch.lineItems(shown, config ?? .default) {
             if line.action == nil { line.tag = Self.autocompleteDestinationTag } else { line.target = self }
@@ -257,7 +267,7 @@ extension AllInOneIMEInputController {
     @objc func checkForUpdates(_ sender: Any?) {
         MainActor.assumeIsolated {
             perform(composer.commitAll(), client: nil)
-            SettingsWindow.shared.show(page: .about, activating: true)
+            SettingsWindow.shared.show(page: SettingsSpot.updates.page, spot: .updates, activating: true)
             if UpdateController.shared.available == nil { UpdateController.shared.check(userInitiated: true) }
         }
     }

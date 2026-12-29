@@ -263,7 +263,7 @@ extension SelfTest {
             _ = pump(timeout: 1) { false }
             let panel = CandidatePanel.shared
             panel.hide()
-            panel.show(controller.panelModel(), anchor: field.caretRect)
+            panel.show(controller.panelModel().shown, anchor: field.caretRect)
             snapshot(name, in: directory)
             try? Data(controller.preedit.utf8).write(to: directory.appendingPathComponent("\(name).marked.txt"))
             _ = escape(controller, field)

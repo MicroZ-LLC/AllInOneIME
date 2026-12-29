@@ -242,7 +242,7 @@ struct CommandEditor: View {
                     Text(UIText.suggestionsProgramRuns(on: .mac)).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .formStyle(.grouped)
+            .modifier(SheetFormStyles())
 
             HStack {
                 if let problem { Text(problem).foregroundStyle(.red).font(.callout) }

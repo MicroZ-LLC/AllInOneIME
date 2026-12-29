@@ -77,6 +77,8 @@ enum PackSwitchShelf {
             var files = ["pack.json": Data("{\"id\":\"\(pack.id)\",\"version\":\"\(version)\"}".utf8)]
             if pack == .chinesePinyin {
                 for (name, text) in chinese(version, types: types) { files[name] = Data(text.utf8) }
+            } else if pack == .chineseSentences {
+                files[SentenceModel.fileName] = Data("a fake sentence model of \(version)".utf8)
             } else {
                 for name in pack.requiredFiles where name != "pack.json" {
                     files[name] = try table(Data(contentsOf: Places.tables.appendingPathComponent("\(pack.id)/\(name)")))

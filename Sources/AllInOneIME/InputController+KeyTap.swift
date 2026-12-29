@@ -17,6 +17,7 @@ extension AllInOneIMEInputController {
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
         guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else { return nil }
         UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime
+        AgentReturnKeeper.shared.typed(nil)
         atTap = true
         defer { atTap = false }
         return handleKeyDown(key, client: client)
@@ -72,13 +73,23 @@ extension AllInOneIMEInputController {
     @MainActor
     func handedOver(_ event: NSEvent) {
         RecentInput.shared.handedOver(event)
-        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { attachKeyGuard() }
+        takeFieldIfUntold()
+        KeyGuard.shared.handedOver(event)
     }
 
     @MainActor
-    func attachKeyGuard() {
+    func takeFieldIfUntold() {
+        guard !KeyGuard.shared.isAttached(self) else { return }
+        let last = Self.activeController.flatMap { $0.activeApp ?? $0.appID }
+        let staysInApp = last != nil && last == activeApp ?? appID
+        Self.activeController = self
+        attachKeyGuard(sameField: staysInApp)
+    }
+
+    @MainActor
+    func attachKeyGuard(sameField: Bool = false) {
         composer.magicChord = services.loadSettings().magicChord
-        KeyGuard.shared.attach(self, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
+        KeyGuard.shared.attach(self, sameField: sameField, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
             self?.keyAtTap(event) ?? nil
         }
         watchPointerDowns()

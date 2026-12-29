@@ -28,7 +28,7 @@ public struct UpdateNotice: Equatable, Sendable {
 
     public static func failed(_ version: String) -> UpdateNotice {
         UpdateNotice(kind: .failed, version: version, title: tr("没能更新到 \(version)", "Couldn't update to \(version)"),
-                     body: tr("点这里在 设置 →「关于」里看原因。", "Click to see why in Settings → About."))
+                     body: tr("点这里在 设置 →「通用」里看原因。", "Click to see why in Settings → General."))
     }
 
     public static func summary(of manifest: UpdateManifest, language: String) -> String? {
@@ -56,6 +56,7 @@ public protocol UpdateNoticePoster: AnyObject {
     func permission() async -> UpdateNoticePermission
     func askPermission() async -> Bool
     func post(_ notice: UpdateNotice) async
+    func withdraw(_ kinds: [UpdateNotice.Kind], _ version: String)
 }
 
 @MainActor
@@ -63,6 +64,8 @@ public final class UpdateNotifier {
     public static let notifiedKey = "updateLastNotified"
     public static let installingKey = "updateInstallingFromNotice"
     public static let reminderKey = "updateReminder"
+    public static let offersBetaKey = "updateManifestIsBeta"
+    public static let failedBetasKey = "updateFailedBetas"
 
     public var poster: any UpdateNoticePoster
     public var defaults: UserDefaults
@@ -71,7 +74,8 @@ public final class UpdateNotifier {
     public var install: () -> String?
     public var openAbout: () -> Void
     public var now: () -> Date = Date.init
-    private var posting = false
+    private var posting: Int?
+    private var forgotten = 0, failedBetasForgotten = 0
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
         self.poster = poster
@@ -83,6 +87,8 @@ public final class UpdateNotifier {
     }
 
     public var lastNotified: String? { defaults.string(forKey: Self.notifiedKey) }
+
+    private var failedBetas: [String] { defaults.stringArray(forKey: Self.failedBetasKey) ?? [] }
 
     private var reminder: UpdateReminder? {
         defaults.data(forKey: Self.reminderKey).flatMap { try? JSONDecoder().decode(UpdateReminder.self, from: $0) }
@@ -104,17 +110,22 @@ public final class UpdateNotifier {
 
     @discardableResult
     public func found(_ manifest: UpdateManifest, availability: UpdateAvailability, installable: Bool) async -> Bool {
-        guard availability == .available, installable, !posting, wants(manifest.version) else { return false }
-        posting = true
-        defer { posting = false }
+        guard availability == .available, installable, posting != forgotten, wants(manifest.version) else { return false }
+        let round = forgotten
+        posting = round
+        defer { if posting == round { posting = nil } }
         let allowed: Bool
         switch await poster.permission() {
         case .allowed: allowed = true
         case .denied: allowed = false
         case .notAsked: allowed = await poster.askPermission()
         }
-        guard allowed, wants(manifest.version) else { return false }
+        guard allowed, round == forgotten, wants(manifest.version) else { return false }
         await poster.post(.available(manifest))
+        guard round == forgotten else {
+            poster.withdraw([.available], manifest.version)
+            return false
+        }
         remember(UpdateReminder.adding(manifest.version, to: reminder, now: now()))
         return true
     }
@@ -123,6 +134,24 @@ public final class UpdateNotifier {
         guard availability == .available, !isOlder(manifest.version) else { return }
         let times = reminder.flatMap { $0.version == manifest.version ? $0.times : nil } ?? 1
         remember(UpdateReminder(version: manifest.version, times: times, last: now()))
+    }
+
+    public func forgetFailedBetas() {
+        failedBetasForgotten += 1
+        for version in failedBetas { poster.withdraw([.failed], version) }
+        defaults.removeObject(forKey: Self.failedBetasKey)
+    }
+
+    public func forgetBetas() {
+        forgetFailedBetas()
+        defaults.removeObject(forKey: Self.installingKey)
+        forgetOffer()
+    }
+
+    public func forgetOffer() {
+        forgotten += 1
+        if let lastNotified { poster.withdraw([.available], lastNotified) }
+        for key in [Self.notifiedKey, Self.reminderKey] { defaults.removeObject(forKey: key) }
     }
 
     public func respond(_ action: UpdateNoticeAction) throws {
@@ -147,7 +176,10 @@ public final class UpdateNotifier {
     }
 
     private func postFailure(_ version: String) async {
-        guard await poster.permission() == .allowed else { return }
+        let isBeta = defaults.bool(forKey: Self.offersBetaKey), round = failedBetasForgotten
+        guard await poster.permission() == .allowed, !isBeta || round == failedBetasForgotten else { return }
+        if isBeta { defaults.set(failedBetas.filter { $0 != version } + [version], forKey: Self.failedBetasKey) }
         await poster.post(.failed(version))
+        if isBeta, round != failedBetasForgotten { poster.withdraw([.failed], version) }
     }
 }

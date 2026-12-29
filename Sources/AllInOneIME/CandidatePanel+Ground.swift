@@ -45,39 +45,34 @@ extension CandidateView {
 
     private static func quietGrounds(accent: PanelGround.RGB, dark: Bool) -> [PanelGround.RGB] {
         let plain = PanelGround.behindText(dark: dark, seesThrough: true), ink = PanelGround.gray(dark ? 1 : 0)
-        let rows = plain + PanelGround.layer(accent, dark ? 0.12 : 0.07, over: plain)
+        let rows = plain + PanelGround.layer(ink, dark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
         let keycaps = PanelGround.layer(ink, dark ? 0.1 : 0.06, over: rows), badges = PanelGround.layer(ink, dark ? 0.12 : 0.07, over: plain)
         return rows + keycaps + badges + PanelGround.layer(accent, dark ? 0.24 : 0.12, over: plain)
     }
 
-    func quietInk(selected: Bool) -> NSColor { selected && Self.seesThrough ? palette.selectedComment : Self.quietNow }
+    func quietInk(selected: Bool) -> NSColor { selected ? palette.selectedComment : Self.quietNow }
 
-    static func actionKeycapAlpha(dark: Bool) -> CGFloat { dark ? 0.22 : 0.12 }
+    func groundIsDark(selected: Bool) -> Bool { isDark && !selected }
 
-    static func chosenGrounds(_ tint: (color: NSColor, alpha: CGFloat), dark: Bool) -> [NSColor] {
-        guard seesThrough else { return [] }
-        return PanelGround.layer(PanelGround.RGB(tint.color), Double(tint.alpha), over: PanelGround.behindText(dark: dark, seesThrough: true)).map(NSColor.init)
-    }
+    private func inkAppearance(selected: Bool) -> NSAppearance { selected ? NSAppearance(named: .aqua) ?? effectiveAppearance : effectiveAppearance }
 
     func rowGrounds(selected: Bool) -> [PanelGround.RGB] {
+        guard !selected else { return [PanelGround.RGB(palette.selectedFill, in: effectiveAppearance)] }
         let plain = PanelGround.behindText(dark: isDark, seesThrough: Self.seesThrough)
-        if selected {
-            let fill = palette.selectedFill
-            return PanelGround.layer(PanelGround.RGB(fill, in: effectiveAppearance), Double(fill.alphaComponent), over: plain)
-        }
         guard Self.seesThrough else { return plain }
-        return plain + PanelGround.layer(PanelGround.RGB(.controlAccentColor, in: effectiveAppearance), isDark ? 0.12 : 0.07, over: plain)
+        return plain + PanelGround.layer(PanelGround.gray(isDark ? 1 : 0), isDark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
     }
 
     private func legible(_ ink: NSColor, filled fill: NSColor, _ alpha: Double, selected: Bool) -> NSColor {
-        let start = PanelGround.RGB(ink, in: effectiveAppearance)
-        let grounds = PanelGround.layer(PanelGround.RGB(fill, in: effectiveAppearance), alpha, over: rowGrounds(selected: selected))
-        return NSColor(MagicKeyPalette.legible(start, on: grounds, minimum: PanelGround.textContrast, dark: isDark))
+        let appearance = inkAppearance(selected: selected)
+        let grounds = PanelGround.layer(PanelGround.RGB(fill, in: appearance), alpha, over: rowGrounds(selected: selected))
+        return NSColor(MagicKeyPalette.legible(PanelGround.RGB(ink, in: appearance), on: grounds, minimum: PanelGround.textContrast,
+                                               dark: groundIsDark(selected: selected)))
     }
 
     func badgeInk(selected: Bool) -> NSColor {
-        let ink = Self.accentInk(dark: isDark)
-        return Self.seesThrough ? legible(ink, filled: .controlAccentColor, isDark ? 0.24 : 0.12, selected: selected) : ink
+        let dark = groundIsDark(selected: selected), ink = Self.accentInk(dark: dark)
+        return Self.seesThrough || selected ? legible(ink, filled: .controlAccentColor, dark ? 0.24 : 0.12, selected: selected) : ink
     }
 
     static var accentTint: NSColor {
@@ -98,6 +93,7 @@ extension CandidateView {
     }
 
     func tagColors(_ tint: String, selected: Bool, dark: Bool) -> (fill: NSColor, ink: NSColor) {
+        let dark = dark && !selected, grounded = Self.seesThrough || selected
         let hue: NSColor? = switch tint {
         case "POLISH": .systemOrange
         case "CONCISE": .systemGreen
@@ -107,11 +103,11 @@ extension CandidateView {
         guard let hue = hue?.usingColorSpace(.sRGB) else {
             let alpha = dark ? 0.1 : 0.06, ink = quietInk(selected: selected)
             return (NSColor.labelColor.withAlphaComponent(alpha),
-                    Self.seesThrough ? legible(ink, filled: dark ? .white : .black, alpha, selected: selected) : ink)
+                    grounded ? legible(ink, filled: dark ? .white : .black, alpha, selected: selected) : ink)
         }
         let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
         let alpha = dark ? 0.24 : 0.14
-        return (hue.withAlphaComponent(alpha), Self.seesThrough ? legible(ink, filled: hue, alpha, selected: selected) : ink)
+        return (hue.withAlphaComponent(alpha), grounded ? legible(ink, filled: hue, alpha, selected: selected) : ink)
     }
 }
 
@@ -119,8 +115,6 @@ extension NSColor {
     convenience init(_ color: PanelGround.RGB) {
         self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     }
-
-    func reads(over grounds: [NSColor]) -> Bool { grounds.allSatisfy { contrastRatio(over: $0) >= PanelGround.textContrast } }
 }
 
 extension PanelGround.RGB {

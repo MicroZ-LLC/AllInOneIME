@@ -397,7 +397,7 @@ enum SelfTest {
         UIText.choice = "zh"
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.actionKey = .enter
-        let host = NSHostingView(rootView: SettingsView(model: model, page: .inputAndKeys))
+        let host = NSHostingView(rootView: SettingsView(model: model, page: .general))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
@@ -433,7 +433,7 @@ enum SelfTest {
         defer { UIText.commandTrigger = triggerBefore }
         UIText.commandTrigger = "~"
         let note = SettingsView.actionKeyNote(.enter, trigger: "#")
-        check(note == "Return runs a command typed with #, also on pinyin not yet picked. Without #, Return is a normal Return."
+        check(note == "Return runs a command typed with #; while pinyin isn't picked yet, it puts in the letters as typed. Without #, Return is a normal Return."
               && SettingsView.actionKeyNote(.enter, trigger: "~").contains("Without ~,"),
               "the action key's note names the trigger the menu has: \(note)")
     }
@@ -498,13 +498,13 @@ enum SelfTest {
     }
 
     static let interfaceLanguages: [(code: String, name: String, interfaceLanguage: String, general: String)] = [
-        ("de", "Deutsch", "Sprache der Benutzeroberfläche", "Häufig"),
-        ("es", "Español", "Idioma de la interfaz", "Frecuentes"),
-        ("fr", "Français", "Langue de l’interface", "Courants"),
-        ("ja", "日本語", "表示言語", "よく使う項目"),
-        ("ko", "한국어", "인터페이스 언어", "자주 쓰는 항목"),
-        ("pt-BR", "Português (Brasil)", "Idioma da interface", "Frequentes"),
-        ("zh-Hant", "繁體中文", "介面語言", "常用"),
+        ("de", "Deutsch", "Sprache der Benutzeroberfläche", "Tippen"),
+        ("es", "Español", "Idioma de la interfaz", "Escritura"),
+        ("fr", "Français", "Langue de l’interface", "Saisie"),
+        ("ja", "日本語", "表示言語", "入力"),
+        ("ko", "한국어", "인터페이스 언어", "입력"),
+        ("pt-BR", "Português (Brasil)", "Idioma da interface", "Digitação"),
+        ("zh-Hant", "繁體中文", "介面語言", "打字"),
     ]
 
     static func testInterfaceLanguages() {
@@ -534,7 +534,7 @@ enum SelfTest {
                 }
             }
             check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("common.png").path),
-                  "\(language.name): Settings → Common drawn in it (\(folder.path))")
+                  "\(language.name): Settings → Typing drawn in it (\(folder.path))")
             let editor = folder.appendingPathComponent("command-editor.png")
             renderLight(CommandEditor(edit: CommandEdit(index: nil, command: CustomCommand(name: "sig", type: .snippet, text: "{name?}\n{date}")),
                                       others: []) { _ in true },
@@ -1058,7 +1058,7 @@ enum SelfTest {
         type("q", controller, client)
         _ = enter(controller, client)
         check(controller.preedit == "question › ", "⏎ picks @question ('\(controller.preedit)')")
-        type("shenmeshiliangzijisuan", controller, client)
+        pick("shenmeshiliangzijisuan", controller, client)
         needing([.composing, .bedrock])
         _ = enter(controller, client)
         if finishConversion(controller, "@question") {
@@ -1077,7 +1077,7 @@ enum SelfTest {
         at()
         type("ag", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
-        type("bangwoxiegeshellxiaojiaoben", controller, client)
+        pick("bangwoxiegeshellxiaojiaoben", controller, client)
         let insertedBefore = client.inserted
         _ = enter(controller, client)
         check(terminal.count == 1 && terminal.first?.hasPrefix("帮我写") == true && client.inserted == insertedBefore
@@ -1089,7 +1089,7 @@ enum SelfTest {
         at()
         type("agent", controller, client)
         _ = space(controller, client)
-        type("nihao", controller, client)
+        pick("nihao", controller, client)
         _ = enter(controller, client)
         check(terminal.count == 1 && controller.preedit == "agent › 你好",
               "@agent doesn't start Claude Code while secure input is on (\(controller.preedit))")
@@ -1294,7 +1294,7 @@ enum SelfTest {
             _ = press(c, field, "@", code: 0x13, flags: .shift)
             type("n", c, field)
             _ = press(c, field, "\t", code: VirtualKey.tab)
-            type(pinyin, c, field)
+            pick(pinyin, c, field)
         }
         func notice() -> String? { controller.panelModel().detail }
         func settle() { _ = pump(timeout: 6) { notice() == nil } }
@@ -1405,7 +1405,7 @@ enum SelfTest {
             at()
             type("rem", controller, client)
             tab()
-            type("nihao", controller, client)
+            pick("nihao", controller, client)
             _ = enter(controller, client)
             return controller.composer.phase == .choosing ? controller.panelModel().rows.first : nil
         }
@@ -1599,13 +1599,15 @@ enum SelfTest {
         section("@reportissue (nothing opened)", needs: .composing)
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }
         var opened: [String] = []
-        let (saved, usesAI) = (controller.openItem, controller.composer.report.usesAI)
+        let sent = Locked<[ReportMessage]>(initialState: [])
+        let (saved, usesAI, sendReport) = (controller.openItem, controller.composer.report.usesAI, controller.services.sendReport)
         controller.openItem = { opened.append($0) }
+        controller.services.sendReport = { message in sent.withLock { $0.append(message) } }
         controller.setCommands(Command.catalog([]), recheck: true)
         (controller.composer.commands, controller.composer.report.usesAI) = (Command.catalog([]), { false })
         controller.composer.setInputMode(.english)
         defer {
-            (controller.openItem, controller.composer.report.usesAI) = (saved, usesAI)
+            (controller.openItem, controller.composer.report.usesAI, controller.services.sendReport) = (saved, usesAI, sendReport)
             controller.commitComposition(client)
             controller.composer.setInputMode(settings.defaultInput)
         }
@@ -1616,8 +1618,7 @@ enum SelfTest {
         type("panel stuck", controller, client)
         check(controller.preedit == "reportissue › panel stuck", "@reporti Tab picks @reportissue, the title after it (\(controller.preedit))")
         _ = enter(controller, client)
-        let model = controller.panelModel()
-        let shown = model.statusText ?? ""
+        let (model, shown) = (controller.panelModel(), controller.panelModel().statusText ?? "")
         check(controller.composer.phase == .choosing && opened.isEmpty && model.rows.first?.text == "panel stuck",
               "⏎ shows the issue first, nothing opened (\(model.rows.map(\.text)))")
         check(shown.contains("AllInOneIME: \(AppVersion.string)") && shown.contains("macOS: ") && shown.contains("Input languages: ")
@@ -1627,11 +1628,10 @@ enum SelfTest {
         snapshot("report-issue", in: snapshotDirectory)
         _ = escape(controller, client)
         check(controller.preedit == "reportissue › panel stuck" && opened.isEmpty, "Esc goes back to the title (\(controller.preedit))")
-        _ = enter(controller, client)
-        _ = enter(controller, client)
+        _ = (enter(controller, client), press(controller, client, "", code: VirtualKey.down), enter(controller, client))
         let url = opened.first ?? ""
-        check(opened.count == 1 && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
-              "⏎ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
+        check(opened.count == 1 && sent.withLock(\.isEmpty) && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
+              "⏎ ↓ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
         check(client.inserted.count == inserted && controller.preedit.isEmpty, "nothing is typed into the text field")
     }
 
@@ -1789,8 +1789,8 @@ enum SelfTest {
         snapshot("1c-pinyin-horizontal-long", in: snapshotDirectory)
         let layout = ["candidate layout", "横排"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
-              && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
-              "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
+              && !SettingsPage.language.matches("横排") && !SettingsPage.general.matches("横排"),
+              "searching for the candidate layout finds its row on Typing, not in a language's page or General (\(layout))")
         let agents = ["后台 通知", "claude tasks"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
               "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")
@@ -1909,7 +1909,7 @@ enum SelfTest {
         let language = settings.uiLanguage
         settings.uiLanguage = "en"
         controller.applySettings()
-        var model = controller.panelModel()
+        var model = controller.panelModel().shown
         if let detail = model.detail, let english = englishNotices[detail] { model.detail = english }
         let interface = [model.footer, model.detail ?? ""] + model.rows.map(\.comment)
         check(!interface.joined().containsHan, "\(name)-en: English interface (\(model.footer) | \(model.detail ?? "-"))")
@@ -1918,7 +1918,7 @@ enum SelfTest {
         try? Data(controller.preedit.utf8).write(to: directory.appendingPathComponent("\(name).marked.txt"))
         settings.uiLanguage = language
         controller.applySettings()
-        showAfresh(controller.panelModel())
+        showAfresh(controller.panelModel().shown)
     }
 
     static func testTypos(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, clear: () -> Void) {
@@ -2520,7 +2520,7 @@ enum SelfTest {
         press(controller, client, "\t", code: VirtualKey.tab)
         type("wojintianyoudianbushufu", controller, client)
         readmeSnapshot("2-translate-pinyin", controller, client, in: snapshotDirectory)
-        _ = enter(controller, client)
+        _ = space(controller, client) && enter(controller, client)
         if finishConversion(controller, "@translate") {
             readmeSnapshot("3-translate", controller, client, in: snapshotDirectory)
             let lines = controller.composer.choices.filter {
@@ -2621,10 +2621,10 @@ enum SelfTest {
         _ = enter(controller, client)
         check(controller.preedit == "improve › ", "@i ⏎ picks @improve ('\(controller.preedit)')")
         type("wojintianyoudianbushufu", controller, client)
-        check(controller.panelModel().footer == "空格 选词 · ⏎ 润色 / 改写", "the footer names the command (\(controller.panelModel().footer))")
+        check(controller.panelModel().footer == "空格 选词 · ⏎ 字母原样", "the footer says what ⏎ does (\(controller.panelModel().footer))")
         readmeSnapshot("1b-sentence-pinyin", controller, client, in: snapshotDirectory)
         needing([.composing, .bedrock])
-        _ = enter(controller, client)
+        _ = space(controller, client) && enter(controller, client)
         if finishConversion(controller, "@improve") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
             check(versions.count >= 2 && versions.allSatisfy { $0.text.containsHan } && controller.composer.choices.first?.text == "我今天有点不舒服",
@@ -2776,7 +2776,7 @@ enum SelfTest {
         section("no AI while secure input is on", needs: .composing)
         controller.services.secureInputActive = { true }
         improve(controller, client)
-        type("nihao", controller, client)
+        pick("nihao", controller, client)
         act(controller, client)
         if case let .failed(message) = controller.composer.phase {
             check(message.contains("安全输入"), "translation refused without a request: \(message)")
@@ -2830,8 +2830,8 @@ enum SelfTest {
         section("cache hit + Space commits", needs: [.composing, .bedrock])
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(act(controller, client) && controller.composer.sentText == sentence,
-              "the action key right on the pinyin converts it and sends it")
+        check(press(controller, client, "\r", code: VirtualKey.returnKey, flags: .command) && controller.composer.sentText == sentence,
+              "⌘⏎ right on the pinyin converts it and sends it")
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         check(controller.composer.phase == .choosing, "same sentence answered from cache")
         _ = space(controller, client)
@@ -2902,7 +2902,7 @@ enum SelfTest {
         controller.applySettings()
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(controller.panelModel().footer == "Space picks · ⏎ to " + UIText.action(input: .chinese, config: settings),
+        check(controller.panelModel().footer == "Space picks · ⏎ letters as typed",
               "English footer while typing: \(controller.panelModel().footer)")
         _ = space(controller, client)
         check(controller.panelModel().status == draftHint(controller, input: .chinese)

@@ -64,8 +64,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(source, "Commands and features", "SettingsPages.swift")
         T.expectHasNot(source, "命令与功能", "SettingsPages.swift")
         try T.expectNoLiveKey("Commands and features")
-        T.expectHas(source, "outputLanguagesRow", "SettingsPages.swift")
-        T.expectHas(source, "case .commands", "SettingsPages.swift")
+        T.expectHasNot(try T.source("Sources/AllInOneIME/TypingPage.swift"), "Commands and features", "TypingPage.swift")
+        T.expectHas(try T.source("Sources/AllInOneIME/SettingsWindow.swift"), "outputLanguagesRow", "SettingsWindow.swift")
     }
 
     @Test func r6_3_removedCandidatesSaysItsNameOnce() throws {
@@ -88,13 +88,13 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectNoLiveKey("Pick the AI your @ commands use; with a CLI, what has to be fast may go to a faster one")
     }
 
-    @Test func r6_5_commonsLastLineIsShort() throws {
+    @Test func r6_5_commonsLastLineIsGone() throws {
         let source = try T.source("Sources/AllInOneIME/SettingsPages.swift")
-        T.expectHas(source, "\"%@ more settings are in More Settings.\"", "SettingsPages.swift")
-        T.expectHas(source, "\"另外 %@ 项在「更多设置」里。\"", "SettingsPages.swift")
+        T.expectHasNot(source, "more settings are in", "SettingsPages.swift")
+        T.expectHasNot(source, "更多设置", "SettingsPages.swift")
         T.expectHasNot(source, "rarely change", "SettingsPages.swift")
         T.expectHasNot(source, "不常改的", "SettingsPages.swift")
-        try T.expectCatalog("%@ more settings are in More Settings.", chinese: "另外 %@ 项在「更多设置」里。")
+        try T.expectNoLiveKey("%@ more settings are in More Settings.")
         try T.expectNoLiveKey("%@ settings you rarely change are in More Settings, in %@ groups; or just say what to change above.")
     }
 
@@ -209,11 +209,13 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
          "A regular input method: %@. For everything else, type @ at the start of a line and say what you want.",
          "平时就是普通输入法：%@。别的事，在行首打 @，再打你想做的事。",
          115, ["Type @ first for commands"]),
-        ("Sources/AllInOneIME/SettingsWindow.swift",
-         "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it.",
-         "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+        ("Sources/AllInOneIME/SettingsGeneral.swift",
+         "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us.",
+         "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
          116, ["The AI drafts an issue from what you just did", "The AI drafts an issue from the kinds of keys and events, never your text",
-               "AI 按按键和事件的种类写一份草稿"]),
+               "AI 按按键和事件的种类写一份草稿",
+               "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text", "You submit it.",
+               "你看过以后，在 GitHub 上提交"]),
         ("Sources/AllInOneIME/PrivacySettings.swift",
          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing.",
          nil, 121, ["Used to tell which messages in the window in front are yours"]),
@@ -244,12 +246,12 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let english = "The address and what's on screen go along, never a password field; needs Accessibility."
         T.expectHas(try T.source("Sources/AllInOneIME/SettingsSearch.swift"), "\"" + english + "\"", "SettingsSearch.swift")
         try T.expectCatalog(english, chinese: "网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。")
-        T.expectHas(try T.source("Sources/AllInOneIME/SettingsWindow.swift"), "ReportIssueButton(", "SettingsWindow.swift")
+        T.expectHas(try T.source("Sources/AllInOneIME/SettingsGeneral.swift"), "ReportIssueButton(", "SettingsGeneral.swift")
     }
 
     @Test func r9_1_theAICommandsSectionHasNoSwitch() throws {
         let source = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
-        #expect(T.count(source, "Toggle(isOn: $model.config.improveTranslates)") == 0, "the switch is still in Settings › AI › AI Commands")
+        #expect(T.count(source, "Toggle(isOn: $model.config.improveTranslates)") == 0, "the switch is still in Settings › Commands › AI commands")
     }
 
     @Test func r9_2_onARestoreDefaultRowTakesItsPlace() throws {
@@ -278,7 +280,7 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
             if ask.variant == .plain {
                 #expect(rows.isEmpty, "\(ask): off, there is no row to find: \(found)")
             } else {
-                #expect(rows == [.init("improveTranslates", "ai")], "\(ask): \(found)")
+                #expect(rows == [.init("improveTranslates", "aiCommands")], "\(ask): \(found)")
             }
         }
     }

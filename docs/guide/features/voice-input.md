@@ -10,7 +10,7 @@ You would rather talk than type.
 
 ## How to use it
 
-1. It needs macOS 26 or later. In **Settings → Common → Typing**, turn on **Hold fn to talk, release to stop**. It is off by default.
+1. It needs macOS 26 or later. In **Settings → Typing**, turn on **Voice typing**. It is off by default.
 2. Hold `fn` for a moment, talk, then let go. The text goes in.
 3. For longer talk, press `fn` and `⌃` together and let go. Do it again to stop.
 

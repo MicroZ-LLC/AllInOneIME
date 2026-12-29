@@ -26,18 +26,6 @@ struct AIChoiceSettings: View {
     private func choose(_ choice: AIChoice) { model.chooseAndCollapse(choice) }
 }
 
-struct AISectionHeader: View {
-    let cli: Bool
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            SectionTitle(tr("AI", "AI"), icon: CommandIcons.provider)
-            Spacer()
-            Text(SettingsSpot.providerNote(cli: cli)).font(.callout).foregroundStyle(.secondary)
-        }
-    }
-}
-
 extension SettingsModel {
     func keyState(_ provider: Provider) -> KeyState {
         let host = HTTPProviders.host(of: config.settings(for: provider))

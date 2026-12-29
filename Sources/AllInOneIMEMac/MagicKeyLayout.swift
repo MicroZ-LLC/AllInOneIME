@@ -3,7 +3,9 @@ import Foundation
 
 public enum MagicKeyLayout {
     public static let cardGap: CGFloat = 16
-    public static let cardKeyHeight: CGFloat = 52
+    public static let cardKeyHeight: CGFloat = 72
+    public static let platePadding: CGFloat = 0
+    public static let plateRadius: CGFloat = cardKeyHeight * 0.1 + platePadding * 0.5
     public static let cardExampleKeyHeight: CGFloat = 22
     public static let popoverWidth: CGFloat = 440
     public static let popoverPadding: CGFloat = 14
@@ -22,5 +24,6 @@ public enum MagicKeyLayout {
     public static let cardLineWidth: CGFloat = 392
     public static let slotHeight: CGFloat = 16
 
+    public static func keyGap(height: CGFloat) -> CGFloat { max(2, height * 8 / 52) }
     public static func keyWidth(height: CGFloat, isSpace: Bool) -> CGFloat { isSpace ? 3 * height : height }
 }

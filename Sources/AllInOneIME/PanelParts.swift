@@ -49,7 +49,7 @@ extension View {
             .padding(.horizontal, -5).padding(.vertical, -2)
     }
 
-    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme) -> some View {
+    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme, also other: PanelRowAction? = nil) -> some View {
         let open = panel.swipedRow == row ? max(0, -panel.swipeOffset) : 0
         let label = tr("移除", "Remove")
         let gap = max(0, open - 6)
@@ -74,9 +74,20 @@ extension View {
                 }
             }
             .onHover { panel.hover(row, $0) }
-            .contextMenu { Button(label) { panel.dismiss(row) } }
+            .contextMenu {
+                if let other { Button(other.label, action: other.act) }
+                Button(label) { panel.dismiss(row) }
+            }
             .accessibilityAction(named: label) { panel.dismiss(row) }
+            .accessibilityActions {
+                if let other { Button(other.label, action: other.act) }
+            }
     }
+}
+
+struct PanelRowAction {
+    let label: String
+    let act: () -> Void
 }
 
 private struct Narrowed: Layout {
@@ -100,30 +111,12 @@ private struct Narrowed: Layout {
     }
 }
 
-struct IconView: View {
-    let icon: CandidateView.Icon
-    var size: CGFloat = 18
-
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let tone = icon.lightTone(dark: scheme == .dark)
-        Image(systemName: icon.symbol)
-            .symbolRenderingMode(.monochrome)
-            .font(.system(size: size * 0.55, weight: .semibold))
-            .foregroundStyle(Color(nsColor: NSColor(tone.ink)))
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(Color(nsColor: NSColor(tone.ground))))
-            .accessibilityHidden(true)
-    }
-}
-
 struct PanelUpdateNotice: View {
     let update: UpdateManifest
     let panel: FloatingPanel
 
     var body: some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about, activating: true) } } label: {
+        Button { panel.click { SettingsWindow.shared.show(page: .general, spot: .updates, activating: true) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                 Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)
@@ -133,6 +126,6 @@ struct PanelUpdateNotice: View {
             .rowHover()
         }
         .buttonStyle(.plain)
-        .accessibilityHint(tr("打开设置里的「关于」", "Opens Settings → About"))
+        .accessibilityHint(tr("打开设置里的「通用」", "Opens Settings → General"))
     }
 }

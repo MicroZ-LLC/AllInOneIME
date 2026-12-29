@@ -4,22 +4,20 @@ import SwiftUI
 extension SettingsSpot {
     var page: SettingsPage {
         switch self {
-        case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
-             .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
-            return .common
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements, .englishWords, .codingLanguage, .actionKey:
-            return .inputAndKeys
-        case .suggestions, .suggestionsInsert, .appInserts: return .suggestions
-        case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned, .installID:
-            return .privacy
-        case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
-        case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
-        case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
-             .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
-            return .ai
-        case .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
-            return .commands
-        case .updates, .troubleshoot, .reportIssue: return .about
+        case .magicKey, .candidateLayout, .clipboardHistory, .autocomplete, .voiceInput: return .common
+        case .inputLanguages, .switchKey: return .inputs
+        case .keyHints: return .candidates
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements, .codingLanguage: return .language
+        case .personalDictionaries, .englishWords, .removedCandidates: return .words
+        case .provider: return .ai
+        case .model, .apiKey, .awsProfile, .baseURL, .testConnection, .mcpServers: return .connection
+        case .aiCommands, .outputLanguages, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions: return .aiCommands
+        case .customCommands, .agent, .notes, .plugins: return .commands
+        case .suggestions, .suggestionsInsert, .appInserts, .scriptExtensions, .extensionSources: return .scripts
+        case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned: return .privacy
+        case .updates, .installID: return .updates
+        case .actionKey, .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
+        case .menuBarIcon, .interfaceLanguage, .iCloudSync, .troubleshoot, .reportIssue: return .general
         }
     }
 
@@ -31,14 +29,27 @@ extension SettingsSpot {
         }
     }
 
-    var row: SettingsSpot { self }
+    var row: SettingsSpot {
+        switch self {
+        case .learnEnglishWords: return .learned
+        default: return self
+        }
+    }
 
     var chip: Input? {
         switch self {
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements: return .language(.chinese)
-        case .englishWords: return .language(.english)
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements: return .language(.chinese)
         case .codingLanguage: return .code
         default: return nil
+        }
+    }
+
+    func isTucked(_ config: Config) -> Bool {
+        switch self {
+        case .textReplacements: return config.textReplacements
+        case .suggestionsInsert: return config.suggestionsInsert == nil
+        case .appInserts: return !config.appProfiles.values.contains { $0.insertChoice != nil }
+        default: return false
         }
     }
 
@@ -62,6 +73,8 @@ extension SettingsSpot {
         case .suggestionsInsert: return tr("插入", "Insert")
         case .appInserts: return tr("在这些 App 里", "In these apps")
         case .clipboardHistory: return tr("剪贴板历史", "Clipboard history")
+        case .voiceInput: return tr("语音输入", "Voice typing")
+        case .mcpServers: return tr("MCP 服务器", "MCP Servers")
         case .magicKey: return tr("魔法键", "Magic key")
         case .actionKey: return tr("执行键", "Action key")
         case .menuBarIcon: return tr("在菜单栏显示图标", "Show in Menu Bar")
@@ -109,7 +122,7 @@ extension SettingsSpot {
         case .fuzzyPinyin: return tr("分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
         case .personalDictionaries: return tr("UTF-8 Rime .dict.yaml，最多 32 MiB", "UTF-8 Rime .dict.yaml, up to 32 MiB")
         case .textReplacements: return TextReplacementsSection.note
-        case .autocomplete: return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
+        case .autocomplete: return tr("停一下，光标后出现浅紫色的字，按 Tab 接受", "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it")
         case .suggestions:
             return tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
                       "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts.")
@@ -117,6 +130,7 @@ extension SettingsSpot {
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
         case .clipboardHistory: return UIText.clipboardHistoryHelp()
+        case .voiceInput: return UIText.voiceInputHelp
         case .magicKey: return MagicKeyText.cardLine(chord: UIText.magicChord, trigger: UIText.commandTrigger, language: UIText.language)
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
@@ -159,6 +173,7 @@ extension SettingsSpot {
             return "pinyin english chinese mandarin french français francais azerty korean hangul hangeul dubeolsik "
                 + "hindi devanagari inscript shift default chips language pack "
                 + "拼音 中文 汉语 漢語 华语 華語 国语 國語 普通话 普通話 英文 英语 英語 "
+                + "japanese nihongo romaji hiragana katakana kana 日本語 日语 日文 日語 にほんご ローマ字 かな ひらがな カタカナ 일본어 "
                 + "法语 法文 法語 韩语 韩文 韓語 韓文 朝鲜语 朝鮮語 한국어 한글 "
                 + "印地语 印地文 印地語 हिन्दी हिंदी 默认 預設 语言包 語言包"
         case .pinyinScheme:
@@ -181,11 +196,13 @@ extension SettingsSpot {
         case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate restore default 润色 翻译 恢复默认"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
-        case .autocomplete: return "autocomplete continue ghost gray tab cloud sign in 续写 灰字 云 登录"
+        case .autocomplete: return "autocomplete continue ghost gray violet tab cloud sign in 续写 灰字 浅紫色 云 登录"
         case .suggestions: return "suggestions completions plugins # issues github code snippets 建议 补全 插件"
         case .suggestionsInsert: return "insert id title link 插入 标题 链接"
         case .appInserts: return "apps per-app insert off 每个 应用 插入 关闭"
         case .clipboardHistory: return "clipboard history paste copy copied ctrl v ⌃v clear keep privacy 剪贴板 历史 粘贴 复制 清除 保留 隐私"
+        case .voiceInput: return "voice typing dictation speech microphone hold fn speak talk speech model download 语音 说话 听写 口述 麦克风 按住 语音模型 下载"
+        case .mcpServers: return "mcp server servers tools claude codex read-only 服务器 工具 只读"
         case .magicKey: return "trigger @ ~ symbol commands key combination shortcut chord option space ⌥ 触发 符号 命令 组合键 快捷键"
         case .actionKey: return "action key return enter run 执行键 回车"
         case .menuBarIcon: return "menu bar panel 菜单栏 面板"
@@ -222,7 +239,7 @@ extension SettingsSpot {
         case .useSelection: return "selection selected text restore default 选中 文字 恢复默认"
         case .configFile: return "config file json 配置文件"
         case .rimeFolder: return "rime folder 目录"
-        case .updates: return "updates version check automatically notify notification 更新 版本 自动检查 通知"
+        case .updates: return "updates version check automatically notify notification beta 更新 版本 自动检查 通知 测试版"
         case .troubleshoot: return "doctor check problems fix diagnose troubleshoot 检查 问题 修复 诊断"
         case .reportIssue: return "report issue bug feedback github 报告 问题 反馈"
         }
@@ -287,7 +304,9 @@ extension SettingsSpot {
         case .awsProfile: return config.ai == .provider(.bedrock)
         case .model: return config.ai.provider.map { $0 != .hosted && $0 != .apple } ?? false
         case .testConnection: return config.ai.provider != nil
-        case .jargonList: return SettingsView.showsJargon(config)
+        case .voiceInput: return Features.voiceInput
+        case .mcpServers: return config.questionSessionAgent != nil
+        case .jargonList: return SettingsView.showsJargon(config) || LiveJargon.listExists
         case .useSelection: return !config.useSelection
         case .improveTranslates: return config.improveTranslates
         case .previousAppSettings: return config.appProfiles.values.contains { !$0.previousFields.isEmpty }
@@ -318,8 +337,8 @@ extension SettingsSpot {
     }
 
     static var learnEnglishWordsNote: String {
-        tr("同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
-           "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields.")
+        tr("同一个英文词打两次，或 xswl 这样的字母上屏一次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+           "An English word you type twice, or letters such as xswl you put in once, come up among pinyin's candidates; it needs Accessibility, to skip password fields.")
     }
 
     static var typeOutNote: String {
@@ -337,7 +356,7 @@ extension View {
     func settingsRow(_ spot: SettingsSpot, shown: SettingsSpot?) -> some View {
         id(spot).overlay {
             if shown?.row == spot {
-                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2.5).padding(-4)
+                RoundedRectangle(cornerRadius: 8).stroke(Color.settingsAccent, lineWidth: 2.5).padding(-4)
                     .allowsHitTesting(false)
             }
         }

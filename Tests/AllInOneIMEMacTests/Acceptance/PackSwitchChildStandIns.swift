@@ -177,10 +177,14 @@ enum PackSwitchStandIns {
             let checksEverything: Bool
         }
 
+        struct StartFailure: Error {}
+
         static let shared = RimeService()
         private(set) var isStarted = false
         private(set) var loads: [Load] = []
         private(set) var trials: [String] = []
+        private(set) var failedStarts = 0
+        var failsToStart = false
         var readyAfter: [String: TimeInterval] = [:]
         var deadSessions: [String: Int] = [:]
         var onLoad: (String) -> Void = { _ in }
@@ -196,6 +200,11 @@ enum PackSwitchStandIns {
         }
 
         func start(sharedDataDir: URL, userDataDir: URL, logDir: URL, fullCheck: Bool, openCCDir: URL?) throws {
+            guard !failsToStart else {
+                failedStarts += 1
+                Trace.add("Rime throws from its start")
+                throw StartFailure()
+            }
             isStarted = true
             load(checksEverything: fullCheck)
         }

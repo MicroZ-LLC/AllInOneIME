@@ -24,18 +24,22 @@ extension NamesChild {
 
     static func addMenus() {
         for (place, count, code) in [("four", 4, true), ("five", 5, true), ("five.noCode", 5, false)] {
-            menus(place, on: .common) { config in
-                config.setOrder(["en", "ja", "ko", "fr", "de"].prefix(count).map { OutputLanguage($0) })
+            menus(place, on: .inputs) { config in
                 config.setOrder(Array(Language.allCases.prefix(count)))
                 config.codingLanguage = code ? "swift" : nil
+            }
+        }
+        for (place, count) in [("into.four", 4), ("into.five", 5)] {
+            menus(place, on: .aiCommands) { config in
+                config.setOrder(["en", "ja", "ko", "fr", "de"].prefix(count).map { OutputLanguage($0) })
             }
         }
         let spoken = language
         for other in UIText.shipped where ["zh", "ja", "ko"].contains(other.prefix(2)) == (spoken == "zh-Hans") {
             language = other
             speak(other)
-            menus("common", on: .common)
-            menus("ai", on: .ai)
+            menus("inputs", on: .inputs)
+            menus("aiCommands", on: .aiCommands)
         }
         language = spoken
         speak(spoken)

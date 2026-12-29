@@ -46,13 +46,22 @@ extension NamesChild {
             guard let text = words(node).first(where: { !$0.isEmpty }), [title, name].contains(text) else { return nil }
             return (ax(node, "accessibilityFrame") as? NSValue).map { (text, $0.rectValue) }
         }
-        let left = texts.map(\.place.minX).min() ?? 0
-        return texts.filter { $0.place.minX < left + 1 }.sorted { $0.place.minY > $1.place.minY }.map(\.text)
+        guard let shown = texts.filter({ $0.text == title }).max(by: { $0.place.minY < $1.place.minY })?.place else { return ["no title: " + title] }
+        return texts.filter { $0.place.minY < shown.maxY && $0.place.maxY > shown.minY }.sorted { $0.place.minX < $1.place.minX }.map(\.text)
     }
 
-    static func spoken(_ title: String, in window: NSWindow) -> [String] {
-        nodes([window]).filter { role($0) == .button }.compactMap { words($0).first { !$0.isEmpty } }
-            .filter { label in label == title || [", ", "，"].contains { label.hasPrefix(title + $0) } }
+    static func buttons(_ title: String, in window: NSWindow) -> [(label: String, tooltip: String)] {
+        nodes([window]).filter { role($0) == .button }.compactMap { node in
+            guard let label = words(node).first(where: { !$0.isEmpty }),
+                  label == title || [", ", "，"].contains(where: { label.hasPrefix(title + $0) }) else { return nil }
+            return (label, ax(node, "accessibilityHelp") as? String ?? "")
+        }
+    }
+
+    static func spoken(_ title: String, in window: NSWindow) -> [String] { buttons(title, in: window).map(\.label) }
+
+    static func tooltip(_ title: String, in window: NSWindow) -> [String] {
+        buttons(title, in: window).flatMap { $0.tooltip.components(separatedBy: "\n") }
     }
 
     static func sidebar(of window: NSWindow) -> [String] {
@@ -84,6 +93,7 @@ extension NamesChild {
         inOrder("titles.\(tile.id).tile", lines(ofTile: tile.id, in: shelf))
         inOrder("titles.\(tile.id).stage", heading(look.title, look.name, in: window))
         inOrder("titles.\(tile.id).spoken", spoken(look.title, in: window))
+        inOrder("titles.\(tile.id).tooltip", tooltip(look.title, in: window))
     }
 
     static func looksOfATile() {
@@ -100,6 +110,7 @@ extension NamesChild {
             inOrder("looks.\(name).tile", lines(ofTile: tile.id, in: shelf))
             inOrder("looks.\(name).stage", heading(title, below, in: card))
             inOrder("looks.\(name).spoken", spoken(title, in: tiles))
+            inOrder("looks.\(name).tooltip", tooltip(title, in: tiles))
             [tiles, card].forEach(close)
         }
     }
@@ -117,7 +128,7 @@ extension NamesChild {
             write(config, to: model.configURL)
             model.reopened()
             SettingsWindow.shared.readAgain(model)
-            NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil, userInfo: ["page": SettingsPage.interface.rawValue])
+            NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil, userInfo: ["page": SettingsPage.general.rawValue])
         default:
             guard let choice = choice(SettingsSpot.interfaceLanguage.title, in: view.appearanceSection) else { stop("no choice of the interface language") }
             choice.wrappedValue = other
@@ -176,12 +187,12 @@ extension NamesChild {
         let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
         checked(assistant)
         answered(model)
-        let elsewhere = ["page", "checking"].contains(way) && page != .interface, old = problems(assistant)
+        let elsewhere = ["page", "checking"].contains(way) && page != .general, old = problems(assistant)
         var last = settled(window)
         tell("\(place).window.before", last)
         inOrder("\(place).before", sidebar(of: window))
         if elsewhere {
-            turn(to: .interface)
+            turn(to: .general)
             last = settled(window, after: last)
         }
         if way == "checking" { holdACheck(assistant) }
@@ -202,7 +213,7 @@ extension NamesChild {
     }
 
     static func languageChanges() {
-        for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .interface, as: "interface.\(way)") }
+        for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .general, as: "general.\(way)") }
         for way in ["sync", "page", "checking"] { languageChange(way, on: .common, as: "common.\(way)") }
         languageChange("page", on: .privacy, as: "privacy.page")
         languageChange("sync", on: .ai, as: "ai.sync")

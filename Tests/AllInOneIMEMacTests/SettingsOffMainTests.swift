@@ -36,6 +36,16 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
+    @Test func aPluginDeletedAndAJargonListMadeOutsideShowWhenSettingsComesBack() throws {
+        let output = try Self.run("folders")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("PLUGIN installed=true"), "\(output)")
+        #expect(lines.contains("PLUGIN deleted=true"), "a deleted plugin is still listed:\n\(output)")
+        #expect(lines.contains("JARGON none=true"), "\(output)")
+        #expect(lines.contains("JARGON row=true found=true"), "the row shows and the search doesn't find it:\n\(output)")
+        #expect(lines.last == "DONE", "\(output)")
+    }
+
     @Test func anUpdateKeepsAUsedAddonOnceAndNeverPutsARemovedOneBack() throws {
         let output = try Self.run("addons")
         let lines = output.split(separator: "\n").map(String.init)
@@ -197,6 +207,10 @@ struct SettingsOffMainTests {
                     PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
+                case "folders":
+                    SettingsWindow.shared.show(page: .commands)
+                    pump(2)
+                    filesChangedOutside(model)
                 case "addons":
                     usedAddons()
                 case "sums":
@@ -309,6 +323,37 @@ struct SettingsOffMainTests {
                     say("WATCHED \(name) stack=\(told.contains("__NSThread__start__") || told.contains("Combine"))")
                 }
                 say("VALUES \(messages.contains { $0.contains(marker) })")
+            }
+        }
+
+        extension SettingsOffMainChild {
+            @MainActor static func filesChangedOutside(_ model: SettingsModel) {
+                let fm = FileManager.default, folder = PluginStore.directory.appendingPathComponent("tidy")
+                let list = JargonLibrary.defaultURL
+                func shown() -> Bool { model.plugins.contains { $0.name == "tidy" } }
+                func comesBack() {
+                    NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: SettingsWindow.shared.window)
+                    pump(1.5)
+                }
+                func found() -> Bool { SettingsSpot.search("jargon", trigger: "@", config: model.config).contains(.jargonList) }
+                do {
+                    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try Data(#"{"name":"tidy","version":"1.0.0","api":1,"type":"prompt","prompt":"Tidy it."}"#.utf8)
+                        .write(to: folder.appendingPathComponent("plugin.json"))
+                    model.refreshPluginsInBackground()
+                    pump(1.5)
+                    say("PLUGIN installed=\(shown())")
+                    try fm.removeItem(at: folder)
+                    comesBack()
+                    say("PLUGIN deleted=\(!shown())")
+                    say("JARGON none=\(!found())")
+                    try fm.createDirectory(at: list.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try Data("PRFAQ = a proposal\n".utf8).write(to: list)
+                    comesBack()
+                    say("JARGON row=\(model.jargonExists) found=\(found())")
+                } catch {
+                    say("FAIL \(error)")
+                }
             }
         }
 

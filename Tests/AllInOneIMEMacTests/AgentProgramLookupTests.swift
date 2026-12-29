@@ -36,11 +36,21 @@ struct AgentProgramLookupTests {
         let tasks = try part(panel, "listAgents: {", 500)
         #expect(tasks.contains("ClaudeSessionMac.claudeURL") && tasks.contains("AgentMonitor.run(claude.path"), "\(tasks)")
         let monitor = try code("Sources/AllInOneIME/AgentMonitor.swift")
-        #expect(monitor.contains("var claude: String { ClaudeSessionMac.claudeURL?.path"))
+        #expect(monitor.contains("get async { await Task.detached { ClaudeSessionMac.claudeURL?.path"))
         let terminal = try code("Sources/AllInOneIME/TerminalLauncher.swift")
         let launch = try part(terminal, "static func agent(", 400)
         #expect(launch.contains("ClaudeSessionMac.agent(program: argv[0])") && launch.contains("ClaudeSessionMac.program(agent)"),
                 "\(launch)")
+    }
+
+    @Test func aBackgroundTaskDoesNotStartInTheHomeFolder() throws {
+        let start = try part(code("Sources/AllInOneIME/AgentMonitor.swift"), "func start(_ prompt: String)", 400)
+        #expect(!start.contains("Self.run(claude"), "Claude Code refuses to start a background task in the home folder: \(start)")
+    }
+
+    @Test func aTaskCutShortIsNotToldAsDone() throws {
+        let monitor = try code("Sources/AllInOneIME/AgentMonitor.swift")
+        #expect(!monitor.contains("\"Claude is done: \""), "a task that failed or was stopped is told as done")
     }
 
     @Test func noOtherLookupIsLeft() throws {

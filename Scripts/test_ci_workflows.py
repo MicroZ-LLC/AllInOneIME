@@ -736,8 +736,29 @@ class ReleasePartsTests(unittest.TestCase):
         self.assertEqual(job_permissions(jobs(raw("quality.yml"))["release-parts"]), {"contents": "read"})
         for word in ("secrets.", "TOKEN", "github.token"):
             self.assertNotIn(word, self.job)
-        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5"])
+        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5", "actions/upload-artifact@v4"])
         self.assertIn("persist-credentials: false", self.job)
+
+    def test_it_keeps_the_symbols_of_a_build_in_the_pipelines_folder(self):
+        script = run_script(next(step for step in self.steps if "GITHUB_ENV" in step))
+        with tempfile.TemporaryDirectory() as work:
+            checkout, env = Path(work) / "App/App", Path(work) / "env"
+            checkout.mkdir(parents=True)
+            (checkout / "Package.swift").write_text("app")
+            ran = bash(f'cd "$GITHUB_WORKSPACE"\n{script}', dict(GITHUB_WORKSPACE=str(checkout), GITHUB_ENV=str(env)))
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+            folder = Path(work) / "AllInOneIME-release/AllInOneIME-release/app"
+            self.assertEqual(env.read_text(), f"APP_DIR={folder}\n")
+            self.assertEqual((folder / "Package.swift").read_text(), "app")
+        for command in ("swift package resolve", "make deps", "make release-parts"):
+            step = next(step for step in self.steps if run_script(step).strip().startswith(command))
+            self.assertIn("working-directory: ${{ env.APP_DIR }}", step)
+        shown = next(step for step in self.steps if "dwarfdump --uuid" in run_script(step))
+        self.assertIn('"$RUNNER_TEMP/parts"', run_script(shown))
+        kept = next(step for step in self.steps if "upload-artifact" in step)
+        self.assertIn("path: ${{ env.APP_DIR }}/build/AllInOneIME-*-symbols.zip", kept)
+        self.assertIn("if-no-files-found: error", kept)
+        self.assertIn("retention-days: 90", kept)
 
     def test_it_builds_the_parts_in_a_new_folder_and_checks_them(self):
         ran = [run_script(step).strip() for step in self.steps]
@@ -838,7 +859,7 @@ class ReviewTests(TrustedMixin, unittest.TestCase):
 
     def test_runs_on_the_mac_mini_and_uses_actions_checkout_only_to_bootstrap(self):
         self.assertIn("self-hosted", self.job)
-        self.assertIn("macmini-ci", self.job)
+        self.assertIn("macmini-light", self.job)
         self.assertNotIn("git submodule", self.text)
         self.assertEqual(len([x for x in self.steps if CHECKOUT in x]), 1)  # the trusted step reads it
         self.assertEqual(len([x for x in self.steps if re.search(r"(?m)^\s*bash +\"?\$\{?(script|RUNNER_TEMP)", run_script(x))]), 1)

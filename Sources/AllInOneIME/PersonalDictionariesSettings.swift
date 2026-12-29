@@ -134,7 +134,7 @@ struct PersonalDictionariesSection: View {
     @ObservedObject var dictionaries: PersonalDictionariesModel
 
     var body: some View {
-        Section {
+        BlockSection {
             LabeledContent {
                 Button(tr("导入或更新…", "Import or Update…")) {
                     dictionaries.chooseDictionary(fuzzyPinyin: model.config.fuzzyPinyin)
@@ -186,7 +186,7 @@ struct PersonalDictionariesSection: View {
                 }
             }
             if let error = dictionaries.error {
-                Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                Text(error).font(.callout).foregroundStyle(Color.errorText).textSelection(.enabled)
                 HStack {
                     Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
                     Button(tr("打开 Rime 日志", "Open Rime Logs")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.logs) }
@@ -194,6 +194,7 @@ struct PersonalDictionariesSection: View {
             }
         } header: {
             SectionTitle(tr("个人词库", "Personal Dictionaries"), icon: CandidateView.Icon(symbol: "character.book.closed", color: .systemTeal))
+                .settingsRow(.personalDictionaries, shown: model.spot)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tr("副本只留在这台 Mac 上，不同步也不发给 AI；移除词库后，学到的词保留。",
@@ -203,7 +204,7 @@ struct PersonalDictionariesSection: View {
                 Text(tr("每次改动都会重新编译拼音词库，中文输入暂停一分钟左右。",
                         "Each change compiles pinyin's dictionary again, pausing Chinese input for a minute or so."))
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(BlockLayout.note).foregroundStyle(.secondary)
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave || !model.store.persists)

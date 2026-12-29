@@ -30,6 +30,13 @@ of the field (IMK's), with the field's answer and the key it came in, goes to
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl` (or the absolute path given instead of `1`), one JSON object a line,
 until the file is 50 MB. What you type is never in it, only its length. It stays on this Mac, and no setting turns it on.
 
+The apps are built without their debug symbols, which makes them about a third smaller: `make app` moves the symbols to
+`build/symbols` (a `.dSYM` for each app), and `make dmg` and `make release-parts` also put them in
+`build/AllInOneIME-<version>-symbols.zip`. Keep that file for every version you ship: a build made again, even of the same commit, may not match it. The logs, an issue's "Recent
+problems" and macOS's crash reports of such a build name the app's own functions only by place, as `offset:0x1a2b3c`;
+`Scripts/symbolicate.py <the symbols' folder> <file>` puts the names, files and lines back (`--arch x86_64` for text from an
+Intel Mac; it refuses a crash report of another build).
+
 Interface text is written as `tr("中文", "English")`: Simplified Chinese and English come from the code, other languages
 from the String Catalogs, the core's [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings) for the core's
 text (its own `make strings` keeps it, in its repository) and `Resources/Localizable.xcstrings` for the app's own (merged and compiled into each app by the Makefile with Xcode's `xcstringstool`), keyed by the
@@ -75,7 +82,9 @@ local server, with an index signed by a test key: `make test-pack`, or
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <its public key> --packs-dir <folder>`.
 
 The app checks the manifest's signature with the public key built into it before reading it, never installs a version that
-isn't newer, downloads only over https from allinoneime.com or the repository's GitHub release assets, and installs the
+isn't newer, downloads only over https from allinoneime.com or the repository's GitHub release assets (a release asset GitHub
+doesn't give is taken from `https://allinoneime.com/download/<file name>`, once the release has put its archive there; the release process
+doesn't do that yet), and installs the
 archive only once its size and SHA-256 match the manifest, both apps' bundle IDs, versions and code signatures check out and
 the new input method starts. The input method then hands over to its own executable as a helper (`--apply-update`), which
 waits for it to quit, swaps the apps the way the installer does (the old ones moved aside, put back if anything fails) and
@@ -84,7 +93,9 @@ registers the new one.
 Whether an update installs by itself is decided by pure functions in the core's `AutomaticUpdate.swift` (the staged share,
 whether it's quiet, failed attempts, reminders); `AutomaticUpdater` in `AllInOneIMEMac` drives the download and install,
 and `Updates+Automatic.swift` gives it the facts. The manifest's optional `share` (1 to 100) is the percentage of Macs that
-install a version by themselves; without it, all do.
+install a version by themselves; without it, all do. With `betaUpdates` on, `Updater.latest(beta:)` (the core's
+`UpdateChannels.swift`) reads update-beta.json as well and takes the newer of the two; a missing or broken one never holds a
+stable update back. Versions decide, so each beta build has a number of its own, higher than the last.
 
 To try it against a local server: `make update-test`, or `--test-key` with
 `Scripts/build-update-manifest.swift` and `AllInOneIME --install-update --manifest-url http://127.0.0.1:<port>/update-v2.json --key <its public key> --target-dir <folder>`.
@@ -107,12 +118,12 @@ asks to allow it) and deletes the handover item; and what 0.7.1's cleanup couldn
 `~/Library/Application Support/AllInOneIME/identity-cleanup.json`, which the input method finishes at launch with the
 identifiers listed there, never anything of this identity's (`Sources/AllInOneIMEMac/IdentityHandover.swift`,
 `IdentityFinish.swift`). macOS lets only the user add a new input method (0.7.1 never asks to enable it): while this
-one's input source isn't enabled, nothing of AllInOneIME types, and the About page shows that step first (System Settings →
+one's input source isn't enabled, nothing of AllInOneIME types, and the General page shows that step first (System Settings →
 Keyboard → Input Sources → + → English → AllInOneIME, with a button to Keyboard settings;
 `Sources/AllInOneIME/InputSourceStep.swift`), looked at again when the app becomes active and when a text field activates
-it; right after the move the input method opens About on it at once, before any other page. The earlier input source in
+it; right after the move the input method opens General on it at once, before any other page. The earlier input source in
 the record can't be used any more: its entry is taken out only once this one is enabled.
-After the move, the input method says once which permissions to allow again (About, with Troubleshoot).
+After the move, the input method says once which permissions to allow again (General, with Troubleshoot).
 
 ## Contributing
 
@@ -149,9 +160,10 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, in parallel with mac-test when the second runner is free;
+- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, on a runner of its own beside mac-test's;
   for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
-  draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
+  draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code; of that
+  Mac's files it reads the checkout and the system's own),
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
   problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
   from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, pinned to the commit SHA its tip has when the run starts (a pull request's base must be `mainline` or `release-N.N`, no other name; a push to a protected branch uses its own pushed commit). When the base has no `Scripts/ci-checkout.sh` yet, the run says so and checks out with actions/checkout (no token kept, the whole history) instead. The review's token

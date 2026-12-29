@@ -10,10 +10,22 @@ description: The key that opens the commands, and how to change it.
 
 ## How to use it
 
-1. Open **Settings → Common → Magic key** and click **Change**.
+1. Open **Settings → Typing → Magic key** and click **Change**.
 2. Press the key you want: a character such as `~`, or a modifier key and one more key.
 3. Or click **Recommended** to use `⌥Space`.
 4. Press a combination anywhere, even right after a word. The commands open.
+
+When the key changes, one of three animations plays: stardust, waves of coloured light or a lavender beam. Click the big key to see another.
+
+## Type a sentence after it
+
+1. Type the magic key, then your sentence. In Chinese, the words to pick are right under it, as in normal typing.
+2. Want an English word in it? Type its letters and press `⏎`. They go in as typed, and nothing runs yet.
+3. With the words picked, stop for a moment or press `↓`. The commands that fit are listed.
+4. Press `⏎` to run the first one, or choose another with `↑` `↓`.
+
+If the first letters name a command, an app or an emoji, such as `@tr` or `@party`, `⏎` does that. The line at the
+bottom says so.
 
 ## Open the last AI result again
 

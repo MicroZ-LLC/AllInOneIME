@@ -8,27 +8,36 @@ struct MagicKeyCard: View {
     @StateObject private var dialog: MagicKeyDialog
     @ObservedObject private var status = MagicChordStatus.shared
     @State private var open = false
+    @State private var ownShow = MagicKeyShow()
+    @Environment(\.magicKeyShow) private var pageShow
 
     init(model: SettingsModel) {
         self.model = model
         _dialog = StateObject(wrappedValue: MagicKeyDialog(settings: model))
     }
 
+    private var show: MagicKeyShow { pageShow ?? ownShow }
     private var trigger: String { model.config.commandTrigger }
     private var chord: KeyShortcut? { model.config.magicChord }
+    private var face: MagicKeyFace { MagicKeyFace(chord: chord, trigger: chord == nil ? trigger : "") }
 
     var body: some View {
-        Section {
-            card
-                .padding(.vertical, 6)
-                .popover(isPresented: $open, arrowEdge: .bottom) { MagicKeyPopover(dialog: dialog) }
-                .settingsRow(.magicKey, shown: model.spot)
-        }
+        card
+            .padding(.horizontal, 24).padding(.vertical, 20)
+            .frame(maxWidth: .infinity, minHeight: 128, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .blockGround(lit: true)
+            .popover(isPresented: $open, arrowEdge: .bottom) { MagicKeyPopover(dialog: dialog) }
+            .settingsRow(.magicKey, shown: model.spot)
         .disabled(!model.canSave)
         .onAppear { status.recheck(model: model) }
         .onChange(of: model.canSave) { _, canSave in
             if !canSave { open = false }
         }
+        .onChange(of: face) { old, new in
+            show.play(from: old, to: new)
+        }
+        .onDisappear { show.stop() }
         .onChange(of: open) { _, isOpen in
             if !isOpen { dialog.stopListening() }
         }
@@ -62,66 +71,46 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .center, spacing: MagicKeyLayout.cardGap) {
-            bigKey.fixedSize()
-            summary
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: MagicKeyLayout.cardGap + 4) {
+                bigKey.fixedSize().background { MagicKeyBeam() }
+                MagicKeyWords(show: show) { summary }
+            }
+            if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
         }
+        .magicKeyRowLight(show)
     }
 
     private var bigKey: some View {
-        Button { open.toggle() } label: {
-            Group {
-                if let chord {
-                    MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
-                } else {
-                    KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
+        Button { show.play(face) } label: {
+            MagicKeySpot(show: show) {
+                ZStack {
+                    if let chord {
+                        MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
+                    } else {
+                        KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
+                    }
                 }
             }
-            .keyboardFrame(padding: 7, keySize: MagicKeyLayout.cardKeyHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr("魔法键", "Magic key"))
         .accessibilityValue(chord.map { MagicChord.spokenName($0, language: UIText.language) } ?? MagicKeyNames.spoken(trigger))
         .accessibilityHint(tr("打开它能换成的键", "Shows the keys it can be"))
+        .accessibilityAction { open.toggle() }
     }
 
     private var summary: some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
-                    .accessibilityHidden(true)
-                Button(open ? tr("取消", "Cancel") : tr("更换", "Change")) { open.toggle() }
-                    .buttonStyle(.link).font(.callout)
-                    .transaction { $0.animation = nil }
-            }
-            VStack(alignment: .trailing, spacing: 3) {
-                if let chord, case let .taken(takers)? = status.check {
-                    taken(chord, takers)
-                } else {
-                    let line = MagicKeyText.cardLine(chord: chord, trigger: trigger, language: UIText.language)
-                    ChordInlineText.text(line, fontSize: Self.calloutSize)
-                        .font(.callout).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(ChordInlineText.spoken(line, language: UIText.language))
-                    if let chord { example(chord) }
-                }
-            }
-            .accessibilityElement(children: .combine)
+        HStack(spacing: 4) {
+            Text(SettingsSpot.magicKey.title).font(.system(size: 22, weight: .semibold)).lineLimit(1)
+            if let help = SettingsSpot.magicKey.help { HelpMark(help: help) }
+            Spacer(minLength: 8)
+            Button(open ? tr("取消", "Cancel") : tr("更换", "Change")) { open.toggle() }
+                .controlSize(.large).fixedSize()
+                .transaction { $0.animation = nil }
         }
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    private func example(_ chord: KeyShortcut) -> some View {
-        HStack(alignment: .center, spacing: 5) {
-            Text(MagicKeyText.cardExample(language: UIText.language)).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-            MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardExampleKeyHeight)
-            Text("translate").monospaced().foregroundStyle(.primary)
-        }
-        .font(.callout)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static let calloutSize = NSFont.preferredFont(forTextStyle: .callout).pointSize
@@ -133,12 +122,30 @@ struct MagicKeyCard: View {
         }
         let spoken = MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(true)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
             ChordInlineText.text(line, fontSize: size).foregroundStyle(.primary)
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel(ChordInlineText.spoken(spoken, language: language))
+    }
+}
+
+struct MagicKeyBeam: View {
+    @Environment(\.colorScheme) private var scheme
+
+    private static let radius: CGFloat = 320
+
+    var body: some View {
+        if scheme == .dark { beam }
+    }
+
+    private var beam: some View {
+        let near = Color(PanelLight.RGB(hex: 0xCDC6FF)).opacity(0.55), middle = Color(PanelLight.RGB(hex: 0xAAA0FA)).opacity(0.25)
+        return RadialGradient(stops: [.init(color: near, location: 0), .init(color: middle, location: 0.35), .init(color: .clear, location: 1)],
+                              center: .center, startRadius: 0, endRadius: Self.radius)
+            .frame(width: 2 * Self.radius, height: 2 * Self.radius)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -148,10 +155,11 @@ struct MagicKeyCaps: View {
 
     var body: some View {
         let keys = MagicChord.keys(chord, language: UIText.language)
-        HStack(spacing: max(2, height * 8 / 52)) {
+        HStack(spacing: MagicKeyLayout.keyGap(height: height)) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 let isSpace = chord.usage == 0x2C && index == keys.count - 1
                 KeyCap(symbol: key, size: height, width: MagicKeyLayout.keyWidth(height: height, isSpace: isSpace), alone: 1)
+                    .environment(\.keyIndex, index)
             }
         }
         .accessibilityElement(children: .ignore)

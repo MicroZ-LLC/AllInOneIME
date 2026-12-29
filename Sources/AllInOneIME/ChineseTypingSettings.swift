@@ -12,7 +12,7 @@ struct ChineseTypingRows: View {
     }
 
     private var typingWayRow: some View {
-        Picker(selection: Binding(get: { TypingWay(model.config.typedPinyin) }, set: { model.setTypingWay($0) })) {
+        BlockPicker(selection: Binding(get: { TypingWay(model.config.typedPinyin) }, set: { model.setTypingWay($0) })) {
             ForEach(TypingWay.allCases, id: \.self) { way in
                 Text(way.name(in: UIText.language)).tag(way)
             }
@@ -24,7 +24,7 @@ struct ChineseTypingRows: View {
     }
 
     private var shuangpinSchemeRow: some View {
-        Picker(selection: Binding(get: { model.config.typedPinyin }, set: { model.setPinyinScheme($0) })) {
+        BlockPicker(selection: Binding(get: { model.config.typedPinyin }, set: { model.setPinyinScheme($0) })) {
             ForEach(PinyinScheme.shuangpin, id: \.self) { scheme in
                 Text(scheme.shuangpinName(in: UIText.language)).tag(scheme)
             }
@@ -35,19 +35,19 @@ struct ChineseTypingRows: View {
     }
 
     private var shapeCodeRow: some View {
-        Picker(selection: Binding(get: { model.config.typedShapeCode }, set: { model.setShapeCode($0) })) {
+        BlockPicker(selection: Binding(get: { model.config.typedShapeCode }, set: { model.setShapeCode($0) })) {
             Text(UIText.shapeCodeOff).tag(ShapeCode?.none)
             ForEach(ShapeCode.allCases, id: \.self) { code in
                 Text(code.name(in: UIText.language)).tag(ShapeCode?.some(code))
             }
         } label: {
-            titled(UIText.shapeCodeLabel, UIText.shapeCodeHelp)
+            explained(UIText.shapeCodeLabel, UIText.shapeCodeHelp)
         }
         .pickerStyle(.menu)
     }
 
     private var chineseCharactersRow: some View {
-        Picker(selection: Binding(get: { model.config.typedChinese }, set: { model.setChineseCharacters($0) })) {
+        BlockPicker(selection: Binding(get: { model.config.typedChinese }, set: { model.setChineseCharacters($0) })) {
             ForEach(ChineseCharacters.allCases, id: \.self) { characters in
                 Text(characters.name(in: UIText.language)).tag(characters)
             }

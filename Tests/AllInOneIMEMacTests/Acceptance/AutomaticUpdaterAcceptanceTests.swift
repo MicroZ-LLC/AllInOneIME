@@ -28,7 +28,7 @@ struct AutomaticUpdaterAcceptanceTests {
         #expect(world.defaults.object(forKey: AutomaticUpdateKeys.told) == nil)
         world.inPlace = true
         let line = try #require(world.tell(updater))
-        #expect(line.contains("Settings") && line.contains("About"))
+        #expect(line.contains("Settings") && line.contains("General"))
         #expect(world.defaults.object(forKey: AutomaticUpdateKeys.told) as? Date == world.date)
         world.advance(30 * day)
         #expect(world.tell(updater) == nil && world.tell(world.updater()) == nil)
@@ -308,7 +308,7 @@ struct AutomaticUpdaterAcceptanceTests {
         #expect(world.defaults.object(forKey: AutomaticUpdateKeys.installing) == nil)
         world.updater().started(running: "0.8.0")
         let line = try #require(world.tell(world.updater()))
-        #expect(line.contains("0.8.0") && line.contains("Settings") && line.contains("About"))
+        #expect(line.contains("0.8.0") && line.contains("Settings") && line.contains("General"))
         #expect(world.tell(world.updater()) == nil)
     }
 

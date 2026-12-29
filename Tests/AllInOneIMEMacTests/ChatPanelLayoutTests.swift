@@ -36,6 +36,11 @@ struct ChatPanelLayoutTests {
         try Self.run("continue")
     }
 
+    @Test func theLightKnowsWhatFollowsTheCaret() throws {
+        try Self.run("caret")
+        try Self.run("suggestion")
+    }
+
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     static func run(_ scenario: String, _ look: String = "light") throws {
@@ -53,7 +58,7 @@ struct ChatPanelLayoutTests {
         try program.write(to: main, atomically: true, encoding: .utf8)
         try EarlierRoundChild.source.write(to: earlier, atomically: true, encoding: .utf8)
         let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift", "CommandIcons.swift",
-                       "LiveSettings.swift", "CandidatePanel+ChatContinue.swift"]
+                       "LiveSettings.swift", "CandidatePanel+ChatContinue.swift", "GhostLight.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("chat")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path, earlier.path], executable: executable,
@@ -113,6 +118,13 @@ struct ChatPanelLayoutTests {
         func endFade(_ view: CandidateView, _ begun: Bool) { base.endFade(view, begun) }
         func drawMarks(_ view: CandidateView, dark: Bool) { base.drawMarks(view, dark: dark) }
         func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { base.mouse(view, event) }
+    }
+
+    extension CandidateView {
+        static func inputLine(_ drawn: String) -> NSAttributedString {
+            let parts = drawn.split(separator: "▏", maxSplits: 1, omittingEmptySubsequences: false)
+            return inputLine(PanelModel.Input(text: parts.joined(), caret: parts.count > 1 ? parts[0].count : nil))
+        }
     }
 
     @main struct ChatMain {
@@ -189,6 +201,8 @@ struct ChatPanelLayoutTests {
             case "drag": drag()
             case "gone": gone()
             case "keep": keep()
+            case "caret": afterTheCaret()
+            case "suggestion": suggestionLight()
             case "routed": routed()
             case "continue": continueButton(output)
             case "behind", "fade", "one", "top": earlierRound(scenario, arguments.last ?? "light")
@@ -354,6 +368,58 @@ struct ChatPanelLayoutTests {
             panel.show(model, anchor: anchor)
             expect(scrolled < resting && view.rowsShift == scrolled, "scrolled up \(resting) → \(scrolled), stays after the drag: \(view.rowsShift)")
             panel.hide()
+        }
+
+        @MainActor static func suggestionLight() {
+            var allowed = true
+            let light = GhostLight(isAllowed: { allowed }), caret = NSRect(x: -4000, y: -4000, width: 0, height: 17)
+            let overlay = NSPanel(contentRect: caret, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+            light.show(caret: caret, around: NSRect(x: -4000, y: -4000, width: 120, height: 17), field: nil, typed: "tomorrow", below: overlay)
+            expect(light.shows, "the light beside a suggestion")
+            allowed = false
+            light.followDisplayOptions()
+            expect(!light.shows, "no light once Increase Contrast is on")
+            allowed = true
+            light.followDisplayOptions()
+            expect(light.shows, "the light is back beside the same suggestion once it is off")
+            light.hide()
+            light.followDisplayOptions()
+            expect(!light.shows, "no light after the suggestion is gone")
+        }
+
+        @MainActor static func afterTheCaret() {
+            var waiting = chat(rounds: 1), among = chat(rounds: 1, typed: "shorter")
+            waiting.status = .loading("…")
+            among.input?.caret = 2
+            expect(chat(rounds: 1).afterCaret == .hint, "the placeholder follows the caret")
+            expect(waiting.hint == nil && waiting.afterCaret == .nothing, "no placeholder while the answer is awaited, so the light is at its longest")
+            expect(chat(rounds: 1, typed: "x").afterCaret == .nothing, "nothing follows the typed text")
+            expect(among.afterCaret == .text, "the rest of the text follows the caret")
+            let word = Row(label: "1", text: "hello", kind: .candidate)
+            var command = word
+            command.icon = IconToken(.improve, color: .purple)
+            expect(PanelModel(rows: [word]).isPicking && !PanelModel(rows: [command]).isPicking, "words one under the other are picked, commands aren't")
+            var calculated = PanelModel(rows: [word])
+            calculated.showsSettings = true
+            expect(!calculated.isPicking, "a result in the @ list isn't a word to pick")
+            let bare = CandidateView.inputLine("ab").size().width, end = CandidateView.inputLine("ab▏").size().width, inside = CandidateView.inputLine("a▏b").size().width
+            expect(abs(end - bare - CandidateView.Metrics.caretRoom) < 0.5 && abs(inside - bare - CandidateView.Metrics.caretRoom) < 0.5, "the caret takes its room and no more: \(bare) \(end) \(inside)")
+            let gap = CandidateView.inputLine("ab▏").attribute(.kern, at: 1, effectiveRange: nil) as? CGFloat
+            expect((gap ?? 0) > 1, "room between the last letter and the caret, with the light or without it: \(String(describing: gap))")
+            let typedMark = CandidateView.inputLine(PanelModel.Input(prompt: "é › ", text: "a▏b", caret: 3), drawsCaret: false)
+            let clear = (0..<typedMark.length).filter { typedMark.attribute(.foregroundColor, at: $0, effectiveRange: nil) as? NSColor == .clear }
+            expect(clear == [typedMark.length - 1], "the caret is where the typing goes on, not at a ▏ in the text: \(clear) in \(typedMark.string)")
+            let panel = CandidatePanel()
+            panel.show(chat(rounds: 1, typed: "a▏b"), anchor: anchor)
+            let afterMark = panel.view.caretFrame?.minX ?? 0
+            panel.show(chat(rounds: 1, typed: "a"), anchor: anchor)
+            expect(afterMark > (panel.view.caretFrame?.minX ?? 0) + 5, "the light is after the b")
+            panel.show(chat(rounds: 1, typed: "x"), anchor: anchor)
+            expect(panel.view.showsLight == CandidateView.seesThrough, "the light only on glass: \(panel.view.showsLight)")
+            let drawn = panel.view.inputString().flatMap { $0.attribute(.foregroundColor, at: $0.length - 1, effectiveRange: nil) as? NSColor }
+            expect((drawn == .clear) == panel.view.showsLight, "one caret: the light's, or the one drawn")
+            panel.hide()
+            expect(!panel.view.showsLight, "no light once the panel is hidden")
         }
 
         /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks

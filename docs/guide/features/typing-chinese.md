@@ -10,7 +10,7 @@ You want one input method for Chinese, English and the @ commands.
 
 ## How to use it
 
-1. In **Settings → Common → Input languages**, click **Add…** and choose Chinese. It downloads the dictionaries, about 34 MB. If Chinese is already there, skip this step.
+1. In **Settings → Typing → Input languages**, click **Add…** and choose Chinese. It downloads the dictionaries, about 34 MB. If Chinese is already there, skip this step.
 2. Tap `Shift` to switch between Chinese and English.
 3. Choose how you type under **Chinese typing**: full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick.
 4. Pick a word with `Space` or a digit. In Zhuyin these keys type sounds and tones, so pick with `⇧1` to `⇧0`.
@@ -36,12 +36,35 @@ This is for candidates shown in a row.
 
 To turn a page without opening the rows, press `-` or `=`. With long candidates, fewer pages show at once, at least two, with a line between them.
 
+## Forgot to switch to Chinese?
+
+You typed `womingtiandao` while the input was English.
+
+1. Select the letters.
+2. Press the magic key (`@`, unless you changed it). The first row says **Turn into Chinese: 我明天到**.
+3. Press `⏎`. The Chinese replaces the letters. Press `Esc` to leave them as they are.
+
+This works with full pinyin, on your Mac, without AI. English words such as “banana” get no such row.
+
+## An app that starts in Chinese by itself
+
+WeChat starts in Chinese when you have Chinese added. Most other apps do too (not terminals or remote desktops), once you have switched to Chinese before typing in two of their text fields in a row.
+
+You do not need `Shift` there first (or `Caps Lock`, if you switch with that). If you press it out of habit, the input switches and a line by the caret tells you so. Press it until Chinese is back: once more with just Chinese and English added. Each app tells you at most three times.
+
 ## Spaces between Chinese and English
 
 1. Type the space yourself three times in a row, as in 我们用 Bedrock.
 2. AllInOneIME tells you once. From then on it adds the space as you pick words.
 
-To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → More Settings → Privacy → Learned…**.
+To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → Privacy → Learned…**.
+
+## Chinese is off for now?
+
+If AllInOneIME crashes at start several times in a row, it turns Chinese off so that you can still type in other languages.
+
+1. Open **Settings → Typing**. It says that the Chinese language pack is off for now.
+2. Click **Retry**. The dictionaries are built again and Chinese comes back. The words it learned from you stay.
 
 ## Tips
 
@@ -49,3 +72,5 @@ To stop, press ⌫ back over the added space and type the rest again, two times 
 - **Fuzzy pinyin** is for sounds you do not tell apart, such as z and zh.
 - **Shape codes** narrow the list: after the pinyin, type a backtick and the first letters of the shape code.
 - English words such as “github” come up among the pinyin candidates.
+- In full pinyin, letters such as “xswl” put in with Return are remembered; from the second time in a row they come
+  first. Pick the Chinese once and it is first again.

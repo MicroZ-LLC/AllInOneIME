@@ -13,14 +13,15 @@ You typed something quickly and want it clearer or more polite, without switchin
 1. At the start of a line, type `@` and then your draft.
 2. Press `↓` to **Improve**, then `⏎`. Or type `@improve` and the draft, then `⏎`.
 3. You get three versions: natural, more formal and shorter. Row `0` is your original.
+   Versions worded the same are listed once, so a very short draft may get fewer.
 4. Press a digit to insert that row, or move to it with `↓` and press `⇧⏎`.
 
 ## See what changed
 
 Check the marks before you send:
 
-- Underlined: a changed word.
-- Orange: a number, date, time, address or name that is different, missing or new. A short note says what, such as `3pm → 4pm`.
+- Green: a changed word.
+- Orange and underlined: a number, date, time, address or name that is different, missing or new. A short note says what, such as `3pm → 4pm`.
 
 The inserted text has no marks. They are a hint, not a guarantee.
 
@@ -51,5 +52,6 @@ Nothing you typed or inserted is replaced by itself.
 ## Tips
 
 - Not right yet? Type what to change, such as “shorter”, and press `⏎`. There is no round limit.
-- Select text first, then use `@improve`: the version you pick replaces the selection.
+- Select text first, then use `@improve`: the version you pick replaces the selection. If the panel says it can't read the selected text, allow AllInOneIME in System Settings → Privacy & Security → Accessibility.
+- Your team has its own words? Write them in `~/.config/allinoneime/jargon.txt`, one per line, and `@improve` names things as the list does (with its default prompt, or one that asks for jargon). The list goes to the AI with the request.
 - `Esc` closes the panel and leaves nothing in the field.

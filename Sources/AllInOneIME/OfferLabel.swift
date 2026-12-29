@@ -4,7 +4,7 @@ import AppKit
 import InputMethodKit
 
 extension NSColor {
-    static let suggestionGray = NSColor(srgbRed: 142 / 255, green: 142 / 255, blue: 147 / 255, alpha: 1)
+    static let suggestionGray = NSColor(PanelLight.suggestion)
 }
 
 struct OfferLabel {
@@ -80,6 +80,7 @@ extension GhostOverlay {
         }
         ghost.text = offer.text
         ghost.offer = (offer, label)
+        light.hide()
         present(in: frame)
         return true
     }

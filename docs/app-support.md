@@ -22,9 +22,19 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
-- Clipboard history (⌃V).
+- Pinyin after `@` typed as in normal typing, `⏎` putting its letters in as typed, and the commands listed after a pause:
+  by design in every app. Tested with the panel alone, not by typing in installed apps.
+- Letters put in as typed (`xswl`) that come up among the pinyin candidates: by design in every app but terminals, remote
+  desktops, password managers and apps with No AI, never in a password field, and only with Accessibility allowed. Tested
+  with librime alone, not by typing in installed apps.
+- Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
+  trial build, by design in other apps.
+- Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and
+  tried once on screen in a trial build, not app by app.
 - Translate as You Type.
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
+- Lock the keyboard to clean it: by design in every app, tested on screen with TextEdit in front. While an app has secure input on (a
+  password field), macOS lets no app hold the keys, so the lock says that the keyboard is not locked.
 
 The general exceptions, the same for every feature:
 
@@ -41,6 +51,9 @@ The general exceptions, the same for every feature:
   terminal for reads. No autocomplete, no suggestion rows, and nothing copied there goes into clipboard history.
 - **The input method's own windows** (Settings, the AI conversation): never read for context.
 - **Apps with No AI** (a per-app setting, below): typing and the commands without AI work; nothing goes to the AI.
+- **The first key after the input method restarts** (an update). It arrives from about 0.3 s after the start, with the
+  Accessibility permission: tested in TextEdit, Chrome and Terminal, by design in other apps. A key pressed earlier, the
+  first one after a crash, or the first one without the permission goes into the field as plain text.
 
 ## Reading the conversation or the window
 
@@ -82,7 +95,7 @@ Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, Wh
 also tells your messages from theirs by side. The mail apps: Mail, Outlook, Spark (formal tone; a reply is an email
 body).
 
-Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns all of this off.
+Settings → Privacy → "@ reads the window in front and the Chrome page" turns all of this off.
 
 ## The web page for `@agent`
 
@@ -99,12 +112,15 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | App | State | Notes |
 |---|---|---|
 | Native AppKit and WebKit apps | By design | The field tells the selection; it is read once Accessibility tells that the field is no password field (needs Accessibility permission). |
-| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). |
+| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). The caret comes after the result (tried on a Mac: Chrome, Slack). VS Code just started doesn't tell its selection: the text is kept, and the commands open without it. |
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 
+"Turn into Chinese", the first row for selected pinyin letters, works wherever the selection is read (by design; it uses
+the same replacement).
+
 An app whose field does not put the result in place of the selection is remembered on this Mac, and its selection is
-not used again. Settings → More Settings → Privacy → Learned… lists it; Forget lets it try again.
+not used again. Settings → Privacy → Learned… lists it; Forget lets it try again.
 
 ## Autocomplete
 
@@ -143,14 +159,15 @@ puts in depends on the kind of app:
 | Launchers (Raycast, Alfred, Spotlight, LaunchBar), remote desktops, virtual machines, SSH clients, password managers | No rows (by code). |
 | Every other app | The `default` form. |
 
-An app can have its own form, or Off, under Settings → More Settings → Suggestions → More… → "In these apps".
+An app can have its own form, or Off, under Settings → Commands → Scripts, Sources and Suggestions → "In these apps" (hidden until an app has one: search Settings for it).
 
 ## Per-app settings
 
-An app has two settings of its own: what a suggestion row inserts there (or Off), and No AI (Settings → More Settings →
-Privacy → "Apps without AI"). The input menu's "This App" has both. The input method also learns, per app, on this Mac:
+An app has two settings of its own: what a suggestion row inserts there (or Off), and No AI (Settings → Privacy → "Apps without AI"). The input menu's "This App" has both. The input method also learns, per app, on this Mac:
 
-- the input a field starts in (not in terminals or remote desktops);
+- the input a field starts in (not in terminals or remote desktops). Where an app starts in another input than the
+  others do (WeChat's Chinese, or one it learned), a needless switch before typing is told by the caret, at most three
+  times per app: by design, tested in a simulated app, not yet on screen;
 - whether the field takes a result in place of the selection;
 - whether the field can take a typo back (Type results out; typos are never made in terminals or in fields that do not
   tell the caret);
@@ -163,6 +180,20 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   Electron apps (and WeChat, and apps built like Chrome under a name of their own, such as Lark) and terminals are kept
   from them with marked text during the key.
 - **Paste.** Clipboard history pastes an image with ⌃V in terminals and code editors, ⌘V elsewhere.
+- **Text of several lines** (a row of clipboard history, an AI's answer) goes in as typed text. Slack leaves the caret
+  short of its end, so AllInOneIME moves it there (with Accessibility allowed), unless you press a key or click first.
+  Put at the end of a line with another line below, the caret lands at the start of that next line.
+  Tried on a Mac in Slack and Chrome; other apps from the code.
+- **VS Code and editors like it** take a result put in place of the selection, or one line of text, as one change, which
+  one ⌘Z takes out. Several lines put at the caret, or in place of everything the field holds, are typed in, so the
+  editor may indent them, and its terminal never runs a line by itself. Tried on a Mac in VS Code; the other editors from
+  the code.
+- **Selected text VS Code doesn't tell** (in its first seconds, for example) is kept, and what you put in goes after it.
+  Tried on a Mac in VS Code with a row, one character and two lines. AllInOneIME presses → first, so it needs
+  Accessibility; without it, the text is replaced, and ⌘Z brings it back. From the code, not tried: with several
+  selections it goes after each; if the editor doesn't follow within 2 seconds, or you click first, nothing is put in and
+  a notice says so; press a key first and nothing is put in either; in the editor's terminal → isn't pressed; the other
+  editors.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
@@ -176,6 +207,35 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
   Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
   In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
+- **The result of a background `@agent` task** goes back into the message box it was asked in, in Slack only: Slack tells
+  Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
+  thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
+  notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
+- **Going back to where a background `@agent` task was asked** (a click on it in the menu bar panel, or `⏎` in `@tasks`) works
+  from every app, as far as the app lets the input method see. The app comes to the front, then through Accessibility the same
+  window, its tab and the text field, when they are still there. In Slack the conversation or thread opens, with the caret in
+  its box. In browsers and the other chat apps it stops at the window and its tab: they don't tell whose chat a box belongs to.
+  Chrome and Safari then put the caret back into the page's box themselves. Run on screen on 2026-12-26 in Slack (direct
+  messages and a thread), Chrome 159, Safari, VS Code and TextEdit, also with the window minimized, hidden or in full screen;
+  the other apps by code. When the tab or the window was closed, only the app comes to the front, with whatever it shows. A tab
+  is chosen again only where the window is named after it (a browser's tabs) or, inside a page, what holds the text field is (a
+  file's tab in VS Code); any other tab is left as it is, so Source Control's message box in VS Code doesn't come back if you
+  chose another view in the side bar meanwhile (by code). If Slack's box went to another conversation between typing `@agent`
+  and `⏎`, only Slack's window comes to the front. After a restart of the input method the app is left, and in Slack the
+  conversation. Without Accessibility only the app comes to the front; a Slack conversation you asked in while the input method
+  still had that permission opens too, without the caret being set (by code).
+- **The result beside the caret** once you are back at a finished task's place: in every app where AllInOneIME types, when a
+  text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
+  you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box by itself or
+  still waits for that box. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
+  when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
+  goes in before you press a key.
+  `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
+  nothing runs by itself. Run on screen on 2026-12-27 in TextEdit, Chrome 159, VS Code and Slack (a direct message and a thread,
+  where the result went into its box and no small box showed), and in TextEdit and Slack after a restart of the input method too;
+  in Teams (its web page in Chrome) and Lark 8.12.7 with the same chat still open. The other apps by code. In Teams and Lark another
+  chat opened meanwhile stays open: the small box shows there. A page that puts another text field in the place of the one you asked in, as a web chat may when you
+  open another chat, gets the small box at that field: look where you are before you press `⏎`.
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
@@ -199,5 +259,5 @@ only once their tree is woken; the input method wakes those two kinds, Teams, an
 app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or copied text with ⌃V. Everything in
 "Features that work in every app" works there either way.
 
-To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → About → Report an
-Issue…. Both open GitHub's new-issue page, prefilled; nothing is posted until you post it.
+To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → General → Report an
+Issue…. Both draft a report and show it; it is sent to us only when you confirm.

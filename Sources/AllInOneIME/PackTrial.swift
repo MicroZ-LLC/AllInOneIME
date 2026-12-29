@@ -8,6 +8,7 @@ enum PackTrial {
     static let pause: TimeInterval = 0.2
 
     static func types() async -> Bool {
+        guard !RimeStartup.isOff else { return false }
         let started = ProcessInfo.processInfo.systemUptime
         while ProcessInfo.processInfo.systemUptime - started < limit {
             let scheme = LiveConfig.currentIfValid?.typedPinyin ?? .full

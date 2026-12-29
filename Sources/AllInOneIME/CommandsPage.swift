@@ -8,20 +8,25 @@ struct CommandActions {
     var removeRefused: (CustomCommand.Refused) -> AnyView
     var settings: (Command) -> (() -> Void)?
     var languages: () -> Void
+    var scripts: () -> Void
 }
 
 extension SettingsView {
     var commandsPage: some View {
         PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) { query in
-            Form {
-                Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
-                    .disabled(!model.canSave)
-                if query.isEmpty {
-                    ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
-                }
-            }
-            .modifier(FormInPage())
+            Form { scriptsSection(matching: query) }.modifier(FormInPage())
         }
+    }
+
+    @ViewBuilder var scriptsSections: some View {
+        SuggestionsSection(model: model)
+        scriptsSection(matching: "")
+        ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
+    }
+
+    private func scriptsSection(matching query: String) -> some View {
+        BlockSection { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, help: SettingsView.scriptsHelp, shown: model.spot) }
+            .disabled(!model.canSave)
     }
 
     private var commandBanners: AnyView? {
@@ -37,11 +42,12 @@ extension SettingsView {
     private var commandActions: CommandActions {
         CommandActions(add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
                        edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
-                       languages: { open(.common, SettingsRoute(), spot: .outputLanguages) })
+                       languages: { open(.aiCommands, SettingsRoute(cameFrom: .builtin(Command.translate.name)), spot: .outputLanguages) },
+                       scripts: { leave(to: .scripts) })
     }
 
     private func edit(_ command: CustomCommand) {
-        if command.type == .prompt { return open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .own(command.name))) }
+        if command.type == .prompt { return open(.aiCommands, SettingsRoute(aiCommand: command.name, cameFrom: .own(command.name))) }
         let others = model.config.customCommands.filter { $0.type != .prompt }
         commandEdit = CommandEdit(index: others.firstIndex { $0.name == command.name }, command: command)
     }
@@ -49,10 +55,10 @@ extension SettingsView {
     private func builtinSettings(_ command: Command) -> (() -> Void)? {
         let from = CommandShelf.Tile.builtin(command.name)
         if let preset = command.preset {
-            return { open(.ai, SettingsRoute(aiCommand: AICommandRow.presetPrefix + preset.rawValue, cameFrom: from)) }
+            return { open(.aiCommands, SettingsRoute(aiCommand: AICommandRow.presetPrefix + preset.rawValue, cameFrom: from)) }
         }
         switch command {
-        case .question: return { open(.ai, SettingsRoute(cameFrom: from), spot: .questionContinueIn) }
+        case .question: return { open(.aiCommands, SettingsRoute(cameFrom: from), spot: .questionContinueIn) }
         case .agent: return { open(.agent, SettingsRoute(cameFrom: from)) }
         case .note: return { open(.notes, SettingsRoute(cameFrom: from)) }
         default: return nil
@@ -62,19 +68,22 @@ extension SettingsView {
 
 struct FormInPage: ViewModifier {
     func body(content: Content) -> some View {
-        content.formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
-            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, -20)
+        content.formStyle(BlockStackStyle()).fixedSize(horizontal: false, vertical: true)
     }
 }
 
 struct CommandsHeader: View {
     let spot: SettingsSpot
+    let help: FeatureHelp
     let shown: SettingsSpot?
 
-    init(_ spot: SettingsSpot, shown: SettingsSpot?) { (self.spot, self.shown) = (spot, shown) }
+    init(_ spot: SettingsSpot, help: FeatureHelp, shown: SettingsSpot?) { (self.spot, self.help, self.shown) = (spot, help, shown) }
 
     var body: some View {
-        Text(spot.title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader)
-            .settingsRow(spot, shown: shown)
+        HStack(spacing: 2) {
+            Text(spot.title).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            HelpMark(help: help)
+        }
+        .settingsRow(spot, shown: shown)
     }
 }

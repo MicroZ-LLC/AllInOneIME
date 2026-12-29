@@ -41,7 +41,7 @@ extension SelfTest {
         tapShift(controller, client)
 
         check(improve(controller, client), "@improve drafted (pinyin)")
-        type("mingtiankaihuiwokenengyaochidao", controller, client)
+        pick("mingtiankaihuiwokenengyaochidao", controller, client)
         _ = enter(controller, client)
         if finishConversion(controller, "Apple Intelligence @improve (Chinese)") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
@@ -68,7 +68,7 @@ extension SelfTest {
             } else {
                 check(false, "Test Connection with Apple Intelligence failed: \(preview.testStatus)")
             }
-            SettingsImage.render(preview, page: .ai,
+            SettingsImage.render(preview, page: .connection,
                                  to: snapshotDirectory.appendingPathComponent(chinese ? "apple-settings.png" : "apple-settings-en.png")) { seconds in
                 _ = pump(timeout: seconds) { false }
             }

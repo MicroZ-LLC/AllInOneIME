@@ -35,7 +35,7 @@ of the selection, and ⌫ deletes the selection; ⌥⌫ deletes the word before 
 a selection, both delete it). ⌘C copies the selection ("Copied"), ⌘X cuts it, ⌘V pastes on the line, ⌘Z undoes and ⌘⇧Z
 redoes (a run of typing, or of ⌫, is one step; the history ends when the question is sent or the panel closes). Pinyin
 being typed goes into the line first, as Space would pick it; ⌘Z only takes it away. Esc with a selection only removes
-it. ⏎ still sends the whole line.
+it. ⏎ on pinyin not picked yet puts its letters in as typed; ⏎ then sends the whole line.
 
 Drag over any message in the conversation (your question, an answer, a version, the original) to select part of it,
 within that message: ⌘C copies just that part, line breaks kept ("Copied"), and the panel stays; ⇧⏎ inserts it, as
@@ -51,7 +51,8 @@ answer, brings the current round back into view. A very long round makes the pan
 screen), then it scrolls.
 
 There is no round limit, with any AI. ⌘⏎ at any round shows where the conversation can continue, numbered, picked with ⌥
-and their number (the footer says "⌥+number continue"; while an answer is still coming in ⌘⏎ does nothing, and never
+and their number (the footer says "⌥+number continue"; with pinyin of a
+follow-up still to pick, ⌘⏎ picks it and asks instead; while an answer is still coming in ⌘⏎ does nothing, and never
 reaches the app); ⌫ hides them again. What you type then is the first message there; only ⌥1, ⌥2 … send it (⏎ asks
 nothing more, and opens nothing). A question about selected text, a screenshot or the window in front takes that text along
 (a screenshot's as it was read, the window's as the question sent it, named as there: "Context (Slack: conversation)"),
@@ -77,7 +78,7 @@ the digits and the arrows do what they did, and its tooltip names ⌘⏎. The ch
 - **Gemini** on the web, the conversation on the clipboard to paste.
 - **Copy the conversation**, in Markdown (**Q:** / **A:**, a round's versions numbered after its answer).
 
-Which ones, and in which order (the first is the default): Settings → AI → AI Commands → "Continue a conversation in"
+Which ones, and in which order (the first is the default): Settings → Commands → AI commands → "Continue a conversation in"
 (`questionContinueIn` in the config); with more than 5, ⌥6 … ⌥9 pick the rest. "@agent's agent" there is whichever
 agent Settings → Commands → Hand to agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. A conversation too long for the model's context still gets its answer: the first round and the latest rounds that
@@ -99,7 +100,7 @@ conversation shows all its rounds: type to go on with it. With no match, or noth
 that goes on, replaces the saved one.
 
 - They're kept only on this Mac (see Privacy): not while secure input is on, and never for questions on selected text.
-- Settings → AI → AI Commands → "Remember recent questions" turns it off (`rememberQuestions` in the config); turned off there,
+- Settings → Commands → AI commands → "Remember recent questions" turns it off (`rememberQuestions` in the config); turned off there,
   it deletes them on this Mac too, for good: from that moment none of them is listed (also in a field where `@question` is
   open, or a draft kept for its field), and an answer still on its way isn't kept. Until the file is deleted, the row under
   the switch says so rather than "No questions saved."; quitting waits for it, and a delete cut short (a crash) or one that

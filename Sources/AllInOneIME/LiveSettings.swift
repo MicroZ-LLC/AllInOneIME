@@ -116,6 +116,16 @@ enum LiveConfig {
         afterRead.append(body)
     }
 
+    @MainActor static func settle() async {
+        while !isRead(Config.defaultURL) { await withCheckedContinuation { read in whenRead { read.resume() } } }
+    }
+
+    private static func isRead(_ url: URL) -> Bool {
+        if let cached, cached.url == url, cached.date == modificationDate(url) { return true }
+        readLater(url)
+        return false
+    }
+
     private static func readLater(_ url: URL) {
         guard !readingLater else { return }
         readingLater = true
@@ -126,7 +136,6 @@ enum LiveConfig {
                 readingLater = false
                 if let read {
                     take(read)
-                    parsedAnew()
                 } else if modificationDate(url) == date {
                     cached = (url, date, nil)
                 }
@@ -147,7 +156,9 @@ enum LiveConfig {
 
     static func take(_ read: (url: URL, date: Date?, config: Config)) {
         guard read.url == Config.defaultURL, modificationDate(read.url) == read.date else { return }
+        let known = cached.map { $0.url == read.url && $0.date == read.date && $0.config != nil } ?? false
         cached = (read.url, read.date, read.config)
+        if !known { parsedAnew() }
     }
 
     fileprivate static func modificationDate(_ url: URL) -> Date? { FileDate.followingLink(url.path) }
@@ -158,8 +169,15 @@ enum LiveJargon {
         FileDate.own(url.path) == nil ? [] : JargonLibrary.load(from: url)
     }
 
+    private static let shownInSettings = Locked(initialState: false)
+
     static func entries(for config: Config) -> [JargonEntry] {
         follower.value(config.jargonURL) ?? []
+    }
+
+    static var listExists: Bool {
+        get { shownInSettings.withLock { $0 } }
+        set { shownInSettings.withLock { $0 = newValue } }
     }
 
     static func take(url: URL, date: Date?, entries: [JargonEntry]) {

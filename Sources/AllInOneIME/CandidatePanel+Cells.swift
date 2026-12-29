@@ -125,7 +125,7 @@ extension CandidateView {
         return first.isNumber || first.isLetter || "⏎↩⌘⌥⇧⌃".contains(first)
     }
 
-    static let glassBase = NSColor(white: 0.16, alpha: 0.75)
+    static let glassBase = background.withAlphaComponent(0.75)
 }
 
 extension CandidateView.Metrics {

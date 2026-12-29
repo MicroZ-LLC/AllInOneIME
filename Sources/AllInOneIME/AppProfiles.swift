@@ -145,11 +145,7 @@ struct AppsWithoutAISection: View {
         let apps = model.appsWith { $0.noAI == true }
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SettingsSpot.appsWithoutAI.title)
-                    Text(SettingsSpot.appsWithoutAI.note ?? "").font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                titled(.appsWithoutAI)
                 Spacer()
                 AddAppMenu(model: model, has: { $0.noAI == true }) { app in model.changeProfile(app) { $0.noAI = true } }
             }
@@ -172,7 +168,7 @@ struct PreviousAppSettingsSection: View {
     var body: some View {
         let rows = model.previousAppSettings
         if !rows.isEmpty {
-            Section {
+            BlockSection {
                 ForEach(rows, id: \.app) { row in
                     HStack(alignment: .firstTextBaseline) {
                         Image(nsImage: AppNames.icon(for: row.app, size: 20)).accessibilityHidden(true)
@@ -185,7 +181,7 @@ struct PreviousAppSettingsSection: View {
                 SectionTitle(SettingsSpot.previousAppSettings.title, icon: CandidateView.Icon(symbol: "square.grid.2x2.fill", color: .systemIndigo))
                     .settingsRow(.previousAppSettings, shown: model.spot)
             } footer: {
-                Text(SettingsSpot.previousNote).font(.caption).foregroundStyle(.secondary)
+                Text(SettingsSpot.previousNote).font(BlockLayout.note).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(!model.canSave)
@@ -267,6 +263,7 @@ extension AllInOneIMEInputController {
             }
             LearnedShared.store.forget(LearnedItem(kind: .startingInput(app: app, input: input)))
             log.notice("an app's learned starting input forgotten")
+            applySettings()
         }
     }
 

@@ -2,6 +2,8 @@ import AllInOneIMECore
 import AppKit
 
 extension CandidateView {
+    var stripUnderRows: Bool { chatLook != nil && side == .above }
+
     func layoutPills(_ candidates: String) -> (pills: [(frame: NSRect, label: String, text: String)], width: CGFloat) {
         let hint = model.candidatesHint.map { Metrics.trailingGap + Self.hintWidth($0) } ?? 0
         var x: CGFloat = 0
@@ -68,13 +70,15 @@ extension CandidateView {
             }
             let text = Self.pillText(label: pill.label, text: pill.text, labelColor: highlighted ? ink : palette.pillNumber)
             let content = Self.centred(pillContentSize(pill), in: pill.frame)
-            Self.scaling(scale, about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) { text.draw(at: content.origin) }
+            Self.scaling(scale, about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) {
+                Self.onChosenBlock(highlighted) { text.draw(at: content.origin) }
+            }
         }
         if let hint = model.candidatesHint, let first = pills.first {
             let width = Self.hintWidth(hint)
             drawHint(hint, at: NSPoint(x: bounds.width - lineInset - width, y: first.frame.midY), dark: dark)
         }
-        let y = side == .below ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
+        let y = stripUnderRows ? frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2
         Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
     }
 }

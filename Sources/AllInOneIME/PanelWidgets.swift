@@ -30,11 +30,11 @@ struct FloatingPanelView: View {
     static var behind: (image: NSImage, origin: CGPoint)?
 
     static let cornerRadius: CGFloat = 26
-    static let gap: CGFloat = 10
+    static let gap: CGFloat = 6
     static let padding: CGFloat = 12
-    static let wideColumn: CGFloat = 236
-    static let narrowColumn: CGFloat = 170
-    static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
+    static let bottomPadding: CGFloat = 16
+    static let gridWidth: CGFloat = 364
+    static let narrowColumn = gridWidth
     static let width = gridWidth + 2 * padding
 
     private static let shadowRoom: CGFloat = 6
@@ -49,7 +49,7 @@ struct FloatingPanelView: View {
                 .measured()
             ScrollView(.vertical) {
                 cards
-                    .padding([.horizontal, .bottom], Self.padding).padding(.top, Self.shadowRoom)
+                    .padding(.horizontal, Self.padding).padding(.top, Self.shadowRoom).padding(.bottom, Self.bottomPadding)
                     .measured()
             }
             .scrollIndicators(.automatic)
@@ -72,16 +72,14 @@ struct FloatingPanelView: View {
 
     private var cards: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
+            TasksWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
             row {
-                RemindersWidget(panel: panel).frame(width: Self.wideColumn)
-                NotesWidget(panel: panel)
-                if let week = panel.weekStats { WeekWidget(panel: panel, row: week).frame(width: Self.narrowColumn) }
+                RemindersWidget(panel: panel)
+                if !panel.notes.isEmpty { NotesWidget(panel: panel) }
             }
-            row {
-                TasksWidget(panel: panel)
-                AutocompleteWidget(panel: panel).frame(width: Self.narrowColumn)
-            }
+            AutocompleteWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
             if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
+            WeekAndSettings(panel: panel, gap: Self.gap).fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: Self.gridWidth)
     }
@@ -91,34 +89,34 @@ struct FloatingPanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "square.grid.2x2.fill")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.gradient))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("AllInOneIME").font(.system(size: 15, weight: .bold))
-                let counts = panel.counts
-                if !counts.isEmpty {
-                    Text(counts).font(.system(size: 11.5)).foregroundStyle(Color.panelQuiet).lineLimit(1)
-                }
+        let headline = panel.headline
+        return HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(headline.first).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(headline.then).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
-            Button { panel.refresh() } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(WidgetCardStyle.fill(scheme)))
-                    .overlay(Circle().strokeBorder(WidgetCardStyle.stroke(scheme), lineWidth: 0.5))
-                    .contentShape(Circle())
-                    .hoverHighlight(Circle())
+            .accessibilityValue(panel.reminderCount)
+            HStack(spacing: 2) {
+                headerButton("keyboard", KeyboardLockText.menuItem) { panel.click { KeyboardLockScreen.shared.lockKeyboard() } }
+                headerButton("arrow.clockwise", tr("刷新", "Refresh")) { panel.refresh() }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(tr("刷新", "Refresh"))
         }
-        .padding(.horizontal, 2)
+        .padding(.leading, 8)
+    }
+
+    private func headerButton(_ symbol: String, _ label: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet)
+                .frame(width: 22, height: 22)
+                .contentShape(Circle())
+                .hoverHighlight(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
     }
 
     @ViewBuilder
@@ -127,12 +125,12 @@ struct FloatingPanelView: View {
             Text(message).font(.system(size: 12)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .widgetCard(scheme, radius: 14)
+                .panelBlock(.plain, scheme, radius: 14)
         }
         if let update = updates.available {
             PanelUpdateNotice(update: update, panel: panel)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .widgetCard(scheme, radius: 14)
+                .panelBlock(.plain, scheme, radius: 14)
         }
         ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands, spot: .extensionSources, activating: true) } }
     }
@@ -169,58 +167,5 @@ struct FloatingPanelView: View {
                     .padding(0.5)
             }
         }
-    }
-}
-
-enum WidgetCardStyle {
-    static func fill(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(white: 0.16).opacity(0.55) : Color.white.opacity(0.6)
-    }
-
-    static func stroke(_ scheme: ColorScheme) -> Color {
-        Color.white.opacity(scheme == .dark ? 0.1 : 0.7)
-    }
-}
-
-extension View {
-    func widgetCard(_ scheme: ColorScheme, radius: CGFloat = 18) -> some View {
-        let card = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(card.fill(WidgetCardStyle.fill(scheme)))
-            .overlay(card.strokeBorder(WidgetCardStyle.stroke(scheme), lineWidth: 0.5))
-            .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.08), radius: 8, y: 3)
-    }
-}
-
-struct WidgetCard<Accessory: View, Content: View>: View {
-    let title: String
-    let icon: CandidateView.Icon
-    @ViewBuilder var accessory: Accessory
-    @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 6) {
-                HStack(spacing: 6) {
-                    IconView(icon: icon, size: 18)
-                    Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                accessory
-            }
-            content
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetCard(scheme)
-    }
-}
-
-extension WidgetCard where Accessory == EmptyView {
-    init(title: String, icon: CandidateView.Icon, @ViewBuilder content: () -> Content) {
-        self.init(title: title, icon: icon, accessory: { EmptyView() }, content: content)
     }
 }

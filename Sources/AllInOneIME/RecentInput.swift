@@ -3,12 +3,13 @@ import os
 
 final class RecentInput: Sendable {
     enum Kind: Sendable {
-        case button, wheel, key, move
+        case button, press, wheel, key, move
 
         fileprivate var types: [CGEventType] {
             switch self {
             case .button: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
                            .otherMouseDown, .otherMouseUp, .otherMouseDragged]
+            case .press: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
             case .wheel: [.scrollWheel]
             case .key: [.keyDown]
             case .move: [.mouseMoved]
@@ -60,6 +61,16 @@ final class RecentInput: Sendable {
         }
     }
 
+    func last(_ kind: Kind) -> TimeInterval {
+        let counted = uptime() - (kind.types.map(sinceLast).min() ?? .infinity)
+        return max(counted, record.withLock { $0.last[kind] } ?? counted)
+    }
+
+    func wasLastUsed(_ kinds: [Kind], within seconds: TimeInterval) -> Bool {
+        let since = uptime() - seconds
+        return kinds.contains { last($0) > since }
+    }
+
     func handedOver(_ type: CGEventType, at time: TimeInterval, wasCounted: Bool = true) {
         let now = uptime(), counted = sinceLast(type), place = pointer()
         let turned = record.withLock { record -> Bool? in
@@ -104,7 +115,10 @@ private enum PointerWatch {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         guard on else { return }
-        let note = { (event: NSEvent) in RecentInput.shared.seen(event.type == .scrollWheel ? .wheel : .button) }
+        let note = { (event: NSEvent) in
+            RecentInput.shared.seen(event.type == .scrollWheel ? .wheel : .button)
+            if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { RecentInput.shared.seen(.press) }
+        }
         let made: [Any?] = [
             NSEvent.addGlobalMonitorForEvents(matching: events, handler: note),
             NSEvent.addLocalMonitorForEvents(matching: events) { note($0); return $0 },

@@ -16,6 +16,7 @@ extension AllInOneIMEInputController {
     func handleFlagsChanged(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         commitRow()
         guard !Self.isModifierCopy(event) else { return Self.modifiersTaken.took(at: event.timestamp) }
+        if !KeyGuard.shared.isAnswering, KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) }
         RecentInput.shared.handedOver(event, atTap: KeyGuard.shared.isAnswering)
         guard !KeyGuard.shared.recordingChord else {
             let locks = event.keyCode == CapsLockKey.keyCode && event.modifierFlags.contains(.capsLock)
@@ -25,7 +26,12 @@ extension AllInOneIMEInputController {
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
         let change = MacKeyEvents.modifierChange(event, now: ProcessInfo.processInfo.systemUptime)
         let context = fieldReading.context(in: target) { session.fieldWants(forModifiers: change, given: $0) }
+        let before = composer.input
         let response = withKeptDraftHeld { session.handle(.modifiers(change, context)) }
+        if composer.input != before, !KeyGuard.shared.isAttached(self) {
+            takeFieldIfUntold()
+            KeyGuard.shared.handedOver(event)
+        }
         apply(response.outputs, client: client)
         if response.handled { Self.modifiersTaken.take(at: event.timestamp) }
         return response.handled

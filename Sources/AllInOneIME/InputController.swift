@@ -71,7 +71,7 @@ final class AllInOneIMEInputController: IMKInputController {
     }
     var readPageContext: @Sendable (pid_t, CGPoint) -> PageContext? = { PageContextReader.read(pid: $0, pointer: $1) }
     private(set) var fieldSession = 0
-    private(set) static weak var activeController: AllInOneIMEInputController?
+    static weak var activeController: AllInOneIMEInputController?
     lazy var scriptTasks: ScriptTasks = MainActor.assumeIsolated { ScriptTasks.shared }
     private let leftovers = Leftovers()
     var copyText: (String) -> Void {
@@ -94,7 +94,8 @@ final class AllInOneIMEInputController: IMKInputController {
         var takenOut = false
         var caret: (back: Int, after: String?)?
     }
-    private var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
+    var clipboardWasShown = false
+    var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
     var selectionMarked: (range: NSRange, text: String)?
     var pendingReplace: Task<Void, Never>?
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
@@ -322,7 +323,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         log.notice("input menu requested")
-        return MainActor.assumeIsolated { MainThreadBox(addingSuggestions(to: addingAutocomplete(to: addingCode(to: makeMenu())))) }.value
+        return MainActor.assumeIsolated { MainThreadBox(addingKeyboardLock(to: addingSuggestions(to: addingAutocomplete(to: addingCode(to: makeMenu()))))) }.value
     }
 
     @MainActor
@@ -443,7 +444,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 tookKey = true
                 keepKey = marksRow(in: target)
             case let .commit(text):
-                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, in: target) || waits
+                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, movesCaret: Self.moveCaret(outputs), in: target) || waits
                 rowByKey = nil
             case let .commitAfterKey(text):
                 let session = fieldSession
@@ -461,7 +462,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { typeOutResult(text, waits: waits, in: target) }
+                if let target { waits = typeOutResult(text, waits: waits, duringKey: tookKey, in: target) }
             case let .moveCaret(back, inserted):
                 onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):
@@ -503,14 +504,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 readSelectionAfterKey(id: id, in: target)
             case let .ghost(text): showGhost(text, in: target)
             case let .offer(offer): showOffer(offer, in: target)
-            case let .startTimer(.notice(token), seconds):
-                let box = WeakBox(self)
-                let timer = Timer(timeInterval: seconds, repeats: false) { _ in
-                    MainActor.assumeIsolated { box.value?.received(.timer(.notice(token))) }
-                }
-                RunLoop.main.add(timer, forMode: .default)
-            case let .startTimer(id, seconds):
-                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.received(.timer(id)) }
+            case let .startTimer(id, seconds): start(id, after: seconds, for: target)
             case let .platform(.startVoice(id, language)):
                 startVoice(id: id, language: language)
             case let .platform(.stopVoice(id)):
@@ -560,10 +554,11 @@ final class AllInOneIMEInputController: IMKInputController {
     }
 
     @MainActor
-    func markRow(_ text: String, replacing range: NSRange?, in client: IMKTextInput, for what: String, takenOut: Bool = false) {
+    func markRow(_ text: String, replacing range: NSRange?, in client: IMKTextInput, for what: String, takenOut: Bool = false,
+                 thenPutting result: String? = nil) {
         let length = (text as NSString).length
         client.setMarkedText(text, selectionRange: NSRange(location: length, length: 0), replacementRange: range ?? Self.notFound)
-        markedRow = MarkedRow(text: text, client: client, fieldSession: fieldSession, takenOut: takenOut)
+        markedRow = MarkedRow(text: result ?? text, client: client, fieldSession: fieldSession, takenOut: takenOut)
         DispatchQueue.main.async { [weak self] in self?.commitRow() }
         let place = range.map { " in place of \($0.length)" } ?? " at the caret"
         log.notice("\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
@@ -591,29 +586,6 @@ final class AllInOneIMEInputController: IMKInputController {
             row.client.insertText(row.text, replacementRange: Self.notFound)
         }
         if let caret = row.caret { moveCaret(back: caret.back, after: caret.after, in: row.client) }
-    }
-
-    @MainActor
-    private func clipboardPanelFits(in client: IMKTextInput?) -> Bool {
-        guard let client, marksRow(in: client) else { return true }
-        guard Self.keyMark(in: client) != nil else {
-            log.notice("⌃V in a Chromium or Electron app: no clipboard history here (the field tells no caret, or doesn't read back what is there)")
-            return false
-        }
-        return true
-    }
-
-    @MainActor
-    func takePastedOver(in client: IMKTextInput) -> NSRange? {
-        guard let over = pastedOver else { return nil }
-        pastedOver = nil
-        let caret = client.selectedRange()
-        guard over.fieldSession == fieldSession, caret.location == NSMaxRange(over.range), caret.length == 0,
-              client.attributedSubstring(from: over.range)?.string == over.text else {
-            log.notice("a row of clipboard history: the selection its panel opened over changed since; at the caret instead")
-            return nil
-        }
-        return over.range
     }
 
     @MainActor
@@ -780,13 +752,13 @@ final class AllInOneIMEInputController: IMKInputController {
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }, rows: true,
                                       chip: { [weak self] part in self?.translateChipClicked(part) }))
-        show(model, anchoredIn: client)
+        show(model.shown, anchoredIn: client)
         hideGhostBehindRows()
     }
 
     @MainActor
     func showPanel(_ client: IMKTextInput?) {
-        showPanel(composer.wantsPanel ? session.panelModel() : nil, client)
+        showPanel(session.shownPanel(), client)
     }
 
     @MainActor

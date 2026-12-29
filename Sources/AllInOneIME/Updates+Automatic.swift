@@ -11,7 +11,7 @@ extension UpdateController {
         automatic.config = { LiveConfig.currentIfValid }
         automatic.now = { [weak self] in self?.now() ?? Date() }
         automatic.inPlace = { [weak self] in self?.updatesInPlace ?? false }
-        automatic.offer = { [weak self] in self?.task == nil ? self?.available : nil }
+        automatic.offer = { [weak self] in self?.task == nil && LiveConfig.latest.settled ? self?.available : nil }
         automatic.quiet = { [weak self] in self?.quiet() }
         automatic.discard = { staged in
             let folder = staged.folder
@@ -95,8 +95,12 @@ extension UpdateController {
             quietTimer = nil
             return
         }
+        guard quietTask == nil else { return }
         let automatic = automatic
-        Task { await automatic.step() }
+        quietTask = Task { [weak self] in
+            await automatic.step()
+            self?.quietTask = nil
+        }
     }
 
     func quiet() -> UpdateQuiet {
@@ -108,12 +112,11 @@ extension UpdateController {
         quiet.composing = composer?.isComposing == true || controller?.hasMarkedText == true
             || controller?.typingTask != nil || controller?.pendingReplace != nil || TranslateModeShared.state.isOn
         quiet.draft = DraftKeeper.shared.owner != nil || SettingsReportDraft.shared.report != nil
-        quiet.panelOpen = CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing || NSApp.isHidden
+        quiet.panelOpen = CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing || KeyboardLockScreen.shared.isShowing || NSApp.isHidden
             || NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }
             || RunLoop.main.currentMode == .eventTracking || RunLoop.main.currentMode == .modalPanel
         if case .translating = composer?.phase { quiet.answering = true }
-        quiet.answering = quiet.answering || SettingsReportDraft.shared.isWriting
-            || ScriptTasks.shared.runs.contains { $0.outcome == .running }
+        quiet.answering = quiet.answering || ScriptTasks.shared.runs.contains { $0.outcome == .running }
         quiet.agentRunning = AgentMonitor.shared.hasRunningTask
         quiet.recording = composer.map { $0.voice != .off } ?? false
         quiet.settingsOpen = SettingsWindow.shared.isVisible

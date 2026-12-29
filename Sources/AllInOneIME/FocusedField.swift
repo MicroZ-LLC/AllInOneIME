@@ -97,6 +97,8 @@ enum FocusedField {
 
     static func process(of app: String?) -> pid_t? { running(app)?.processIdentifier }
 
+    static func application(_ pid: pid_t) -> AXUIElement? { isOwn(pid) ? nil : AXUIElementCreateApplication(pid) }
+
     private static func running(_ app: String?) -> NSRunningApplication? {
         guard let app, !app.isEmpty else { return nil }
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: app)
@@ -179,7 +181,7 @@ enum FocusedField {
                          told: true, place: place(of: element))
     }
 
-    private static func place(of element: AXUIElement) -> FieldPlace {
+    static func place(of element: AXUIElement) -> FieldPlace {
         func text(_ element: AXUIElement, _ attribute: String) -> String? {
             var value: CFTypeRef?
             guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }

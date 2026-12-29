@@ -36,10 +36,10 @@ let usage = """
                         is allowed to this Mac only, for a test server
       --version         print this bundle's version
       --check-update [--manifest-url URL] [--key BASE64]
-                        check for a new version as Settings → About does (signed update-v2.json); plain
+                        check for a new version as Settings → General does (signed update-v2.json); plain
                         http is allowed to this Mac only, for a test server
       --install-update [--manifest-url URL] [--key BASE64] [--target-dir DIR] [--detach]
-                        download, verify and install the update as About's Update button does; with
+                        download, verify and install the update as General's Update button does; with
                         --target-dir, into DIR/Input Methods and DIR/Applications (a test install:
                         nothing is registered, the user's apps are left alone)
       --add-source URL [--path FOLDER] [--branch BRANCH] [--pin TAG-OR-COMMIT]
@@ -141,11 +141,11 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     let retryEnglishWords = LiveConfig.parsedAnew
     LiveConfig.parsedAnew = {
         retryEnglishWords()
-        WeekStatsShared.keepOwnCommands()
+        for follow: () -> Void in [WeekStatsShared.keepOwnCommands, UpdateController.configParsed] { follow() }
         sharedConverter.questionSessionsFollow(LiveConfig.current)
     }
     WeekStatsShared.keepOwnCommands()
-    MainActor.assumeIsolated { TranslateModeShared.watchApps() }
+    MainActor.assumeIsolated { TranslateModeShared.watchApps(); LaunchReconnect.schedule() }
     MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
     MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheckAtStart() }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -161,11 +161,11 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
 
 func prepareDictionaries() {
     guard RimeDirectories.shared != nil else {
-        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Common with Add…)")
+        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Typing with Add…)")
         return
     }
     let started = Date()
-    MainActor.assumeIsolated { RimeStartup.start() }
+    MainActor.assumeIsolated { ChineseCrashGuard.startUnlessGivenUp() }
     guard RimeService.shared.isStarted else {
         printError("could not start Rime")
         return
@@ -290,8 +290,8 @@ func printStatus() -> Int32 {
 }
 
 func installPack(_ arguments: [String]) -> Int32 {
-    guard let id = arguments.first, let pack = LanguagePack.catalog.first(where: { $0.id == id }) else {
-        printError("usage: --install-pack \(LanguagePack.catalog.map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
+    guard let id = arguments.first, let pack = LanguagePack.installable(arguments: arguments).first(where: { $0.id == id }) else {
+        printError("usage: --install-pack \(LanguagePack.installable(arguments: arguments).map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
         return 2
     }
     var library = LanguagePackLibrary(allowsLocalHTTP: true)
