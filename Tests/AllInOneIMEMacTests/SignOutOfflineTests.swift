@@ -261,7 +261,7 @@ struct SignOutOfflineTests {
             }
 
             static func signOutWorks(_ window: NSWindow) -> Bool {
-                buttons(window, signOut).contains { read($0, "accessibilityEnabled") as? Bool == true }
+                buttons(window, signOut).contains { read($0, "isAccessibilityEnabled") as? Bool == true }
             }
 
             static func underWay(_ model: SettingsModel) {
