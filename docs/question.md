@@ -88,7 +88,7 @@ small context (its oldest answers are shortened first); a Claude model is taken 
 rounds it didn't see (answered elsewhere, or saved) the same way. A conversation is saved under its first question in the
 recent questions, versions and all (its first round and the latest 20), and picking it shows the same rows to go on with.
 
-`@question` answered by a CLI on this Mac (Claude Code, Codex, Antigravity or Kiro CLI): [@question in a session of its own](#question-in-a-session-of-its-own-new), in the README.
+`@question` answered by a CLI on this Mac (Claude Code, Codex, Antigravity or Kiro CLI): [@question in a session of its own](#question-in-a-session-of-its-own-new), below.
 
 ## Recent questions (new)
 
