@@ -19,28 +19,33 @@
 [![已通过 Apple 公证](https://img.shields.io/badge/Apple-notarized-0a84ff?logo=apple&logoColor=white)](#安装)
 [![许可证：FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-f59e0b)](LICENSE)
 
-<img src="docs/demo.gif" width="820" alt="动图演示：输入 @3*7+2，列表第一行是 23，按 ⏎ 就写进文本；@saf 列出“打开 Safari”；@call mom tomorrow 3pm 列出“提醒”；@how do I undo a commit 列出“问 AI”">
+<img src="docs/media/agent-slack-zh.webp" width="100%" alt="动画：在 Slack 的消息框里打 @agent，让 Claude Code 总结一个文件；去写别的，回来时结果已经在消息框里，由你发送">
+
+**在 Slack 里打 `@agent` 交代一件事，去忙别的，结果自己回到消息框。**
 
 </div>
 
-| 你打 | ⏎ 做什么 |
-|---|---|
-| `@3*7+2` | 上屏 **23** |
-| `@saf` | 打开 **Safari** |
-| `@明天下午3点开会` | 加一条**提醒事项** |
-| `@红烧肉怎么做` | **问 AI**，答案就在原地 |
-| `@` + 任何一句话 | **润色**或**翻译** |
+## 一个 `@`，什么都行
 
-不用记命令：列表会写明按 `⏎` 会做什么，最可能的排第一。不打 `@` 时，照常打字。
+<img src="docs/media/anything-zh.webp" width="100%" alt="动画：@3*7+2 得出 23，@saf 打开 Safari，@明天下午3点开会 加一条提醒，@澳大利亚首都是哪 直接显示答案">
+
+算数、打开 App、加提醒、问 AI，不用记命令：列表会写明按 `⏎` 会做什么。
 `@` 打在行首才有用；也可以设一个组合键，如 ⌥␣，在哪里按都能打开列表。
 
-## 能做什么
+## 粗略打一句，挑一句好的
 
-- **[写](https://allinoneime.com/guide/zh-cn/commands/improve/)**：`@improve` 润色草稿，`@translate` 翻译，`@reply` 帮你回消息。
-- **[问](https://allinoneime.com/guide/zh-cn/commands/question/)**：答案显示在光标旁，可以接着问。
-- **[交代任务](https://allinoneime.com/guide/zh-cn/commands/agent/)**：`@agent` 交给 Claude Code、Gemini CLI 或 Kiro CLI 去做。
-- **[改选中的文字](https://allinoneime.com/guide/zh-cn/commands/improve/)**：在任何 App 里选中文字，按魔法键，结果直接替换。
-- **[打五种语言](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)**：中文（全拼、双拼、注音、五笔、速成）、英文、法语、韩语和印地语。
+<img src="docs/media/improve-zh.webp" width="100%" alt="动画：打一句粗略的话，出来三种写法，改动的地方标成绿色，按 ⏎ 放进去">
+
+[`@improve`](https://allinoneime.com/guide/zh-cn/commands/improve/) 润色，[`@translate`](https://allinoneime.com/guide/zh-cn/commands/translate/) 翻译，[`@reply`](https://allinoneime.com/guide/zh-cn/commands/reply/) 帮你回消息。选中已有的文字再按魔法键，也可以直接改。
+
+## 中文里夹英文，不用切换
+
+<img src="docs/media/chinese-zh.webp" width="100%" alt="动画：在 @ 后面打中文，中间的英文按 ⏎ 原样放进去">
+
+[中文](https://allinoneime.com/guide/zh-cn/features/typing-chinese/)支持全拼、双拼、注音、五笔和速成，还能打英文、法语、韩语和印地语。
+
+## 还有
+
 - **[剪贴板历史](https://allinoneime.com/guide/zh-cn/features/clipboard-history/)**：按 `⌃V`，列出最近复制的文字和图片。
 - **[续写](https://allinoneime.com/guide/zh-cn/features/autocomplete/)**（Beta，默认关）：后半句显示在光标后面，按 `Tab` 接受。
 - **[自己加命令](https://allinoneime.com/guide/zh-cn/features/plugin-library/)**：一段提示词、一个脚本或一个插件都行。

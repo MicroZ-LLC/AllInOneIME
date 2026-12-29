@@ -19,28 +19,33 @@ A macOS input method with AI in every text field.
 [![Notarized by Apple](https://img.shields.io/badge/Apple-notarized-0a84ff?logo=apple&logoColor=white)](#install)
 [![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-f59e0b)](LICENSE)
 
-<img src="docs/demo.gif" width="820" alt="An animated demo: type @3*7+2 and the list shows 23 first, ⏎ puts it in; @saf lists Open Safari; @call mom tomorrow 3pm lists a Reminder; @how do I undo a commit lists Ask AI">
+<img src="docs/media/agent-slack-en.webp" width="100%" alt="Animation: @agent in a Slack message box asks Claude Code to sum up a file; you write something else, and the result is in the message box when you come back, for you to send">
+
+**Hand a task to `@agent` in Slack, carry on, and the result comes back to the message box.**
 
 </div>
 
-| You type | ⏎ does |
-|---|---|
-| `@3*7+2` | puts in **23** |
-| `@saf` | opens **Safari** |
-| `@call mom tomorrow 3pm` | adds a **reminder** |
-| `@how do I undo a commit` | **asks AI**, the answer right there |
-| `@` + any sentence | **improves** or **translates** it |
+## One `@` for anything
 
-There are no commands to learn: the list says what `⏎` will do, the likeliest first. Without `@`, you type as usual.
+<img src="docs/media/anything-en.webp" width="100%" alt="Animation: @3*7+2 gives 23, @saf opens Safari, @call Bob tomorrow at 3pm adds a reminder, and a question gets its answer right there">
+
+Sums, apps, reminders, questions for AI. There are no commands to learn: the list says what `⏎` will do.
 `@` works at the start of a line; set a key combination such as ⌥␣ to open the list anywhere.
 
-## What it does
+## Type it rough, pick a better one
 
-- **[Write](https://allinoneime.com/guide/commands/improve/)**: `@improve` polishes a draft, `@translate` translates it, `@reply` answers a message.
-- **[Ask](https://allinoneime.com/guide/commands/question/)**: the answer shows beside the caret, and you can go on asking.
-- **[Hand over a task](https://allinoneime.com/guide/commands/agent/)**: `@agent` gives it to Claude Code, Gemini CLI or Kiro CLI.
-- **[Selected text](https://allinoneime.com/guide/commands/improve/)**: select it in any app and press the magic key; the result replaces it.
-- **[Type in five languages](https://allinoneime.com/guide/features/typing-chinese/)**: English, Chinese (Pinyin, Shuangpin, Zhuyin, Wubi or Quick), French, Korean and Hindi.
+<img src="docs/media/improve-en.webp" width="100%" alt="Animation: a rough sentence comes back in three versions with the changes in green, and ⏎ puts one in">
+
+[`@improve`](https://allinoneime.com/guide/commands/improve/) polishes, [`@translate`](https://allinoneime.com/guide/commands/translate/) translates and [`@reply`](https://allinoneime.com/guide/commands/reply/) answers a message. Or select text you already have and press the magic key.
+
+## Chinese and English in one line
+
+<img src="docs/media/chinese-en.webp" width="100%" alt="Animation: typing Chinese after @, with an English word in the middle put in as it is by ⏎">
+
+[Chinese](https://allinoneime.com/guide/features/typing-chinese/) in Pinyin, Shuangpin, Zhuyin, Wubi or Quick; English, French, Korean and Hindi too.
+
+## And also
+
 - **[Clipboard history](https://allinoneime.com/guide/features/clipboard-history/)**: `⌃V` shows the text and images you copied lately.
 - **[Autocomplete](https://allinoneime.com/guide/features/autocomplete/)** (beta, off by default): the rest of the sentence shows after the caret, `Tab` takes it.
 - **[Your own commands](https://allinoneime.com/guide/features/plugin-library/)**: a prompt, a script or a plugin.
