@@ -3,7 +3,7 @@ import Testing
 
 struct AuditCUpdateLeftoversTests {
     @Test func leftoverUpdatesAreDeletedOffTheMainThread() throws {
-        let updates = try AuditCSource.code("Sources/AllInOneIME/Updates.swift")
+        let updates = try AuditCSource.code("Sources/AllInOneIME/Updates+Leftovers.swift")
         let clear = try AuditCSource.block(updates, "func clearLeftovers(")
         #expect(!AuditCSource.positions(of: "removeItem(", in: clear).isEmpty, "clearLeftovers deletes nothing:\n\(clear)")
         let deletes = AuditCSource.linesOnMainThread(with: "removeItem(", in: clear)

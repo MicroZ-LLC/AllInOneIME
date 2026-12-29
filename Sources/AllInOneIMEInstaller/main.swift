@@ -244,7 +244,10 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let config = try? Config.load()
-        let details = added ? Installer.installedDetails(trigger: config?.commandTrigger ?? "@", chord: config?.magicChord) : Installer.addInStart
+        let trigger = config?.commandTrigger ?? "@"
+        let details = !added ? Installer.addInStart
+            : fresh ? Installer.installedDetails(trigger: trigger, chord: config?.magicChord)
+            : Installer.updatedDetails(trigger: trigger, chord: config?.magicChord)
         finish(tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
                button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")) {
             let configuration = NSWorkspace.OpenConfiguration()
