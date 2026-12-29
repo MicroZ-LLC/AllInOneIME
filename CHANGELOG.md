@@ -2,6 +2,171 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## 0.8.0 (2026-12-28)
+
+**New:** Ask Claude Code for something in Slack and the answer comes back into the message box. Chinese typed after the magic key works as it does everywhere else, letters such as xswl are remembered, and you can lock the keyboard to clean it. Settings is simpler and the panels have a new look.
+
+### Added
+
+- `@agent` in a Slack message box: when Claude Code is done in the background, its result goes back into that box, ready
+  for you to read and send. It goes in only when the box is empty. If you moved to another chat, it goes in when you come
+  back. What you ask in a thread comes back to that thread.
+- `@tasks` and the menu bar panel keep these tasks apart from your other background tasks: they come first, and say which chat
+  the result goes back to, or that it is already there. The panel shows both groups, also when one
+  of them is empty or long. In each group the tasks waiting for your answer come first, then the ones still working.
+- Click a task there, or press `⏎` on it in `@tasks`, to go back to where you asked it: in Slack the chat, in
+  other apps the window, tab and text field, as far as the app allows. It used to open in Terminal;
+  that is in the panel's right-click menu now, and still what happens when Claude stops at a prompt, such as a permission.
+  A reply that is a question, such as “Could we meet on Friday?”, is a result like any other: it goes back into its Slack box, or
+  shows beside the caret. If it was a question to you, answer it in Terminal; if Claude Code waits for that answer,
+  you're told once it has replied again.
+- A click on the notification that a task is done leads back there too. It used to open Terminal.
+- Once you are back, the result of a finished task shows in a small box beside the caret, not put in yet: `⏎` puts it in, `Esc`
+  closes it, and typing on closes it too. A result that is in its Slack box already isn't shown again.
+- Ask `@agent` for a text, in any app, and only that text comes back: plain, without remarks around it, so it can go in as it is.
+  If a fact is missing, Claude tells you instead of guessing. Questions and changes are answered as before.
+- Typed pinyin while the input was still English? Select the letters (`womingtiandao`) and press the magic key: the first row turns
+  them into Chinese (我明天到), and `⏎` replaces them. It works on this Mac with your own dictionary, without AI. English words get no
+  such row. It needs Full pinyin.
+- Tapped `Shift` in an app that starts in Chinese by itself, and got English? A line by the caret says that `Shift` isn't needed there.
+  It goes away after a few seconds or as you type, and each app says it at most three times. The switch itself works as before.
+- Changing the magic key in Settings plays one of three animations, picked at random: the symbol scatters into stardust
+  and gathers into the new one, waves of coloured light run through the row, or a lavender beam shoots from the key. A key
+  combination's keys light one by one. Click the big key to see another (**Change** is now the way to pick another key).
+  With macOS's Reduce Motion on, a ring of light glows instead.
+- "Get beta updates" in Settings → General → Software Update (off by default, `betaUpdates`): this Mac gets new versions before everyone else. Turned off, it stays on the version it has until a newer stable one is out.
+- Lock the keyboard to clean it: click the keyboard at the top of the menu bar panel, or **Lock Keyboard to Clean It** in
+  the input menu, and no key does anything. A lock stays in the middle of the screen; press and hold it with the mouse for
+  3 seconds to unlock. The keyboard also comes back by itself after 5 minutes, and when the Mac sleeps or the screen locks.
+
+### Changed
+
+- `@improve` shows what it changed in color: changed words are green and bold, where they had a thin gray underline. A number,
+  date, time, address or name that is different, missing or new stays orange and underlined, with its short note.
+- The sidebar in Settings is frosted glass, with the desktop's colors showing through, plain single-color icons and a white highlight that slides to the page you pick. With Reduce transparency or Increase contrast on, it stays a solid color.
+- In Settings, from a page inside another, such as Agent or Notes in Commands, a click on that page in the sidebar goes back to it.
+  It did nothing before.
+- The command panel and the pinyin line have a new look: a larger line to type in, with a white caret that casts a soft
+  lavender light and fine dust to its right, short while you pick words, longest while the AI answers. The panel's glass is
+  darker, and the chosen item is a pale block with dark text in every list. With Reduce Motion the light stands still; with
+  Increase Contrast or Reduce Transparency there is no light, only the caret.
+- `@reportissue` and Report an Issue… send the report to us directly: no GitHub account needed, and it isn't public. You see what is
+  sent first, and ⏎ sends it, with no screenshot. If it can't be sent, it stays there to send again or copy. Posting it on GitHub is
+  still there, one row down. In Settings you can now write what went wrong.
+- Autocomplete's suggestion comes out of the same light after the caret, in a soft lavender gray that fades toward its end.
+  The light stays beside it until you take the suggestion or type on.
+- The menu bar panel has the look of the command panel: one block for each thing, the
+  tasks first. Tasks whose result goes back to a message box are in a light purple block of their own, a
+  glowing caret before the ones that run. The row you point at becomes a solid rounded block, and "N more…" unfolds a long
+  group in place.
+- The settings gear of the command panel has a ring of colored light that flows for a moment when the panel opens; point at
+  it and **Settings** slides out. The menu bar panel has the same gear, at the bottom right.
+- The icons of commands and plugins match the new look: thin lines in each one's own color,
+  on the same small glass tile for all, in the command list, Settings and This Week. On the chosen row the icon is dark on light,
+  like its text. In Settings' light look the tile is a neutral grey.
+- `⌃V` in a command shows the clipboard history beside the panel, on its right, and what you typed stays in view. `⏎` puts the chosen item into the
+  command, `Esc` closes the list alone, and typing on closes it too. A long text or an image shows larger under the list, or at its side. Without room on the right the
+  list is on the left, or else under the panel. Where a screen has no room for both, the list shows alone.
+- Settings looks different: five pages (Typing, AI, Commands, Privacy and General) of a few large blocks each, instead of six pages and
+  More Settings. What you change most is in front; the rest is one click further, on the page it belongs to. Text Replacements, Insert
+  and In these apps show once you search for them or have changed them.
+- A small ⓘ beside a feature's name says what it is for. The magic key, Autocomplete, Voice typing, Clipboard history and Hide sensitive
+  information also play a short demo there.
+- Commands is one list: what you have, then what you can install. Scripts, sources and suggestions have a page of their own, and so has the AI's
+  model and connection.
+- The action key, Type results out, the config file and the Rime folder are in General → Advanced; `@translate`'s languages are in Commands → AI
+  commands.
+- The search in Settings finds voice typing ("microphone", "dictation") and MCP servers; it found nothing for them before.
+- Typing says when macOS also acts on the fn key that voice typing uses, and shows a short example of how French, Korean and Hindi are typed.
+- Language packs install and update where GitHub can't be reached, as in mainland China: they come from our own website,
+  checked against the same signed size and SHA-256. An app update that GitHub doesn't give is looked for there too; not
+  every version is there yet.
+- Typing pinyin after the magic key works as it does everywhere else: the candidates are right under what you type,
+  ← → move the caret in the pinyin and ↓ opens more candidates (in a column, ↑↓ choose).
+- `⏎` while pinyin isn't picked yet puts the letters in as typed, so an English word goes into a Chinese sentence
+  without switching; `⏎` again runs the command. A follow-up under an answer works the same way. Letters right after
+  the magic key that name a command (`@tr`), an app or an emoji still do that with `⏎`.
+- With no pinyin left to pick, the commands are listed once you stop typing for half a second, or press ↓. Until then
+  one line says what `⏎` does.
+- In full pinyin, letters such as `xswl` or `wsm`, put in as typed with Return, are now remembered the first time and come
+  up among the candidates; from the second time in a row they come first. Pick the Chinese once and it is first again. Whole
+  pinyin (`women`, `nihao`) stays Chinese first, and a right-click or `⌃⌦` removes them for good. They are kept on this
+  Mac only, never in iCloud, and not in password fields, terminals, password managers or apps with No AI.
+- AllInOneIME takes about a third less space on disk, and its download is smaller. Nothing in how it works changes.
+
+### Fixed
+
+- `@agent` starts Claude Code in the background again. Newer versions of Claude Code refuse to start in your home folder, so it
+  now runs in a folder of its own. The first time, Claude Code may ask in Terminal whether you trust that folder.
+- When a background `@agent` task fails or is stopped, the notification now says that Claude didn't finish, not that it is done.
+- With text selected and Accessibility not allowed, `@translate`, `@improve` and the other AI commands say that they can't read
+  the selected text and where to allow it. They opened an empty box and gave no reason.
+- `@improve` tells the AI more clearly how many versions to give (three by default), so that fewer answers come back short.
+- Your jargon list works with `@improve`'s default prompt too: it goes to the AI with each request. A prompt of
+  your own still gets it only when it says "jargon". The Settings search finds the list once it exists.
+- Autocomplete's gray text goes away after a shortcut that only the app sees, such as `⌘Z` right after `Tab` when
+  Accessibility isn't allowed.
+- When the connection breaks in the middle of an answer, the message says that the connection was lost, no longer "No
+  network connection".
+- A plugin whose folder you delete while Settings is open leaves the list when you come back to the window.
+- **Forget** in the input menu's This App switches the app back right away, or once you've finished what you're
+  typing.
+- If AllInOneIME crashes at start several times in a row, it no longer keeps crashing at every start because of
+  Chinese input: after two crashes it builds the Chinese dictionaries again (your learned words stay), and after a third
+  it leaves Chinese off, so the other languages still type, and says so in Settings → Typing, where Retry
+  builds the dictionaries again and turns Chinese back on.
+- Damaged or hand-edited data can no longer crash AllInOneIME: a usage file (`usage.json`) with huge counts, which
+  crashed it at every start; a command with a huge `timeoutSeconds`, when its editor opened; a clipboard item with a
+  date far in the past; huge token counts from an AI service in Autocomplete; and a Hindi language pack with parts missing,
+  which is now not used.
+- In Chrome, Slack and other apps built on Chromium, the text that takes the place of what you selected (`@improve`,
+  `@translate`, turning mistyped pinyin into Chinese) is no longer left selected: the caret comes after it, so the next
+  letter you type doesn't overwrite it.
+- In VS Code and editors like it, pressing the magic key with text selected no longer deletes that text.
+- A second click on the menu bar icon closes its panel instead of opening it again, and Esc closes it after a click
+  in its search field.
+- `@tasks` and `⏎` lists your background tasks at once. You had to type a space before `⏎`.
+- A background task that failed or was stopped shows a red cross and "Didn't finish" in `@tasks` and in the menu bar
+  panel. It was shown as done.
+- `@reportissue` with nothing written no longer makes up a problem: the report has no title, and its steps are
+  the kinds of your last actions. **Report an Issue…** in Settings no longer asks the AI, so you can send at once.
+- A background task that answers with an emoji alone is shown as done and comes back to its message box. It was shown as
+  running for good.
+- `@improve` shows a version that only fixes punctuation or capital letters, not just one that adds a full stop. Such a
+  version was left out.
+- `Page Up` and `Page Down` move through the list of commands. They closed it.
+- In VS Code and other Electron apps that have only just started, the magic key knows the text you selected, without
+  switching to another app and back first.
+- In VS Code and editors like it, one `⌘Z` takes back a result put in place of the selection (`@improve`,
+  `@translate`), instead of one word at a time.
+- In Slack, a row of clipboard history or a result with several lines leaves the caret at its end.
+- In VS Code and editors like it, one line put in by a result, a snippet or clipboard history goes in as it is, without
+  a doubled bracket, and one `⌘Z` takes it out.
+- After AllInOneIME restarts to install an update, the first key you press reaches it once it's running again: `~agent`
+  opens the command instead of going into the field as plain text. This needs the Accessibility permission. A key pressed
+  while it is still starting, or the first one after a crash, can still go into the field.
+- With Korean input, what you write after `@` and in a follow-up question is Hangul, not the keys' letters
+  (`@연차 신청`). A command's name is typed in letters as before; tap Shift for other English.
+- `@reminder` reads Korean and Japanese times: `내일 오후 3시 회의`, `明後日15時 歯医者`. They lost the hour or were read
+  wrong (`午前9時` as 21:00), and pieces of the time stayed in the title.
+- A Japanese text of kanji alone (`会議資料確認`) is taken as Japanese when your Mac or the interface is in Japanese and
+  Chinese isn't one of your input languages. The AI was told that it is Chinese.
+- Settings says that Japanese can't be typed yet, and how to use `@improve` and `@translate` on Japanese text.
+- A letter typed while the candidate box or a suggestion shows is no longer lost when the Mac is so busy that AllInOneIME takes over half a second to answer.
+- The result of a background `@agent` task comes within seconds, also while an older task waits for your answer. It could come up to
+  five minutes late then.
+- Letters typed right after a tap of Shift (or Caps Lock, where that switches) go in the language you switched to, in an app that is slow to hand keys over too.
+- Where an app hands your keys to another of its text inputs than the one it opened last, a word typed after a tap of Shift is composed whole.
+- The line that says an app starts in another input from now on goes away as you type on.
+- In VS Code and editors like it, putting in a row of the command list or an AI's answer no longer deletes selected text
+  that the editor hasn't told the input method about, such as right after it starts: it goes in after that text (with
+  the Accessibility permission).
+- A word you pick, delete and pick again is now remembered and moves up among the candidates, in full pinyin or by its
+  initials (`xswl` for 笑死我了); a very common word with the same pinyin can still come before it. Deleting a word right
+  after picking it undid its learning every time, so trying it over and over never moved it. Picked once and deleted at
+  once, a word is still taken as a mistake and not learned.
+- Clicking in another box while the pinyin after the magic key isn't picked yet no longer puts the magic key there.
+
 ## 0.7.9 (2026-12-24)
 
 **New:** The magic key can now be a key combination, and its panels are easier to read and use. Updates install themselves while you aren't typing. Many fixes target Microsoft Teams, Lark and iCloud sync.

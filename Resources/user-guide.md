@@ -92,6 +92,11 @@ The list comes up once you stop typing for half a second, or on ↓ (while pinyi
 
 停下来半秒或按 ↓ 才出列表（拼音没选完时，↓ 是选候选）。@ 后面打拼音和平时一样：空格选词；拼音没选完时按 ⏎，字母原样放进去（中间打英文不用切换），再按 ⏎ 才执行，⌘⏎ 直接选词并执行；@ 后面的字母是命令（@tr）、App 或表情的名字时，⏎ 就做那一个。追问也一样。
 
+## Pinyin typed while in English / 忘了切中文，打成了字母
+Typed pinyin while the input was still English? Select the letters (womingtiandao) and press the magic key: the first row, Turn into Chinese, shows 我明天到, and ⏎ replaces them. It works on this Mac with your own dictionary, without AI. English words get no such row. It needs Full pinyin.
+
+选中打成字母的拼音（womingtiandao），按魔法键：第一行就是「转成中文：我明天到」，按 ⏎ 替换。在这台 Mac 上用你自己的词库转换，不经过 AI；英文词不会出现这一行。需要用全拼。
+
 ## The last AI result and rewrite marks / 刚才的结果和改写标记
 Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.
 On @improve's versions and a rewrite as typed, changed words are green (not for case, apostrophes or spaces alone); a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
@@ -185,9 +190,14 @@ Typing stays on the Mac. Text goes out only with the action key on an AI command
 打字只在这台 Mac 上。只有在 AI 命令上按执行键（发给你的 AI 服务），或开了续写（聊天里最近的消息也发），文字才发出去；续写的发给 AllInOneIME 云。设置 →「隐私」：「发送前隐藏敏感信息」把邮箱、号码、密钥和「要隐藏的词」换成 [EMAIL_1] 这样的占位符，结果里再换回来；「不用 AI 的 App」里什么都不发给 AI；「学到的内容…」列出学到的东西，可以忘掉。最近的问题只存在本机（设置 →「命令」→「AI 命令」）。问 AllInOneIME 本身的问题时，还会带上这份指南的几段，不含你的设置或密钥。
 
 ## @agent and @note settings / @agent 和 @note 的设置
-Settings → Commands → Hand to agent → Settings…: @agent hands it to Claude Code (default), Gemini CLI, Kiro CLI or your own command; On this Mac shows if it isn't installed. Claude Code runs in the background and notifies me (default): @tasks lists it, the notification opens it in Terminal. @ reads the window in front and the Chrome page (Settings → Privacy): in Chrome @agent and @reply also send the page, never a password field; needs Accessibility. Notes (@note) → Save to: Notes (folder "AllInOneIME"), Notion or a Folder (Obsidian or any) of Markdown files.
+Settings → Commands → Hand to agent → Settings…: @agent hands it to Claude Code (default), Gemini CLI, Kiro CLI or your own command; On this Mac shows if it isn't installed. Claude Code runs in the background and notifies me (default): @tasks lists it, the notification leads back to where you asked (see @agent results and @tasks). @ reads the window in front and the Chrome page (Settings → Privacy): in Chrome @agent and @reply also send the page, never a password field; needs Accessibility. Notes (@note) → Save to: Notes (folder "AllInOneIME"), Notion or a Folder (Obsidian or any) of Markdown files.
 
-设置 →「命令」→「交给 Agent」→「设置…」：「@agent 交给」Claude Code（默认）、Gemini CLI、Kiro CLI 或你自己的命令；没装时「在这台 Mac 上」会提示。「Claude Code 在后台运行，做完通知我」（默认开）：@tasks 能看到，点通知在终端打开。「@ 读眼前的窗口和 Chrome 的网页」（设置 →「隐私」）：在 Chrome 里 @agent 和 @reply 还会带上网页，不读密码框，需要辅助功能。「笔记（@note）」→「存到」：备忘录（「AllInOneIME」文件夹）、Notion 或 Markdown 文件夹（Obsidian 等）。
+设置 →「命令」→「交给 Agent」→「设置…」：「@agent 交给」Claude Code（默认）、Gemini CLI、Kiro CLI 或你自己的命令；没装时「在这台 Mac 上」会提示。「Claude Code 在后台运行，做完通知我」（默认开）：@tasks 能看到，点通知回到交代它的地方（见「@agent 的结果」）。「@ 读眼前的窗口和 Chrome 的网页」（设置 →「隐私」）：在 Chrome 里 @agent 和 @reply 还会带上网页，不读密码框，需要辅助功能。「笔记（@note）」→「存到」：备忘录（「AllInOneIME」文件夹）、Notion 或 Markdown 文件夹（Obsidian 等）。
+
+## @agent results and @tasks / @agent 的结果和 @tasks
+When Claude Code is done in the background, the result comes back to where you asked. In a Slack message box it goes into that box, only while the box is empty; you read it and send it yourself (over 4,000 characters, or a day after you asked, you get only a notification). In other apps, click the notification or the finished task in the menu bar panel (or ⏎ on it in @tasks): the result shows beside the caret; ⏎ puts it in, Esc closes it. Ask for a text and only that text comes back. Right-click a task in the panel to open it in Terminal; one that stopped at a prompt, such as a permission, opens there.
+
+Claude Code 在后台做完后，结果回到你交代它的地方。在 Slack 的消息框里交代的，框空着时放回那个框，由你看过再自己发送（超过 4,000 字或交代后过了一天，只发通知）。在别的 App 里，点通知或菜单栏面板里做完的任务（或在 @tasks 里按 ⏎）就回到原处，结果显示在光标旁：⏎ 放进去，Esc 收起。要一段文字，回来的就只有那段文字。想在终端里打开，在面板里右键点那条任务；停在权限等提示上的任务也在终端里打开。
 
 ## Your own commands / 自己的命令（自定义命令）
 Settings → Commands → Add Command… (Custom @ Commands, `customCommands` in the config): a Name, a Description, an Icon (SF Symbol, emoji or Default), a Color and What it does: an AI instruction (to your provider), a program (Command; Standard input), a program in Terminal, a web page (Address), Insert text (a snippet), or suggestions from a program (Prefix; Look up as you type, `query`; Look up from character; Refresh). Test run: a Sample input, run once, nothing inserted; an AI instruction asks first. Type English letters (for code and paths). Programs run on your Mac, never in password fields: add only ones you trust. Start from an Example → @py runs Python (python3).

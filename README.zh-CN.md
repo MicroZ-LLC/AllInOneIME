@@ -75,6 +75,15 @@
 
 ## 功能
 
+### 0.8.0 新功能
+
+- **[在 Slack 里用 `@agent`](docs/zh-CN/guide/commands/agent.md)**：Claude Code 在后台做完，把结果放回消息框，由你看过再发送。在别的 App 里，点做完的任务就回到当初交代它的地方，结果显示在光标旁。
+- **[按魔法键后打中文](docs/zh-CN/guide/features/typing-chinese.md)**，和平时打字一样；按 ⏎ 字母原样放进去，中文句子里打英文不用切换。`xswl` 这样按 ⏎ 上屏的字母会记住。
+- **忘了切到中文、打成了一串字母**：选中它们，按魔法键，再按 ⏎ 就转成中文，在这台 Mac 上完成，不经过 AI。
+- **[锁住键盘](docs/zh-CN/guide/features/clean-keyboard.md)**（在菜单栏面板顶上点键盘图标），放心擦；用鼠标按住屏幕上的锁 3 秒就解开。
+- **[设置](docs/zh-CN/settings.md)**变成五页，每页更少，小 ⓘ 说明每个功能是做什么的。
+- **新样子**：命令面板、菜单栏面板和设置都换了，光标会投出一束柔和的光。
+
 | 功能 | 做什么 |
 |---|---|
 | [一个 @](docs/zh-CN/commands.md#一个-想做什么直接说新) | 打魔法键再打任何字，列表告诉你按 ⏎ 会做什么，最可能的排在最前面。 |
@@ -95,11 +104,12 @@
 | [续写](docs/zh-CN/input.md#续写beta新) | 句子剩下的部分以灰字显示在光标后面，按 Tab 插入（Beta）。 |
 | [建议和代码输入](docs/zh-CN/input.md#建议和代码输入新) | 打字时列出插件给的建议，以及你写代码用的语言给的建议。 |
 | [剪贴板历史](docs/zh-CN/input.md#剪贴板历史新) | ⌃V 列出最近复制的文字和图片，插入你选的那条。 |
-| [设置](docs/zh-CN/settings.md) | 六个页面、一个说要改什么的输入框，以及配置文件。 |
+| [设置](docs/zh-CN/settings.md) | 五个页面、一个说要改什么的输入框，以及配置文件。 |
 | [按 App 设置](docs/zh-CN/settings.md#按-app-设置新) | 某个 App 里不用 AI，以及建议在那里插入什么。 |
 | [通过 iCloud 同步](docs/zh-CN/settings.md#通过-icloud-同步新) | 设置、黑话库、命令和学到的词在你所有的 Mac 上保持一致。 |
 | [本周统计](docs/zh-CN/settings.md#本周统计新) | 这周用了 AllInOneIME 多少，还有一张可以分享的图。 |
 | [菜单栏面板](docs/zh-CN/settings.md#菜单栏面板) | 菜单栏图标下面的提醒事项、笔记、本周和后台任务。 |
+| [锁键盘](docs/zh-CN/guide/features/clean-keyboard.md) | 擦键盘时按什么键都没反应；用鼠标按住屏幕上的锁 3 秒解锁。 |
 
 ### 打中文：注音、五笔 86 和速成
 
@@ -208,8 +218,9 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
      给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
 4. 用这个提交启动流水线：`gh workflow run release.yml -R MicroZ-LLC/AllInOneIME-release -f version=<版本> -f commit=<发布提交>`。
    它的第一个任务会检查上面这些，还有没有打开着的 `release-blocker` issue；在那个仓库的 checkout 里运行
-   `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建。这一步还会把这次构建的调试符号留在它的
-   checkout 里（`build/AllInOneIME-<版本>-symbols.zip`）：要和这次运行一起存好，只有它能还原这一版崩溃报告里的函数名。它签名的东西都固定在它的
+   `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建，但不保存调试符号；
+   没有符号，这一版的崩溃报告里就没有函数名。发布提交的 Quality 运行会在同样的文件夹里再构建一次，符号保存 90 天（`release-parts` 的附件
+   `symbols-…`），日志里有各个 App 的 UUID。第二次点击前，先核对候选版的 UUID（`dwarfdump --uuid`）和它一样，再把符号另存到能长期保留的地方。它签名的东西都固定在它的
    `pins.json` 里：描述文件、entitlements、App 里的二进制文件或磁盘映像上的文件有变化时，要先在那边开 pull request。
 5. 第一次点击，大约 50 分钟以后，由所有者来：在 GitHub Mobile 上批准 `1-sign-rc`。流水线给两个 App、安装程序和磁盘映像签名、公证，
    再检查一遍。
