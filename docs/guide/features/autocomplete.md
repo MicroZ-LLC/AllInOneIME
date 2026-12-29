@@ -16,12 +16,22 @@ You want the rest of the sentence suggested as you write.
 
 ## Answers that show by themselves
 
-Type one of these, then press `Tab` to put the gray answer in:
+Type one of these at the end of a line, then press `Tab` to put the violet answer in:
 
 - `3+5=` gives `8`. A sum needs the `=`. In TextEdit and other apps with the Mac's own text field, macOS answers it.
-- `in 3 days` gives the date.
-- `3pm PST` gives the time where you are.
-- `5 miles` gives kilometers.
+- `in 3 days` gives the date, `3pm PST` the time where you are, `5 miles` kilometers.
+- `300 EUR` gives the amount in the currency of your Mac's region. `300 USD to TWD` names another one. The first time may take a moment.
+- `my email is` gives the email you signed in with.
+- `link:` gives the link you copied last, for 30 minutes. It needs clipboard history on.
+- `15% of 230`, `30% off 200` and `480 split 3 ways` give the result.
+- `9am to 5pm` gives how long that is. `days until Christmas` gives the days left.
+
+### In its place, or after it
+
+- `→ 8` means `Tab` puts `8` in the place of `3+5=`.
+- Without the arrow, `Tab` adds it: `5 miles` becomes `5 miles (8 km)`.
+- `⇧Tab` does the other one: `3+5=8`, or only `8 km`. The email, the link and the days left can only be added.
+- WeChat does not tell where the text is, so there `Tab` always adds.
 
 ## Turn a promise into a reminder
 

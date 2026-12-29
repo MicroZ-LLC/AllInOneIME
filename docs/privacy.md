@@ -85,7 +85,18 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
 - To what you ask in a background `@agent` task the input method adds one fixed paragraph of its own (0.8.0): that you asked from a text field, or from a chat's message box in Slack, and want only the text itself if you asked for text. It is the same for everybody and holds nothing of yours, nor which app you are in.
 - Where you asked a background `@agent` task, so that a click on it in the menu bar panel, or `⏎` in `@tasks`, leads back there (0.8.0): which window, tab and text field it was is kept in memory only. The input method's own preferences on this Mac keep, for the last 30 tasks, Claude Code's number of the task, which app it was, and in Slack the numbers of the workspace, the conversation and the thread (a thread's number is the time of its first message); no web address, file name or text. They leave this Mac in no way; a click hands Slack its own numbers.
 - Answers in violet and the reminder offered after a promise (both with Autocomplete on) are worked out on this Mac. They
-  send nothing. A reminder goes to Apple Reminders only when you press Tab.
+  send nothing you typed. A reminder goes to Apple Reminders only when you press Tab.
+  - Exchange rates: after you type an amount with a currency (`300 USD`), the day's table of all rates is downloaded from
+    `open.er-api.com` (ExchangeRate-API), once a day at most; after a failure it tries again after an hour at the earliest.
+    The request is the same for everybody: neither the amount nor the currency is in it. As with any website, the service sees your IP address. The table is kept in
+    `~/Library/Application Support/AllInOneIME/currency-rates.json`. If you
+    never turned Autocomplete on, or turned it off, nothing is downloaded. If it was on and you signed out, its switch shows
+    off, but the answers worked out on this Mac, and this download, go on.
+  - The email you signed in to AllInOneIME with is kept in the input method's own preferences on this Mac, so that
+    `my email is` can give it. Signing out removes it. If you signed in before this version, it is asked of AllInOneIME Cloud
+    the first time you type such words, so the answer may come only the next time.
+  - The link after `link:` is read from clipboard history on this Mac, only when you have typed `link:` or
+    one of the other phrases for it, and only if history is on.
 - Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it, always to AllInOneIME Cloud.
   - This is so whatever AI you picked for commands: Apple Intelligence, your own key, Bedrock or a CLI. If you picked one of these so that your text stays there, Autocomplete is different: it never uses them. Leave it off, and it sends nothing.
   - It needs the AllInOneIME sign-in. Nothing is sent while nobody is signed in, nor before you turn Autocomplete on on this Mac, also when you had it on before 0.7.9. That you did is kept in the config file as an ID of this Mac (`cloudAutocompleteMac`, a hash), which never syncs. Changing the AI for commands neither adds nor removes it. Turning Autocomplete off removes it. Signing in to AllInOneIME anywhere but at Autocomplete's switch removes it too: then Autocomplete is off until you turn it on again.
