@@ -362,11 +362,17 @@ jobs:
           script=$RUNNER_TEMP/check-pr-rules.py
           git show "$base:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
             || { echo "::error::Scripts/check-pr-rules.py could not be read at $base"; exit 1; }
-          export ALLINONEIME_THIRDPARTY="$RUNNER_TEMP/thirdparty"
+          # Fetched once when the PR pins the same as the commit it started from, which the checker builds; else for each.
+          pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
+          base_pins=$(git show "$(git merge-base "$base" "$HEAD_SHA"):Makefile" | pins)
+          head_pins=$(git show "$HEAD_SHA:Makefile" | pins)
+          export ALLINONEIME_THIRDPARTY="$RUNNER_TEMP/thirdparty-$base_pins"
+          prepare='make deps'
+          [ "$base_pins" = "$head_pins" ] || prepare='rm -rf "$ALLINONEIME_THIRDPARTY" && make deps'
           export ALLINONEIME_CORE_DIR="$RUNNER_TEMP/repro-build/checkouts/AllInOneIME-Core"
           python3 -I -B "$script" repro --base "$base" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
             --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
-            --prepare 'rm -rf "$ALLINONEIME_THIRDPARTY" && make deps'
+            --prepare "$prepare"
 
   release-parts:
     # What the release pipeline (MicroZ-LLC/AllInOneIME-release) builds, signs and ships, built as it does: on the same

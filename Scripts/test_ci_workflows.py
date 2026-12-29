@@ -530,12 +530,20 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 ran = bash(script, self.gate_env(BASE="release-0.8.1", PR_NUMBER="12", PR_BASE=now))
                 self.assertEqual(ran.returncode == 0, good, ran.stdout + ran.stderr)
 
+    def test_the_reproduction_fetches_the_dependencies_again_only_for_other_pins(self):
+        for pin, moved, again in (("1", None, False), ("2", None, True), ("2", "2", True), ("1", "2", False)):
+            with self.subTest(pin=pin, moved=moved):
+                ran, log, _, _, _ = self.reproduction(head_pin=pin, moved_pin=moved)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                wanted = 'rm -rf "$ALLINONEIME_THIRDPARTY" && make deps' if again else "make deps"
+                self.assertTrue(log.rstrip("\n").endswith(f"--prepare {wanted}"), log)
+
     def test_the_reproduction_refuses_another_base(self):
         ran, log, _, _, _ = self.reproduction(base_name="release-experimental")
         self.assertNotEqual(ran.returncode, 0)
         self.assertIsNone(log)
 
-    def reproduction(self, status="0", checker="base checker", base_name="release-0.7.9"):
+    def reproduction(self, status="0", checker="base checker", base_name="release-0.7.9", head_pin="1", moved_pin=None):
         """repro-check's step in a checkout whose head changed the checker: what python3 was run with, and on what."""
         tmp = Path(tempfile.mkdtemp(prefix="ci-repro."))
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -549,14 +557,21 @@ class QualityTests(TrustedMixin, unittest.TestCase):
 
         git("init", "-q")
         (work / "Scripts/check-pr-rules.py").write_text(checker)
+        (work / "Makefile").write_text("PACK_VERSION := 1\n")
         git("add", "-A")
         git("commit", "-q", "-m", "base")
         base = git("rev-parse", "HEAD")
         git("update-ref", f"refs/remotes/origin/{base_name}", base)
         (work / "Scripts/check-pr-rules.py").write_text("the PR's checker")
+        (work / "Makefile").write_text(f"PACK_VERSION := {head_pin}\n")
         git("commit", "-qam", "head")
         head = git("rev-parse", "HEAD")
         git("tag", f"origin/{base_name}", head)
+        if moved_pin:
+            git("checkout", "-q", "-b", "moved", base)
+            (work / "Makefile").write_text(f"PACK_VERSION := {moved_pin}\n")
+            git("commit", "-qam", "the base moved on")
+            git("update-ref", f"refs/remotes/origin/{base_name}", "HEAD")
         (tools / "python3").write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$STUB_LOG"\nexit "$STUB_STATUS"\n')
         (tools / "python3").chmod(0o755)
         step, = [x for x in steps(self.raw_jobs["repro-check"]) if "repro --base" in x]
