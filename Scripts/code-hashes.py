@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Says what code each executable holds, a line an architecture: "UUID SHA256 ARCH NAME", the hash of its machine code
-(the section __TEXT,__text). Two builds of one commit have different UUIDs; with the same hash, the symbols of one name the
+(the section __TEXT,__text) and of where in the image it starts. Two builds of one commit have different UUIDs; with the same hash, the symbols of one name the
 functions of the other. Signing doesn't change it. docs/releasing.md says when to run it; Scripts/symbolicate.py reads it.
 
   Scripts/code-hashes.py EXECUTABLE ...
@@ -33,11 +33,13 @@ def code(data):
         if command == UUID:
             name = str(uuid.UUID(bytes=data[at + 8:at + 24])).upper()
         elif command == SEGMENT:
+            base = struct.unpack_from("<Q", data, at + 24)[0]
             for index in range(struct.unpack_from("<I", data, at + 64)[0]):
                 section = at + 72 + 80 * index
-                section_name, segment, _, length, offset = struct.unpack_from("<16s16s2QI", data, section)
+                section_name, segment, address, length, offset = struct.unpack_from("<16s16s2QI", data, section)
                 if (segment.rstrip(b"\0"), section_name.rstrip(b"\0")) == (b"__TEXT", b"__text"):
-                    found = hashlib.sha256(data[offset:offset + length]).hexdigest()
+                    start = struct.pack("<Q", address - base)
+                    found = hashlib.sha256(start + data[offset:offset + length]).hexdigest()
         at += size
     if not name or not found or cpu not in ARCHS:
         sys.exit("code-hashes: no UUID, no code or an unknown architecture")

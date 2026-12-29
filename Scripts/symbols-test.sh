@@ -83,12 +83,14 @@ report eeee-5 >"$work/crossed.ips"
 if (INTEL=EEEE-5 && export INTEL && "$here/symbolicate.py" "$work/symbols" "$work/crossed.ips") >/dev/null 2>&1; then bad "a report with the other architecture's UUID passes"
 else ok "a report with the other architecture's UUID is refused"; fi
 
-# Two architectures in one file, as the apps are: a UUID and a __text section each.
-python3 - "$work/both" <<'EOF'
+# Two architectures in one file, as the apps are: a UUID and a __text section each, which starts 16 bytes into the image
+# (in "moved", 32 bytes into it).
+for place in both:16 moved:32; do python3 - "$work/${place%:*}" "${place#*:}" <<'EOF'
 import struct, sys
+base, start = 1 << 32, int(sys.argv[2])
 def thin(cpu, uuid, code):
-    section = struct.pack("<16s16s2Q8I", b"__text", b"__TEXT", 0, len(code), 208, *[0] * 7)
-    segment = struct.pack("<2I16s4Q4I", 0x19, 152, b"__TEXT", 0, 0, 0, 0, 0, 0, 1, 0) + section
+    section = struct.pack("<16s16s2Q8I", b"__text", b"__TEXT", base + start, len(code), 208, *[0] * 7)
+    segment = struct.pack("<2I16s4Q4I", 0x19, 152, b"__TEXT", base, 0, 0, 0, 0, 0, 1, 0) + section
     return struct.pack("<8I", 0xFEEDFACF, cpu, 0, 2, 2, 176, 0, 0) + segment + struct.pack("<2I", 0x1B, 24) + uuid * 16 + code
 slices = [(0x01000007, thin(0x01000007, b"\x11", b"intel")), (0x0100000C, thin(0x0100000C, b"\x22", b"arm"))]
 head, body = struct.pack(">2I", 0xCAFEBABE, 2), b""
@@ -97,9 +99,13 @@ for cpu, data in slices:
     body += data
 open(sys.argv[1], "wb").write(head + body)
 EOF
-hash_of() { python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$1"; }
+done
+hash_of() { python3 -c 'import hashlib, sys; print(hashlib.sha256((16).to_bytes(8, "little") + sys.argv[1].encode()).hexdigest())' "$1"; }
 is "the code of each architecture" "$("$scripts/code-hashes.py" "$work/both")" "11111111-1111-1111-1111-111111111111 $(hash_of intel) x86_64 both
 22222222-2222-2222-2222-222222222222 $(hash_of arm) arm64 both"
+if [ "$("$scripts/code-hashes.py" "$work/both" | cut -d' ' -f2)" = "$("$scripts/code-hashes.py" "$work/moved" | cut -d' ' -f2)" ]; then
+  bad "the same code elsewhere in the image has the same hash"
+else ok "the same code elsewhere in the image has another hash"; fi
 if "$scripts/code-hashes.py" "$work/other.ips" >/dev/null 2>&1; then bad "a file that is no executable passes"
 else ok "a file that is no executable is refused"; fi
 
