@@ -40,8 +40,8 @@ struct QuickRepositoryTests {
     }
 
     @Test func theDocumentationNamesIt() throws {
-        #expect(try read("README.md").contains("**Quick (Sucheng)**") && read("README.md").contains(#"`"quick5"` for Quick"#))
-        #expect(try read("README.zh-CN.md").contains("**速成**") && read("README.zh-CN.md").contains(#"速成写 `"quick5"`"#))
+        #expect(try read("docs/typing-chinese.md").contains("**Quick (Sucheng)**") && read("docs/typing-chinese.md").contains(#"`"quick5"` for Quick"#))
+        #expect(try read("docs/zh-CN/typing-chinese.md").contains("**速成**") && read("docs/zh-CN/typing-chinese.md").contains(#"速成写 `"quick5"`"#))
         #expect(try read("Resources/user-guide.md").contains("## Quick (Sucheng) / 速成"))
     }
 }

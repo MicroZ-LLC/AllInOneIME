@@ -88,7 +88,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 
 所有设置都存在 `~/.config/allinoneime/config.json`，改完后，下一次翻译就会用上新设置，不用重启。0.6.7 没有改名或删除其中任何一项。有些项设置里不再显示，除非设成了非默认值：`maxTokens`、`temperature`、`timeoutSeconds` 和各服务的 `effort`（思考），`redaction` 的各类，`iCloudSync` 的 `settings`、`jargon` 和 `learnedWords`，`suggestionsInsert` 的 `"id"`，`clipboardHistoryLimit` 和 `notifiesUpdates`；这时那一行会显示出来，带「恢复默认」。App 设置里 `noAI`、`suggestionsInsert` 和 `suggestions`（「在这些 App 里」的「关闭」）以外的项显示在「以前的按 App 设置」里，带「移除」。显不显示都照样生效。新加的几项：
 
-`pinyinScheme`（拼音怎么打）写在 README 里：[打中文](../../README.zh-CN.md#打中文注音五笔-86-和速成)。
+`pinyinScheme`（拼音怎么打）见[打中文](typing-chinese.md)。
 
 | 键 | 作用 | 默认 |
 |---|---|---|
@@ -143,6 +143,10 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `pluginPreferences` | 插件的偏好设置（密码除外），按插件和名字：`{"github": {"repos": "octo-org/octo-repo"}}`；不通过 iCloud 云盘同步（密码类的偏好在钥匙串里，只有打开「API 密钥和密码」时才经过 iCloud 钥匙串） | `{}` |
 | `unconfirmedCommands` | 经 iCloud 从另一台 Mac 来、还在等这台 Mac「允许」的 `suggestions` 类自定义命令，每个记它的 `name` 和带来的 `argv`：它们在这里什么都不运行。允许（或在这里编辑、删除）就从列表里去掉；另一台 Mac 改了它的程序，又会回到列表里。由同步和设置写；只属于这台 Mac，不同步 | `[]` |
 | `notes` | `@note` 存到哪里（设置 →「命令」→「笔记」）：`{"destination": "folder", "folder": "~/Vault/Inbox"}`，或者 `"notion"` 加上「测试」找到的页面或数据库；不通过 iCloud 云盘同步（令牌在钥匙串里，只有打开「API 密钥和密码」时才经过 iCloud 钥匙串） | `destination: "notes"` |
+| `provider` | 用哪个 AI 服务：`"hosted"`（AllInOneIME 云）、`"anthropic"`、`"gemini"`、`"openai"`（OpenAI 和兼容的服务）、`"bedrock"` 或 `"apple"`（本机的 Apple Intelligence） | 新安装：`"hosted"` |
+| `anthropic`、`gemini`、`openai` | 各服务自己的 `model`、`baseURL`、`effort`、`temperature`，都可以不写：`{"model": "…", "baseURL": "https://…"}` | 服务的默认值 |
+| `awsProfile`、`region`、`modelId` | Amazon Bedrock：AWS profile、区域（`null`：用 profile 的）、模型或推理配置 ID | `"default"`、`null`、Claude Haiku 4.5 |
+| `temperature`、`timeoutSeconds` | 温度（`null` 就不发送）和最多等多少秒 | `0.3`、`15` |
 | `maxTokens` | AI 一次回答最多输出多少 tokens，200–4000；不是默认值时设置里才显示。配置文件里的 `1000` 是 0.6.7 之前的默认值，按新的默认值读 | `2000` |
 | `redaction` | 发送前对 AI 隐藏敏感信息（见「隐私」）：`{"enabled": true, "phones": false, "customWords": ["Phoenix"]}`；各类识别（`emails`、`phones`、`cards`、`keys`、`ips`）不设成 `false` 就开着（设成 `false` 的，设置里会显示出来，带「恢复默认」） | 新安装是 `enabled: true`；配置文件里没有这一项的保持 `enabled: false` |
 
