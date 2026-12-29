@@ -58,7 +58,7 @@ Inicie sessão no AllInOneIME Cloud e tenha 200 solicitações grátis por dia, 
 
 ## Privacidade
 
-A digitação é local. O texto sai quando você o envia de propósito (a tecla de ação em um comando) ou com um recurso que você ligou e que diz que envia texto, como o Autocompletar, e somente para o provedor de IA ou serviço indicado para ele. Os logs não registram o que você digita. [Privacidade](../privacy.md)
+A digitação é local. O texto sai quando você o envia de propósito (a tecla de ação em um comando) ou com um recurso que você ligou e que diz que envia texto, como o Autocompletar, e somente para o provedor de IA ou serviço indicado para ele. Os logs não registram o que você digita. O Autocompletar é a exceção: sempre usa o AllInOneIME Cloud, seja qual for a IA que você escolher, e vem desligado. [Privacidade](../privacy.md)
 
 ## Mais
 

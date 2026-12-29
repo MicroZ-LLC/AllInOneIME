@@ -58,7 +58,7 @@ Inicia sesión en AllInOneIME Cloud y tendrás 200 solicitudes gratis al día, o
 
 ## Privacidad
 
-Lo que escribes se queda en tu Mac. El texto solo sale cuando lo envías a propósito (la tecla de acción sobre un comando) o con una función que has activado y que indica que envía texto, como Autocompletar, y solo al proveedor de IA o al servicio indicado para ella. Los registros no guardan lo que escribes. [Privacidad](../privacy.md)
+Lo que escribes se queda en tu Mac. El texto solo sale cuando lo envías a propósito (la tecla de acción sobre un comando) o con una función que has activado y que indica que envía texto, como Autocompletar, y solo al proveedor de IA o al servicio indicado para ella. Los registros no guardan lo que escribes. Autocompletar es la excepción: siempre usa AllInOneIME Cloud, sea cual sea la IA que elijas, y viene desactivado. [Privacidad](../privacy.md)
 
 ## Más
 

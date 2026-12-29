@@ -58,7 +58,7 @@ AllInOneIME Cloud'a giriş yapın, günde 200 istek ücretsiz olsun. Ya da kendi
 
 ## Gizlilik
 
-Yazma yereldir. Metin, siz bilerek gönderdiğinizde (bir komut üzerinde eylem tuşu) ya da açtığınız ve metin gönderdiğini söyleyen bir özellikle (otomatik tamamlama gibi) dışarı çıkar ve yalnızca bunun için adı belirtilen yapay zekâ sağlayıcısına veya hizmetine gider. Günlükler yazdıklarınızı kaydetmez. [Gizlilik](../privacy.md)
+Yazma yereldir. Metin, siz bilerek gönderdiğinizde (bir komut üzerinde eylem tuşu) ya da açtığınız ve metin gönderdiğini söyleyen bir özellikle (otomatik tamamlama gibi) dışarı çıkar ve yalnızca bunun için adı belirtilen yapay zekâ sağlayıcısına veya hizmetine gider. Günlükler yazdıklarınızı kaydetmez. Otomatik tamamlama istisnadır: hangi yapay zekâyı seçerseniz seçin her zaman AllInOneIME Cloud kullanır ve varsayılan olarak kapalıdır. [Gizlilik](../privacy.md)
 
 ## Daha fazlası
 

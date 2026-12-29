@@ -58,7 +58,7 @@
 
 ## Quyền riêng tư
 
-Việc gõ diễn ra ngay trên máy. Văn bản chỉ được gửi đi khi bạn chủ động gửi (phím thực thi trên một lệnh), hoặc với một tính năng bạn đã bật và có nói rõ là gửi văn bản, như tự động hoàn thành, và chỉ đến nhà cung cấp AI hay dịch vụ được nêu cho tính năng đó. Nhật ký không ghi lại những gì bạn gõ. [Quyền riêng tư](../privacy.md)
+Việc gõ diễn ra ngay trên máy. Văn bản chỉ được gửi đi khi bạn chủ động gửi (phím thực thi trên một lệnh), hoặc với một tính năng bạn đã bật và có nói rõ là gửi văn bản, như tự động hoàn thành, và chỉ đến nhà cung cấp AI hay dịch vụ được nêu cho tính năng đó. Nhật ký không ghi lại những gì bạn gõ. Tự động hoàn thành là ngoại lệ: nó luôn dùng AllInOneIME Cloud, dù bạn chọn AI nào, và mặc định là tắt. [Quyền riêng tư](../privacy.md)
 
 ## Xem thêm
 

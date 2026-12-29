@@ -58,7 +58,7 @@ Connectez-vous à AllInOneIME Cloud pour 200 requêtes gratuites par jour, ou ut
 
 ## Confidentialité
 
-La saisie reste locale. Du texte sort quand vous l'envoyez exprès (la touche d’action sur une commande), ou avec une fonctionnalité que vous avez activée et qui annonce envoyer du texte, comme la complétion automatique, et uniquement vers le fournisseur d'IA ou le service indiqué pour elle. Les journaux n'enregistrent pas ce que vous tapez. [Confidentialité](../privacy.md)
+La saisie reste locale. Du texte sort quand vous l'envoyez exprès (la touche d’action sur une commande), ou avec une fonctionnalité que vous avez activée et qui annonce envoyer du texte, comme la complétion automatique, et uniquement vers le fournisseur d'IA ou le service indiqué pour elle. Les journaux n'enregistrent pas ce que vous tapez. La complétion automatique fait exception : elle utilise toujours AllInOneIME Cloud, quelle que soit l'IA choisie, et elle est désactivée par défaut. [Confidentialité](../privacy.md)
 
 ## En savoir plus
 

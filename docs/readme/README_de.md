@@ -58,7 +58,7 @@ Melde dich bei AllInOneIME Cloud an und nutze 200 Anfragen am Tag kostenlos. Ode
 
 ## Datenschutz
 
-Das Tippen bleibt lokal. Text geht hinaus, wenn du ihn absichtlich sendest (die Aktionstaste bei einem Befehl) oder mit einer von dir eingeschalteten Funktion, die angibt, dass sie Text sendet, etwa Autovervollständigen, und nur an den dafür genannten KI-Anbieter oder Dienst. Protokolle zeichnen nicht auf, was du tippst. [Datenschutz](../privacy.md)
+Das Tippen bleibt lokal. Text geht hinaus, wenn du ihn absichtlich sendest (die Aktionstaste bei einem Befehl) oder mit einer von dir eingeschalteten Funktion, die angibt, dass sie Text sendet, etwa Autovervollständigen, und nur an den dafür genannten KI-Anbieter oder Dienst. Protokolle zeichnen nicht auf, was du tippst. Autovervollständigen ist die Ausnahme: Es nutzt immer AllInOneIME Cloud, egal welche KI du wählst, und ist standardmäßig aus. [Datenschutz](../privacy.md)
 
 ## Mehr
 

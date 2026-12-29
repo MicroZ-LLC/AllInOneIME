@@ -58,7 +58,7 @@ Accedi ad AllInOneIME Cloud per avere 200 richieste gratuite al giorno, oppure u
 
 ## Privacy
 
-La digitazione è locale. Il testo esce quando lo invii di proposito (il tasto azione su un comando), o con una funzione che hai attivato e che dice di inviare testo, come l'autocompletamento, e solo al fornitore di IA o al servizio indicato. I log non registrano ciò che digiti. [Privacy](../privacy.md)
+La digitazione è locale. Il testo esce quando lo invii di proposito (il tasto azione su un comando), o con una funzione che hai attivato e che dice di inviare testo, come l'autocompletamento, e solo al fornitore di IA o al servizio indicato. I log non registrano ciò che digiti. L'autocompletamento è l'eccezione: usa sempre AllInOneIME Cloud, qualunque IA tu scelga, ed è disattivato per impostazione predefinita. [Privacy](../privacy.md)
 
 ## Altro
 

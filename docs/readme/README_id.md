@@ -58,7 +58,7 @@ Masuk ke AllInOneIME Cloud untuk 200 permintaan gratis per hari, atau pakai AI A
 
 ## Privasi
 
-Pengetikan bersifat lokal. Teks keluar saat Anda sengaja mengirimnya (tombol aksi pada perintah), atau dengan fitur yang Anda aktifkan yang menyatakan mengirim teks, seperti pelengkapan otomatis, dan hanya ke penyedia AI atau layanan yang disebutkan untuknya. Log tidak mencatat apa yang Anda ketik. [Privasi](../privacy.md)
+Pengetikan bersifat lokal. Teks keluar saat Anda sengaja mengirimnya (tombol aksi pada perintah), atau dengan fitur yang Anda aktifkan yang menyatakan mengirim teks, seperti pelengkapan otomatis, dan hanya ke penyedia AI atau layanan yang disebutkan untuknya. Log tidak mencatat apa yang Anda ketik. Pelengkapan otomatis adalah pengecualian: selalu memakai AllInOneIME Cloud, apa pun AI yang Anda pilih, dan mati secara bawaan. [Privasi](../privacy.md)
 
 ## Selengkapnya
 
