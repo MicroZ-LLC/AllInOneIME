@@ -35,7 +35,8 @@ extension NamesChild {
 
     static func lines(ofTile id: String, in view: some View) -> [String] {
         let tile = first(in: view.body) { value, mirror in mirror.descendant("id") as? String == id ? value : nil }
-        let label = tile.flatMap { first(in: $0) { value, mirror in value is any ButtonOfAView ? mirror.descendant("label") : nil } }
+        let drawn = tile.flatMap { first(in: $0) { value, _ in (value as? CommandTile)?.body } }
+        let label = drawn.flatMap { first(in: $0) { value, mirror in value is any ButtonOfAView ? mirror.descendant("label") : nil } }
         return label.map { lines($0) } ?? ["no tile: " + id]
     }
 
@@ -89,7 +90,7 @@ extension NamesChild {
     static func titles(_ tile: CommandShelf.Tile, _ model: SettingsModel, _ window: NSWindow) {
         guard titled.contains(tile) else { return }
         let contents = CommandsContents(model: model, query: "", filter: .all), look = contents.look(tile)
-        let shelf = CommandTiles(shelf: contents.shelf, chosen: tile, look: contents.look, focused: false, compact: false) { _ in }
+        let shelf = CommandTiles(shelf: contents.shelf, chosen: tile, look: contents.look, focused: false, compact: false, action: { _ in nil }) { _ in }
         inOrder("titles.\(tile.id).tile", lines(ofTile: tile.id, in: shelf))
         inOrder("titles.\(tile.id).stage", heading(look.title, look.name, in: window))
         inOrder("titles.\(tile.id).spoken", spoken(look.title, in: window))
@@ -102,7 +103,8 @@ extension NamesChild {
         let contents = CommandsContents(model: model, query: "", filter: .all), icon = contents.look(tile).icon
         for (name, title, below) in looks {
             let look = CommandTileLook(icon: icon, title: title, name: below)
-            let shelf = CommandTiles(shelf: contents.shelf, chosen: nil, look: { $0 == tile ? look : contents.look($0) }, focused: false, compact: false) { _ in }
+            let shelf = CommandTiles(shelf: contents.shelf, chosen: nil, look: { $0 == tile ? look : contents.look($0) }, focused: false, compact: false,
+                                     action: { _ in nil }) { _ in }
             let stage = CommandStageFrame(icon: icon, title: title, name: below, compact: false) { EmptyView() } right: { EmptyView() } facts: { EmptyView() }
             let tiles = window(shelf.frame(width: 900, height: 1200, alignment: .top), NSSize(width: 900, height: 1200))
             let card = window(stage, NSSize(width: 900, height: 400))

@@ -138,11 +138,86 @@ extension NamesChild {
         }
     }
 
+    static func tellShelf(_ place: String, _ model: SettingsModel) {
+        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
+            inOrder("\(place).\(index)", [section.heading.title] + section.tiles.map(\.id))
+        }
+    }
+
+    static func tileNodes(_ tile: CommandShelf.Tile, _ model: SettingsModel, among shown: [NSObject]) -> [NSObject] {
+        let look = CommandsContents(model: model, query: "", filter: .all).look(tile), comma = language == "en" ? ", " : "，"
+        let start = [look.title, look.nameBelow].filter { !$0.isEmpty }.joined(separator: comma)
+        return shown.filter { node in
+            guard role(node) == .button, let label = words(node).first(where: { !$0.isEmpty }) else { return false }
+            return label == start || label.hasPrefix(start + comma)
+        }
+    }
+
+    static func customActions(_ node: NSObject) -> [NSAccessibilityCustomAction] {
+        (ax(node, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []
+    }
+
+    static func tellOffers(_ place: String, _ model: SettingsModel, _ window: NSWindow) {
+        let shown = nodes([window])
+        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
+            inOrder("offers.\(place).\(index)", section.tiles.map { tile -> String in
+                let found = tileNodes(tile, model, among: shown)
+                let names = found.isEmpty ? ["not drawn"] : found.flatMap(customActions).map { $0.name }
+                return ([tile.id] + names).joined(separator: "\u{1F}")
+            })
+        }
+    }
+
+    static func act(_ name: String, on tile: CommandShelf.Tile, _ model: SettingsModel, _ window: NSWindow) -> Bool {
+        let actions = tileNodes(tile, model, among: nodes([window])).flatMap(customActions)
+        guard let action = actions.first(where: { $0.name == name }) else { return false }
+        if let handler = action.handler { return handler() }
+        guard let target = action.target as? NSObject, let selector = action.selector else { return false }
+        _ = target.perform(selector, with: action)
+        return true
+    }
+
+    static func removeThenAddBack(_ command: Command, _ model: SettingsModel, _ window: NSWindow) {
+        let tile = CommandShelf.Tile.builtin(command.name), before = Set(NSApp.windows.map { ObjectIdentifier($0) })
+        func state() -> String {
+            let names = tileNodes(tile, model, among: nodes([window])).flatMap(customActions).map { $0.name }
+            let asked = window.attachedSheet != nil || NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) }
+            let removed = BuiltinText.preset(of: command, in: model)?.deleted == true
+            let sections = CommandsContents(model: model, query: "", filter: .all).shelf.sections
+            let heading = sections.first { $0.tiles.contains(tile) }?.heading.title ?? "no heading"
+            return (names + ["\(removed)", "\(asked)", heading]).joined(separator: "\u{1F}")
+        }
+        var states = [state()]
+        for name in language == "en" ? ["Remove", "Add Back"] : ["移除", "加回来"] {
+            _ = act(name, on: tile, model, window)
+            pump(0.5)
+            _ = settled(window)
+            states.append(state())
+        }
+        inOrder("atOnce.\(tile.id)", states)
+    }
+
+    static func removals() {
+        let model = model { $0.setAddon("imessage", installed: true) }, remove = language == "en" ? "Remove…" : "移除…"
+        tellShelf("shelf.installed", model)
+        let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), visible: true)
+        _ = settled(window)
+        tellOffers("installed", model, window)
+        for command in [Command.translate, .improve] { removeThenAddBack(command, model, window) }
+        close(window)
+        let asking: [CommandShelf.Tile] = [.own("weekly"), .refused(0), .plugin("define"), .addon("imessage"), .unloaded("broken-plugin")]
+        for tile in asking {
+            question("asks.\(tile.id)", remove, SettingsView(model: model, page: .commands, assistant: AssistantModel())) { shown in
+                act(remove, on: tile, model, shown)
+            }
+            inOrder("asks.\(tile.id).after", CommandsContents(model: model, query: "", filter: .all).shelf.tiles.map(\.id))
+        }
+    }
+
     static func shelf() {
         let model = model { $0.setAddon("imessage", installed: false) }
-        for (index, section) in CommandsContents(model: model, query: "", filter: .all).shelf.sections.enumerated() {
-            inOrder("shelf.\(index)", [section.heading.title] + section.tiles.map(\.id))
-        }
+        tellShelf("shelf", model)
+        inOrder("shelf.builtins", Command.included.map { CommandShelf.Tile.builtin($0.name).id })
         for query in ["translate", "lunch", "calculator", "rates"] {
             inOrder("shelf.found.\(query)", CommandsContents(model: model, query: query, filter: .all).shelf.tiles.map(\.id))
         }
@@ -151,6 +226,7 @@ extension NamesChild {
         let tabs = everything(window).compactMap(role).filter { [.radioGroup, .tabGroup, .radioButton].contains($0) }
         let segments = (window.contentView.map(views) ?? []).filter { $0 is NSSegmentedControl }
         emit("tabs.\(language)", "\(tabs.count + segments.count)")
+        tellOffers("shelf", model, window)
         close(window)
         CommandsShown.forImage = CommandsShown(query: "bookmarks")
         look("commands.scripts", SettingsView(model: model, page: .commands, assistant: AssistantModel()))
@@ -189,6 +265,7 @@ extension NamesChild {
         timed("helpBubbles", helpBubbles)
         timed("promises", promises)
         timed("shelf", shelf)
+        timed("removals", removals)
         timed("links", links)
         timed("foundRows", foundRowsOnTheirPages)
         timed("foundHeadings", foundHeadings)
