@@ -60,7 +60,6 @@ struct ScriptMakerSheet: View {
     private var changeField: some View {
         field(tr("想改哪里，直接说", "Say what to change"), text: $maker.change,
               prompt: tr("比如：后面加上「北京时间」", "e.g. Add “Beijing time” at the end"), lines: 1...3)
-            .onSubmit { maker.ask() }
     }
 
     private func field(_ title: String, text: Binding<String>, prompt: String, lines: ClosedRange<Int>) -> some View {
@@ -162,7 +161,7 @@ struct ScriptMakerSheet: View {
     private var changeRow: some View {
         HStack(alignment: .bottom) {
             changeField
-            Button(Self.changeIt) { maker.ask() }.disabled(!maker.canAsk)
+            Button(Self.changeIt) { maker.ask() }.controlSize(.large).disabled(!maker.canAsk).keyboardShortcut(maker.canAsk ? .defaultAction : nil)
         }
     }
 
@@ -181,13 +180,13 @@ struct ScriptMakerSheet: View {
                 main(tr("允许并试一次", "Allow and Try It")) { maker.allow() }
             case .ready, .installing:
                 cancel(tr("取消", "Cancel")) { dismiss() }
-                main(maker.editing == nil ? tr("安装", "Install") : tr("用这版", "Use This Version")) {
+                Button(maker.editing == nil ? tr("安装", "Install") : tr("用这版", "Use This Version")) {
                     maker.install { plugin in
                         installed(plugin)
                         dismiss()
                     }
                 }
-                .disabled(maker.isWorking || !maker.change.isEmpty)
+                .keyboardShortcut(maker.canAsk ? nil : .defaultAction).disabled(maker.isWorking)
             }
         }
     }
