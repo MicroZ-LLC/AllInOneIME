@@ -1337,6 +1337,12 @@ cat "$STUB_SCREEN"
         for event in ("pull_request", "workflow_dispatch"):
             self.assertEqual(self.outcome(event), (True, 0), event)
 
+    def test_only_a_pull_requests_run_is_recorded(self):
+        for event in ("push", "workflow_dispatch"):
+            with self.subTest(event=event):
+                self.assertEqual(self.outcome(event), (True, 0))
+                self.assertEqual(self.outcome("push"), (True, 0))
+
     def test_a_push_with_any_other_file_is_tested(self):
         self.outcome("pull_request")
         self.commit("two")

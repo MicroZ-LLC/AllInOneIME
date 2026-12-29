@@ -135,7 +135,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
 - **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` (`make test-mac`) on the
   maintainer's Mac, with the pinned core's tests that need the input method or that Mac. A pull request runs the tests
   only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
-  or `release-*` runs them too, unless the same files passed them on that Mac in the last three days
+  or `release-*` runs them too, unless a pull request with the same files passed them on that Mac in the last three days
   (`Scripts/tested-tree.sh`: the merge of a pull request that was up to date with its branch). The updater's end-to-end test
   (`make update-test`, offline) runs on the maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
   on every push to `release-*`. On the same changes and pushes, GitHub's machine builds what the release pipeline does

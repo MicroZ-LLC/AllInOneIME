@@ -100,7 +100,7 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 - **Quality gate**（`.github/workflows/quality.yml`）：`make lint`，以及在维护者的 Mac 上跑的 `make test`（`make test-mac`），
   包括固定版本的核心里要用到输入法或这台 Mac 的那些测试。pull request 只在它改的文件可能影响到测试时才跑
   （`Scripts/test-scope.sh`：只改 docs/ 的不用跑）；推到 `mainline` 或 `release-*` 时也跑，
-  除非同样的文件三天内已经在这台 Mac 上通过（`Scripts/tested-tree.sh`：合并的 pull request 与目标分支同步时就是这样）。改动涉及更新器、
+  除非文件完全相同的 pull request 三天内已经在这台 Mac 上通过（`Scripts/tested-tree.sh`：合并的 pull request 与目标分支同步时就是这样）。改动涉及更新器、
   安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
   （`make update-test`，不联网）；同样的改动和推送，GitHub 的机器还会用发布流水线的 Xcode 构建一遍流水线要构建的东西
   （`make release-parts`），目前只给警告。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate

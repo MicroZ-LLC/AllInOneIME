@@ -262,8 +262,8 @@ jobs:
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
           # A merge's push has the very files its pull request was tested with, when nothing else merged in between: they
           # aren't tested twice. Only a push looks (a pull request always runs its tests), only for the same files,
-          # toolchain and macOS, and only a run whose on-screen tests ran too is recorded (Scripts/tested-tree.sh). When in
-          # doubt, the tests run. The updater's test, lint and the gate are as for any other push.
+          # toolchain and macOS, and only a pull request's run whose on-screen tests ran too is recorded
+          # (Scripts/tested-tree.sh). When in doubt, the tests run. The updater's test, lint and the gate are as for any other push.
           export TESTED_TREES="$RUNNER_TOOL_CACHE/allinoneime/tested-trees"
           if [ "$GITHUB_EVENT_NAME" = push ] && Scripts/tested-tree.sh passed "$TESTED_TREES"; then
             echo "::notice::These files passed make test-mac on this Mac already, in their pull request: not run again."
@@ -283,7 +283,7 @@ jobs:
             fi
             make test-mac
             echo "$on_screen" > "$ON_SCREEN_FILE"
-            if [ "$on_screen" = ran ]; then
+            if [ "$on_screen" = ran ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
               Scripts/tested-tree.sh keep "$TESTED_TREES" || echo "These tested files were not recorded: a push of them is tested again."
             fi
           '
