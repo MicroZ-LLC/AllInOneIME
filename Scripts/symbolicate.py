@@ -8,7 +8,9 @@ issue's "Recent problems", or macOS's crash report (.ips). The shipped app has n
   … --arch x86_64                                      for text from an Intel Mac, whose places are named wrongly without
                                                        it (a crash report says its own)
 
-A crash report of another build than the symbols' is refused; text doesn't say its build, so take its version's."""
+A crash report of another build than the symbols' is refused, unless that build holds the very same code: SYMBOLS_DIR/
+shipped-code.txt, what Scripts/code-hashes.py says of the shipped apps (docs/releasing.md), has its UUID with the hash that
+code.txt in the .dSYM has for the symbols'. Text doesn't say its build, so take its version's."""
 import argparse
 import json
 import os
@@ -17,6 +19,7 @@ import subprocess
 import sys
 
 APP = "AllInOneIME"
+UUID = re.compile(r"UUID: (\S+) \((\w+)\)")
 PLACE = re.compile(r"offset:(0x[0-9a-f]+)")
 
 
@@ -39,6 +42,19 @@ def symbols_of(folder, app):
     return os.path.join(folder, app + ".dSYM", "Contents", "Resources", "DWARF", app)
 
 
+def code_of(path, uuid, app):
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as file:
+        lines = [line.split() for line in file]
+    return next((line[1] for line in lines if line[:1] == [uuid.upper()] and line[2:] == [app["arch"], app["name"]]), None)
+
+
+def has_the_same_code(folder, app, symbols_uuid):
+    built = code_of(os.path.join(folder, app["name"] + ".dSYM", "Contents", "Resources", "code.txt"), symbols_uuid, app)
+    return built is not None and built == code_of(os.path.join(folder, "shipped-code.txt"), app["uuid"], app)
+
+
 def crash(folder, told):
     body = json.loads(told.split("\n", 1)[1])
     images, threads = body["usedImages"], body["threads"]
@@ -49,7 +65,8 @@ def crash(folder, told):
         sys.exit("symbolicate: no symbols in %s for the report's app" % folder)
     symbols = symbols_of(folder, app["name"])
     known = subprocess.run(["dwarfdump", "--uuid", symbols], check=True, capture_output=True, text=True).stdout
-    if app["uuid"].lower() not in known.lower():
+    symbols_uuid = next((uuid for uuid, arch in UUID.findall(known) if arch == app["arch"]), "")
+    if app["uuid"].lower() != symbols_uuid.lower() and not has_the_same_code(folder, app, symbols_uuid):
         sys.exit("symbolicate: the report is of another build (%s) than the symbols:\n%s" % (app["uuid"], known))
     # Every frame but the interrupted one is where its call returns to, which can already be the next function: look before it.
     places = [hex(frame["imageOffset"] - (1 if raised or index else 0)) for index, frame in enumerate(frames)]

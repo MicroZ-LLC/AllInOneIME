@@ -593,7 +593,7 @@ update-zip:
 	rm -rf "$(PAYLOAD_DIR)"
 	@echo "Built $(UPDATE_ZIP) ($$(du -h "$(UPDATE_ZIP)" | cut -f1 | tr -d ' '))"
 
-# For a release made by hand (README: Releasing a version; the release pipeline makes its own manifest):
+# For a release made by hand (docs/releasing.md; the release pipeline makes its own manifest):
 # the website's public/update-v2.json and update-v2.json.sig (MicroZ-LLC/AllInOneIME-site, checked out at SITE_DIR:
 # beside this repository unless you say otherwise): the update manifest (Scripts/build-update-manifest.swift), signed
 # with the releases' key from the login keychain, for the update archive as uploaded to the v<version> release on GitHub.

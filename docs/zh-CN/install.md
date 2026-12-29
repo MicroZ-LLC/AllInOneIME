@@ -2,6 +2,15 @@
 
 # 安装详情
 
+运行需要 macOS 14 以上。安装包是通用版，Apple 芯片和 Intel 的 Mac 都能用；
+目前只在 macOS 27、Apple 芯片上测试过（Intel 版只在 Rosetta 下跑过自测）。
+
+1. 从 [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) 或 [allinoneime.com](https://allinoneime.com/download) 下载 `AllInOneIME-<版本>.dmg`（不要从别处下载），双击打开。
+2. 双击里面的「安装 AllInOneIME」，点「安装」。输入法装到 `~/Library/Input Methods`，
+   「AllInOneIME 设置」装到 `~/Applications`（英文系统里叫 AllInOneIME Settings）。只装给当前用户，不需要管理员密码。
+3. 安装程序用 Developer ID 签名并经过 Apple 公证，第一次打开时 macOS 只会问要不要打开这个从互联网下载的 App：点「打开」。
+   （0.6.3 以前的版本没有公证，每个版本都要在 系统设置 → 隐私与安全性 里点「仍要打开」放行一次。）
+
 装好后自己把它加进输入法列表一次（macOS 只让你自己添加输入法；新装时安装程序最后的对话框会写着在哪里加，上手的第 1 步也会提示这一步，带打开「键盘」设置的按钮）：
 系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME
 （在设置 →「打字」里加上中文，就能打拼音）。之后用 Ctrl+空格 切换

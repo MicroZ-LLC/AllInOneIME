@@ -50,7 +50,11 @@ struct PanelNoClockAcceptanceTests {
         }
         let texts: [(path: String, text: String, words: [String])] = try [
             ("README.md", String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8), ["clock", "Clock"]),
+            ("docs/README.md", String(contentsOf: root.appendingPathComponent("docs/README.md"), encoding: .utf8), ["clock", "Clock"]),
+            ("docs/privacy.md", String(contentsOf: root.appendingPathComponent("docs/privacy.md"), encoding: .utf8), ["clock", "Clock"]),
             ("README.zh-CN.md", String(contentsOf: root.appendingPathComponent("README.zh-CN.md"), encoding: .utf8), ["时钟"]),
+            ("docs/zh-CN/README.md", String(contentsOf: root.appendingPathComponent("docs/zh-CN/README.md"), encoding: .utf8), ["时钟"]),
+            ("docs/zh-CN/privacy.md", String(contentsOf: root.appendingPathComponent("docs/zh-CN/privacy.md"), encoding: .utf8), ["时钟"]),
             ("the notes of panel-widgets", notes("panel-widgets.md", "CHANGELOG.md"), ["clock", "Clock", "时钟"]),
             ("the notes of panel-widgets-fixes", notes("panel-widgets-fixes.md", "CHANGELOG.zh-CN.md"), ["clock", "Clock", "时钟"]),
         ]

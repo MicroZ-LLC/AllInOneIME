@@ -44,7 +44,11 @@ struct PanelNoRingsAcceptanceTests {
         }
         let texts: [(path: String, text: String, words: [String])] = try [
             ("README.md", String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8), ["CPU", "battery", "Battery"]),
+            ("docs/README.md", String(contentsOf: root.appendingPathComponent("docs/README.md"), encoding: .utf8), ["CPU", "battery", "Battery"]),
+            ("docs/privacy.md", String(contentsOf: root.appendingPathComponent("docs/privacy.md"), encoding: .utf8), ["CPU", "battery", "Battery"]),
             ("README.zh-CN.md", String(contentsOf: root.appendingPathComponent("README.zh-CN.md"), encoding: .utf8), ["处理器", "电池"]),
+            ("docs/zh-CN/README.md", String(contentsOf: root.appendingPathComponent("docs/zh-CN/README.md"), encoding: .utf8), ["处理器", "电池"]),
+            ("docs/zh-CN/privacy.md", String(contentsOf: root.appendingPathComponent("docs/zh-CN/privacy.md"), encoding: .utf8), ["处理器", "电池"]),
             ("the notes of panel-widgets", notes("panel-widgets.md", "CHANGELOG.md"), ["CPU", "battery", "Battery", "处理器", "电池"]),
             ("the notes of panel-widgets-fixes", notes("panel-widgets-fixes.md", "CHANGELOG.zh-CN.md"), ["CPU", "battery", "Battery", "处理器", "电池"]),
         ]
