@@ -740,10 +740,21 @@ class ReleasePartsTests(unittest.TestCase):
         self.assertIn("persist-credentials: false", self.job)
 
     def test_it_keeps_the_symbols_of_a_build_in_the_pipelines_folder(self):
-        self.assertIn("      APP_DIR: /Users/runner/work/AllInOneIME-release/AllInOneIME-release/app", self.head)
+        script = run_script(next(step for step in self.steps if "GITHUB_ENV" in step))
+        with tempfile.TemporaryDirectory() as work:
+            checkout, env = Path(work) / "App/App", Path(work) / "env"
+            checkout.mkdir(parents=True)
+            (checkout / "Package.swift").write_text("app")
+            ran = bash(f'cd "$GITHUB_WORKSPACE"\n{script}', dict(GITHUB_WORKSPACE=str(checkout), GITHUB_ENV=str(env)))
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+            folder = Path(work) / "AllInOneIME-release/AllInOneIME-release/app"
+            self.assertEqual(env.read_text(), f"APP_DIR={folder}\n")
+            self.assertEqual((folder / "Package.swift").read_text(), "app")
         for command in ("swift package resolve", "make deps", "make release-parts"):
             step = next(step for step in self.steps if run_script(step).strip().startswith(command))
             self.assertIn("working-directory: ${{ env.APP_DIR }}", step)
+        shown = next(step for step in self.steps if "dwarfdump --uuid" in run_script(step))
+        self.assertIn('"$RUNNER_TEMP/parts"', run_script(shown))
         kept = next(step for step in self.steps if "upload-artifact" in step)
         self.assertIn("path: ${{ env.APP_DIR }}/build/AllInOneIME-*-symbols.zip", kept)
         self.assertIn("if-no-files-found: error", kept)
