@@ -16,6 +16,6 @@ description: 想擦键盘，或不想让小孩、猫乱按。
 
 ## 小提示
 
-- 打 `@擦键盘`、`@lock keyboard` 或 `@clean keyboard` 也能找到它。
-- 只打 `@键盘` 时，它排在后面，按 `⏎` 不会误锁。按 `↓` 可以选到它。
+- 打 `@擦键盘` 或 `@lock` 也能找到它。中文模式下打 `@lock keyboard` 或 `@clean keyboard`，第一次 `⏎` 放进字母，再按一次才锁。
+- 只打 `@键盘` 不够，按 `⏎` 不会锁。
 - 用鼠标也能锁，满 5 分钟会自己解锁。见[锁住键盘来擦](../features/clean-keyboard.md)。
