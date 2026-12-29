@@ -466,22 +466,11 @@ final class UpdateController: ObservableObject {
         automaticStarted(after: result)
         Task { await notifier.restarted(after: result) }
         decideFirstShown(after: result)
-        clearLeftovers()
+        UpdateLeftovers.clearLeftovers(in: locations.work, started: now())
         lastChecked = defaults.object(forKey: Self.successKey) as? Date
         showRemembered()
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             self?.checkIfDue()
-        }
-    }
-
-    private func clearLeftovers() {
-        let (work, now, key) = (locations.work, now(), URLResourceKey.contentModificationDateKey)
-        DispatchQueue.global(qos: .utility).async {
-            for folder in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: [key])) ?? [] where folder.lastPathComponent.hasPrefix("update-") {
-                guard !BundleSwap.exists(folder.appendingPathComponent("previous")),
-                      let modified = (try? folder.resourceValues(forKeys: [key]))?.contentModificationDate, now.timeIntervalSince(modified) > 3600 else { continue }
-                try? FileManager.default.removeItem(at: folder)
-            }
         }
     }
 

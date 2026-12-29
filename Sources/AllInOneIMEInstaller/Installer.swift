@@ -18,6 +18,17 @@ enum Installer {
                          trigger: trigger)
     }
 
+    static func updatedDetails(trigger: String, chord: KeyShortcut? = nil) -> String {
+        if let chord {
+            let key = MagicChord.name(chord, language: UIText.language)
+            return tr("按 Ctrl+空格 切换到它。在任意输入框按 \(key)，后面想说什么就打什么，再从列出的事里选一个，回车执行。",
+                      "Press Ctrl+Space to switch to it. In any text field, press \(key), then type whatever you want, and pick what to do from the list; Return does it.")
+        }
+        return UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。",
+                                   "Press Ctrl+Space to switch to it. At the start of a line in any text field, type @, then whatever you want, and pick what to do from the list; Return does it."),
+                                trigger: trigger)
+    }
+
     static var addInStart: String {
         tr("""
            还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：
