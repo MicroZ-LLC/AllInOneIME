@@ -13,7 +13,7 @@ is() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: \"$2\", not \"$3\""; fi; 
 mkdir "$work/bin"
 fake() { printf '#!/bin/sh\n%s\n' "$2" >"$work/bin/$1" && chmod +x "$work/bin/$1"; }
 # An executable here is a file whose first line is its UUID, and the second its names.
-fake dwarfdump 'file=$2; [ ! -d "$file" ] || file=$(ls "$file"/Contents/Resources/DWARF/*); echo "UUID: $(head -1 "$file") (arm64) $2"'
+fake dwarfdump 'file=$2; [ ! -d "$file" ] || file=$(ls "$file"/Contents/Resources/DWARF/*); echo "UUID: $(head -1 "$file") (arm64) $2"; [ -z "${INTEL:-}" ] || echo "UUID: $INTEL (x86_64) $2"'
 fake dsymutil 'out=$3/Contents/Resources/DWARF; mkdir -p "$out"; cp "$1" "$out/"; [ -z "${WARNS:-}" ] || echo "warning: $WARNS" >&2
 [ -z "${OTHER:-}" ] || echo OTHER >"$out/$(basename "$1")"'
 fake strip 'head -1 "$1" >"$1.new" && mv "$1.new" "$1"'
@@ -66,6 +66,14 @@ else ok "a third build's report is refused all the same"; fi
 echo "CCCC-3 BBBB-2 arm64 AllInOneIME" >"$work/symbols/shipped-uuids.txt"
 if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "symbols that took the place of those compared pass"
 else ok "symbols that took the place of those compared are refused"; fi
+for pair in "CCCC-3 EEEE-5 arm64 AllInOneIME" "CCCC-3 EEEE-5 x86_64 AllInOneIME" "CCCC-3 AAAA-1 arm64 AllInOneIMESettings"; do
+    echo "$pair" >"$work/symbols/shipped-uuids.txt"
+    if (INTEL=EEEE-5 && export INTEL && "$here/symbolicate.py" "$work/symbols" "$work/other.ips") >/dev/null 2>&1; then bad "$pair passes"
+    else ok "a pair of another architecture or app is refused: $pair"; fi
+done
+report eeee-5 >"$work/crossed.ips"
+if (INTEL=EEEE-5 && export INTEL && "$here/symbolicate.py" "$work/symbols" "$work/crossed.ips") >/dev/null 2>&1; then bad "a report with the other architecture's UUID passes"
+else ok "a report with the other architecture's UUID is refused"; fi
 
 [ "$failures" = 0 ] || { echo "symbols-test: $failures failed" >&2; exit 1; }
 echo "symbols-test: all passed"

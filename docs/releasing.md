@@ -48,7 +48,8 @@ by `revision:` to the end: the pipeline refuses `exact:`.
    builds of the same commit, so compare the code's layout, for each app and architecture: the address and size of every `__TEXT`
    section are the same, and every function of the dSYM starts at one of the candidate's function starts. Then write
    `shipped-uuids.txt` beside the `.dSYM`s, a line for each app and architecture: the UUID of the candidate's executable, that of
-   its `.dSYM` (`dwarfdump --uuid`), the architecture and the app, so that
+   its `.dSYM` (`dwarfdump --uuid`), the architecture and the executable's name, a space
+   between, so that
    `Scripts/symbolicate.py` takes the crash reports of the shipped build. What it signs is pinned in
    its `pins.json`: a change of the provisioning profile, the entitlements, the apps' binaries or the disk image's files needs a pull request there first.
 5. The first click, about 50 minutes later, is the owner's: approve `1-sign-rc` on GitHub Mobile. The pipeline signs and
