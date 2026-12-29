@@ -68,7 +68,7 @@ extension SettingsModel {
                 guard !Task.isCancelled else { return }
                 let changed = self?.changes(account) == true
                 if let account { self?.account = account } else { self?.nowSignedOut() }
-                if changed { self?.cloudAccountChanged() }
+                if changed { self?.cloudAccountChanged() } else if account == nil { self?.refreshKeys() }
                 self?.accountError = nil
             } catch {
                 guard !Task.isCancelled else { return }

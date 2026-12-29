@@ -33,6 +33,11 @@ struct SignOutOfflineTests {
         #expect(lines.contains("ATONCE \(way) looking=true key=false signOut=0 signIn=1"), "\(lines)")
     }
 
+    @Test func aLateLookupOfTheKeyTheServiceEndedDoesntBringTheSignOutBack() throws {
+        let lines = try lines()
+        #expect(lines.contains("LATEKEY looking=true key=false signOut=0 signIn=1"), "\(lines)")
+    }
+
     @Test func aLateAnswerForTheEarlierSignInDoesntReplaceTheNewOne() throws {
         let lines = try lines()
         for answer in ["unreachable", "answered"] {
@@ -219,6 +224,32 @@ struct SignOutOfflineTests {
                 }
             }
 
+            static func lateKey() {
+                CloudWire.set(reachable: true, status: 401)
+                try? APIKeys.save("v1.eyJzdWIiOiJ0ZXN0LXVzZXIifQ.EXAMPLE", for: .hosted)
+                let lookup = AIConfigSession.keySource, model = SettingsModel(configURL: Config.defaultURL)
+                let looking = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+                AIConfigSession.keySource = { provider in
+                    let found = lookup(provider)
+                    guard provider == .hosted else { return found }
+                    looking.signal()
+                    done.wait()
+                    done.signal()
+                    return found
+                }
+                model.refreshKeys()
+                pump(0.5)
+                let waits = looking.wait(timeout: .now()) == .success
+                AIConfigSession.keySource = lookup
+                model.refreshAccount()
+                pump(1)
+                done.signal()
+                pump(1)
+                let window = show(model, cloud: true)
+                say("LATEKEY looking=\(waits) key=\(hasKey) \(counts(window))")
+                window.close()
+            }
+
             static func signInAgain(_ model: SettingsModel) {
                 URLProtocol.unregisterClass(CloudWire.self)
                 SignInPage.standIn()
@@ -264,6 +295,7 @@ struct SignOutOfflineTests {
                 say("NOBODY \(counts(window))")
                 window.close()
                 atOnce(model)
+                lateKey()
                 signInAgain(model)
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
                 for known in [false, true] {
