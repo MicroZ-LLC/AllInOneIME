@@ -9,6 +9,7 @@ struct AICommandsList: View {
     @State private var prompt = ""
     @State private var problem: String?
     @State private var toDelete: CustomCommand?
+    @State private var presetToRemove: ResolvedPreset?
     @MainActor static var openedForImage: String?
 
     private typealias Row = AICommandRow
@@ -50,6 +51,7 @@ struct AICommandsList: View {
             } message: {
                 if let command = toDelete { Text(command.shownName(trigger: model.config.commandPrefix)) }
             }
+            .modifier(AskBeforePresetGoes(model: model, removing: $presetToRemove) { open = nil })
         if open == "" { editor(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
     }
 
@@ -76,9 +78,7 @@ struct AICommandsList: View {
                 Spacer()
                 if !row.id.isEmpty {
                     Button(tr("移除", "Remove"), role: .destructive) {
-                        guard !row.deleteAsksFirst else { return toDelete = row.command }
-                        if let preset = row.preset { model.store.setPresetDeleted(preset.preset, true) }
-                        open = nil
+                        if let preset = row.preset { presetToRemove = preset } else { toDelete = row.command }
                     }
                 }
                 Button(tr("保存", "Save")) { save(row) }.keyboardShortcut(.defaultAction)

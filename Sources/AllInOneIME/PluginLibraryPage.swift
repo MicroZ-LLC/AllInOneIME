@@ -12,6 +12,8 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var filter = PluginFilter.all
     @State private var removing: InstalledPlugin?
     @State private var removingAddon: Addon?
+    @State private var removingUnloaded: PluginStore.Skipped?
+    @State private var removingPreset: ResolvedPreset?
     @State private var columns = 6
     @State private var scrolled = false
     @FocusState private var focus: CommandsFocus?
@@ -37,6 +39,8 @@ struct PluginLibraryPage<Extensions: View>: View {
         let item = tile.flatMap(contents.item), plugin = tile.flatMap(contents.plugin)
         GeometryReader { page in
             askingBeforeAddonGoes(column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow))
+                .modifier(AskBeforeUnloadedGoes(model: model, removing: $removingUnloaded))
+                .modifier(AskBeforePresetGoes(model: model, removing: $removingPreset))
                 .frame(width: page.size.width, height: page.size.height, alignment: .top)
         }
         .onChange(of: Chosen(item: item, plugin: plugin), initial: true) { _, now in
@@ -59,11 +63,7 @@ struct PluginLibraryPage<Extensions: View>: View {
                 removing = nil
             }
         } message: {
-            if let removing {
-                let (name, folder) = (model.config.commandPrefix + removing.name, ExtensionStore.abbreviated(removing.directory.path))
-                Text(tr("\(name)：它的文件夹（\(folder)）会移到废纸篓，还可以从那里放回来。",
-                        "\(name): its folder (\(folder)) goes to the Trash, so you can still put it back."))
-            }
+            if let removing { PluginRemovalNote(name: model.config.commandPrefix + removing.name, folder: removing.directory) }
         }
     }
 
@@ -105,10 +105,13 @@ struct PluginLibraryPage<Extensions: View>: View {
         case let .addon(name):
             if let addon = Addon.named(name) { AddonStage(model: model, addon: addon, compact: compact) { removingAddon = addon } }
         case let .unloaded(folder):
-            ReasonStage(title: folder, name: "", reason: contents.reason(folder), compact: compact) { EmptyView() }
+            ReasonStage(title: folder, name: "", reason: contents.reason(folder), compact: compact) {
+                let remove = removal(of: .unloaded(folder), contents)
+                Button(tr("移除…", "Remove…")) { remove?() }.disabled(remove == nil)
+            }
         case let .builtin(name):
             if let command = Command.builtins.first(where: { $0.name == name }) {
-                BuiltinStage(model: model, command: command, compact: compact, actions: actions)
+                BuiltinStage(model: model, command: command, compact: compact, actions: actions, remove: removal(of: .builtin(name), contents))
             }
         case let .own(name):
             if let command = contents.own(name) {
@@ -121,6 +124,26 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         case .add: AddCommandStage(compact: compact, canSave: model.canSave, add: actions.add)
         case nil: EmptyView()
+        }
+    }
+
+    private func removal(of tile: CommandShelf.Tile, _ contents: CommandsContents) -> (() -> Void)? {
+        guard model.canSave else { return nil }
+        switch tile {
+        case let .plugin(name) where name == model.installingPlugin: return nil
+        case let .unloaded(name) where name == model.installingPlugin: return nil
+        case .plugin: return contents.plugin(tile).map { plugin in { removing = plugin } }
+        case let .addon(name):
+            guard model.config.hasAddon(name), let addon = Addon.named(name) else { return nil }
+            return { removingAddon = addon }
+        case let .unloaded(folder): return model.skippedPlugins.first { $0.folder == folder }.map { skipped in { removingUnloaded = skipped } }
+        case let .builtin(name):
+            guard let command = Command.builtins.first(where: { $0.name == name }), let preset = BuiltinText.preset(of: command, in: model),
+                  !preset.deleted else { return nil }
+            return { removingPreset = preset }
+        case let .own(name): return contents.own(name).map { command in { actions.remove(command) } }
+        case let .refused(index): return contents.refused(index).map { refused in { actions.askToRemoveRefused(refused) } }
+        case .add: return nil
         }
     }
 
@@ -176,7 +199,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact,
-                                 spot: model.spot) { tile in
+                                 spot: model.spot, remove: { removal(of: $0, contents) }) { tile in
                         choose(tile)
                         focus = .shelf
                         if tile == .add, model.canSave { actions.add() }

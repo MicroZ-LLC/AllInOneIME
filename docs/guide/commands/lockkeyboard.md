@@ -1,6 +1,6 @@
 ---
 title: Lock the keyboard
-order: 13
+order: 15
 description: You want to wipe the keyboard, or keep a child or a cat from typing.
 ---
 

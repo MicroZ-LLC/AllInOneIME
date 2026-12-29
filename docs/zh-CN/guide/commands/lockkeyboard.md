@@ -1,6 +1,6 @@
 ---
 title: 锁住键盘
-order: 13
+order: 15
 description: 想擦键盘，或不想让小孩、猫乱按。
 ---
 

@@ -181,21 +181,145 @@ struct SettingsRedesignAcceptanceTests {
         #expect(try Self.draws("connection.signedOut", signIn, language))
     }
 
+    static let removable = Words("Can be removed", "可以移除"), fixed = Words("Built in, can't be removed", "自带，不能移除")
+    static let available = Words("Available", "可以安装")
+
     @Test(arguments: Names.languages)
-    func commandsAreOneListYoursThenAvailableWithoutTabs(_ language: String) throws {
+    func commandsAreOneListOfWhatCanBeRemovedWhatCantAndWhatIsAvailableWithoutTabs(_ language: String) throws {
         let told = try Names.runs.redesign.get().values
         #expect(told["tabs.\(language)"] == "0", "tabs: \(told["tabs.\(language)"] ?? "not told")")
-        let yours = try Self.texts("shelf.0", language), available = try Self.texts("shelf.1", language)
-        let third = try Self.list("shelf.2", language)
-        #expect(yours.first == Words("Yours", "已有").text(language) && available.first == Words("Available", "可以安装").text(language))
-        #expect(third.isEmpty, "a third heading: \(third)")
-        let kinds = yours.dropFirst().map { $0.components(separatedBy: ":")[0] }
+        let headings = [Self.removable, Self.fixed, Self.available].map { $0.text(language) }
+        for place in ["shelf", "shelf.installed"] {
+            let shown = try (0..<headings.count).map { try Self.texts("\(place).\($0)", language).first ?? "" }
+            #expect(shown == headings, "\(place)")
+            let fourth = try Self.list("\(place).\(headings.count)", language)
+            #expect(fourth.isEmpty, "\(place): a fourth heading: \(fourth)")
+        }
+        let drawn = try Self.texts("drawn.commands", language)
+        for heading in headings { #expect(drawn.contains(heading), "\(heading) isn't drawn") }
+        #expect(!drawn.contains(Words("Yours", "已有").text(language)), "the old heading is still drawn")
+    }
+
+    @Test(arguments: ["shelf", "shelf.installed"], Names.languages)
+    func whatCanBeRemovedIsTranslateAndImproveYourOwnWhatIsInstalledThenAdd(_ place: String, _ language: String) throws {
+        let removable = try Self.texts("\(place).0", language).dropFirst(), others = try [1, 2].flatMap { try Self.texts("\(place).\($0)", language) }
+        let kinds = removable.map { $0.components(separatedBy: ":")[0] }
         let places = kinds.map { ["builtin": 0, "own": 1, "refused": 1, "add": 3][$0] ?? 2 }
-        #expect(places == places.sorted(), "not built-ins, your own, installed plugins, add: \(yours)")
-        #expect(Set(places) == [0, 1, 2, 3] && kinds.filter { $0 == "add" }.count == 1 && kinds.last == "add", "\(yours)")
-        #expect(available.contains("plugin:rates") && !yours.contains("plugin:rates") && yours.contains("plugin:calculator"), "\(available)")
-        for heading in [Words("Yours", "已有"), Words("Available", "可以安装")] {
-            #expect(try Self.texts("drawn.commands", language).contains(heading.text(language)), "\(heading.text(language)) isn't drawn")
+        #expect(places == places.sorted(), "not translate and improve, your own, what is installed, add: \(removable)")
+        #expect(Set(places) == [0, 1, 2, 3] && kinds.filter { $0 == "add" }.count == 1 && kinds.last == "add", "\(removable)")
+        #expect(removable.filter { $0.hasPrefix("builtin:") }.sorted() == ["builtin:improve", "builtin:translate"], "\(removable)")
+        for tile in ["own:lunch", "own:weekly", "own:tickets", "refused:0", "plugin:calculator", "plugin:define", "plugin:team", "unloaded:broken-plugin"] {
+            #expect(removable.contains(tile), "\(tile) isn't in \(removable)")
+        }
+        #expect(removable.contains("addon:imessage") == (place == "shelf.installed"), "\(removable)")
+        #expect(Set(removable).isDisjoint(with: others), "also under another heading: \(Set(removable).intersection(others))")
+    }
+
+    @Test(arguments: ["shelf", "shelf.installed"], Names.languages)
+    func whatCantBeRemovedIsEveryOtherBuiltInCommandAndNothingElse(_ place: String, _ language: String) throws {
+        let fixed = try Self.texts("\(place).1", language).dropFirst()
+        let wanted = try Self.texts("shelf.builtins", language).filter { !["builtin:translate", "builtin:improve"].contains($0) }
+        #expect(!wanted.isEmpty && fixed.sorted() == wanted.sorted(), "\(fixed)")
+    }
+
+    @Test(arguments: ["shelf", "shelf.installed"], Names.languages)
+    func whatIsAvailableIsWhatIsNotInstalled(_ place: String, _ language: String) throws {
+        let available = try Self.texts("\(place).2", language).dropFirst()
+        #expect(available.contains("plugin:rates") && available.contains("plugin:xe") && !available.contains("plugin:calculator"), "\(available)")
+        #expect(available.contains("addon:imessage") == (place == "shelf"), "\(available)")
+        #expect(available.allSatisfy { $0.hasPrefix("plugin:") || $0.hasPrefix("addon:") }, "\(available)")
+    }
+
+    @Test(arguments: ["shelf", "installed"], Names.languages)
+    func onlyATileThatCanBeRemovedOffersItAndAlwaysWithAQuestion(_ place: String, _ language: String) throws {
+        let remove = Words("Remove…", "移除…").text(language)
+        for heading in 0...2 {
+            for tile in try Self.texts("offers.\(place).\(heading)", language).map(Self.fields) {
+                let wanted = heading > 0 || tile[0] == "add" ? [] : [remove]
+                #expect(Array(tile.dropFirst()) == wanted, "\(tile[0]) offers \(tile.dropFirst())")
+            }
+        }
+    }
+
+    static let presets: [(id: String, name: String)] = [("builtin:translate", "@translate"), ("builtin:improve", "@improve")]
+    static let asking: [(id: String, name: String)] = presets + [
+        ("own:weekly", "@weekly"), ("refused:0", "@broken"), ("plugin:define", "@define"), ("addon:imessage", "@imessage"),
+        ("unloaded:broken-plugin", "broken-plugin"),
+    ]
+
+    @Test(arguments: asking, Names.languages)
+    func pressingATileOnlyChoosesIt(_ tile: (id: String, name: String), _ language: String) throws {
+        #expect(try Self.texts("pressed.\(tile.id)", language) == ["true", "false", "false"], "\(tile.id): chosen, asked, removed")
+    }
+
+    @Test(arguments: asking, Names.languages)
+    func everyTileAsksBeforeItGoes(_ tile: (id: String, name: String), _ language: String) throws {
+        let question = try Self.texts("asks.\(tile.id)", language)
+        #expect(question.contains { $0.contains(tile.name) } && question.contains(Words("Remove", "移除").text(language)), "\(tile.id): \(question)")
+        #expect(try Self.texts("asks.\(tile.id).gone", language) == ["false", "false"], "\(tile.id) went while it asked, or without a yes")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func theQuestionOfTranslateAndImproveSaysThatTheyCanBeAddedBack(_ tile: (id: String, name: String), _ language: String) throws {
+        for place in ["asks", "asks.top"] {
+            let question = try Self.texts("\(place).\(tile.id)", language), back = Words("back", "加回来").text(language)
+            #expect(question.contains { $0.contains(tile.name) && $0.contains(back) }, "\(place): \(question)")
+        }
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func theButtonAtTheTopAsksForTranslateAndImproveToo(_ tile: (id: String, name: String), _ language: String) throws {
+        #expect(try Self.texts("asks.top.\(tile.id)", language).contains(Words("Remove", "移除").text(language)))
+        #expect(try Self.texts("asks.top.\(tile.id).gone", language) == ["false", "false"], "\(tile.id) went while it asked, or without a yes")
+    }
+
+    @Test(arguments: ["builtin:translate", "builtin:improve", "own:weekly", "refused:0", "addon:imessage"], Names.languages)
+    func onceConfirmedItGoes(_ tile: String, _ language: String) throws {
+        let question = try Self.texts("confirmed.\(tile)", language)
+        #expect(try Self.texts("confirmed.\(tile).gone", language) == ["true"], "\(tile) is still there after: \(question)")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func removedTranslateAndImproveStayInTheirPlaceOfferNothingAndComeBackFromTheTop(_ tile: (id: String, name: String), _ language: String) throws {
+        let removable = try Self.texts("shelf.removed.0", language)
+        #expect(removable.first == Self.removable.text(language) && removable.contains(tile.id), "\(removable)")
+        let offers = try Self.texts("offers.removed.0", language).map(Self.fields).filter { $0[0] == tile.id }
+        #expect(offers == [[tile.id]], "\(offers)")
+        #expect(try Self.texts("addedBack.\(tile.id)", language) == ["true", "false"], "Add Back at the top, still removed")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func removeInTheOpenEditorAsksTheSameQuestionAndCancelLeavesTheCommand(_ tile: (id: String, name: String), _ language: String) throws {
+        let question = try Self.texts("editor.\(tile.id).cancelled", language), same = try Self.texts("asks.\(tile.id)", language)
+        #expect(question == same, "the editor: \(question), the tile: \(same)")
+        let steps = try Self.texts("editor.\(tile.id).cancelled.steps", language)
+        #expect(steps == ["false", "false", "true", "false"], "removed by the click, removed while it asks, Cancel pressed, removed after: \(steps)")
+    }
+
+    @Test(arguments: presets, Names.languages)
+    func removeInTheOpenEditorRemovesOnceConfirmed(_ tile: (id: String, name: String), _ language: String) throws {
+        let steps = try Self.texts("editor.\(tile.id).confirmed.steps", language)
+        #expect(steps == ["false", "false", "true", "true"], "removed by the click, removed while it asks, Remove pressed, removed after: \(steps)")
+    }
+
+    @Test(arguments: ["plugin:calculator", "plugin:rates", "unloaded:broken-plugin", "none"], Names.languages)
+    func onlyTheTileOfThePluginBeingInstalledOffersNoRemoval(_ busy: String, _ language: String) throws {
+        let remove = Words("Remove…", "移除…").text(language), name = busy.components(separatedBy: ":").last ?? busy
+        let sections = try (0...2).map { try Self.texts("offers.installing.\(name).\($0)", language).map(Self.fields) }
+        #expect(busy == "none" || sections.joined().contains { $0[0] == busy }, "\(busy) has no tile")
+        for (heading, tiles) in sections.enumerated() {
+            for tile in tiles {
+                let wanted = heading > 0 || tile[0] == "add" || tile[0] == busy ? [] : [remove]
+                #expect(Array(tile.dropFirst()) == wanted, "\(tile[0]) offers \(tile.dropFirst())")
+            }
+        }
+    }
+
+    @Test(arguments: ["calculator", "rates", "broken-plugin", "none"], Names.languages)
+    func onlyThePluginBeingUpdatedHasItsRemoveButtonDisabled(_ busy: String, _ language: String) throws {
+        for plugin in ["calculator", "define"] {
+            let enabled = try Self.texts("installing.\(busy).top.\(plugin)", language)
+            #expect(enabled == ["\(plugin != busy)"], "\(plugin)'s Remove… is enabled: \(enabled)")
         }
     }
 

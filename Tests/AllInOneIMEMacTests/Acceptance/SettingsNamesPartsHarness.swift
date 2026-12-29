@@ -11,20 +11,28 @@ extension NamesChild {
     }
 
     static func question(_ place: String, _ label: String, _ view: some View) {
+        question(place, label, view) { window in
+            guard let button = button(label, in: window) else { return false }
+            _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+            return true
+        }
+    }
+
+    static func question(_ place: String, _ label: String, _ view: some View, asking: (NSWindow) -> Bool, answering: (NSWindow) -> Void = { _ in }) {
         let window = window(view, NSSize(width: 900, height: 1400), visible: true)
         defer { close(window) }
         _ = settled(window)
-        guard let button = button(label, in: window) else { return tell(place, ["no button: " + label]) }
         let before = Set(NSApp.windows.map { ObjectIdentifier($0) })
         func asked() -> NSWindow? {
             window.attachedSheet ?? NSApp.windows.first { $0.isVisible && !before.contains(ObjectIdentifier($0)) }
         }
-        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+        guard asking(window) else { return tell(place, ["no button: " + label]) }
         let deadline = Date().addingTimeInterval(10)
         while asked() == nil, Date() < deadline { pump() }
         guard let sheet = asked() else { return tell(place, ["no question after: " + label]) }
         tell(place, settled(sheet))
-        if window.attachedSheet === sheet { window.endSheet(sheet) } else { sheet.close() }
+        answering(sheet)
+        if window.attachedSheet === sheet { window.endSheet(sheet) } else if sheet.isVisible { sheet.close() }
         pump(0.2)
     }
 
@@ -32,6 +40,7 @@ extension NamesChild {
         let model = model { $0.setAddon("imessage", installed: true) }
         let tiles: [(String, CommandShelf.Tile)] = [
             ("own", .own("weekly")), ("suggestions", .own("tickets")), ("refused", .refused(0)), ("plugin", .plugin("define")), ("addon", .addon("imessage")),
+            ("builtin", .builtin("translate")),
         ]
         for (name, tile) in tiles {
             model.commandsPlace.land(on: tile)

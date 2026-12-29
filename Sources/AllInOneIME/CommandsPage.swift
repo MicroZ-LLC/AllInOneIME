@@ -6,6 +6,7 @@ struct CommandActions {
     var edit: (CustomCommand) -> Void
     var remove: (CustomCommand) -> Void
     var removeRefused: (CustomCommand.Refused) -> AnyView
+    var askToRemoveRefused: (CustomCommand.Refused) -> Void
     var settings: (Command) -> (() -> Void)?
     var languages: () -> Void
     var scripts: () -> Void
@@ -41,7 +42,8 @@ extension SettingsView {
 
     private var commandActions: CommandActions {
         CommandActions(add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
-                       edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
+                       edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) },
+                       askToRemoveRefused: { refusedToDelete = $0 }, settings: builtinSettings,
                        languages: { open(.aiCommands, SettingsRoute(cameFrom: .builtin(Command.translate.name)), spot: .outputLanguages) },
                        scripts: { leave(to: .scripts) })
     }
