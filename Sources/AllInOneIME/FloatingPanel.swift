@@ -114,7 +114,7 @@ struct DashboardSources {
 
 @MainActor
 final class FloatingPanel: ObservableObject {
-    static let shared = OffMainPublishLog.watched(FloatingPanel(sources: .live))
+    static let shared = OffMainPublishLog.watched(FloatingPanel(sources: .live).closingOnEscape())
 
     static let width = FloatingPanelView.width
     static let maxHeight: CGFloat = 600
@@ -142,7 +142,7 @@ final class FloatingPanel: ObservableObject {
     let sources: DashboardSources
     var reminderInterval: TimeInterval = 60
     var agentInterval: TimeInterval = 15
-    var prepareWindow: (NSPanel) -> Void = { _ in }
+    var prepareWindow: (DashboardWindow) -> Void = { _ in }
     var visibleFrames: @MainActor () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     var checksOcclusion = true
 

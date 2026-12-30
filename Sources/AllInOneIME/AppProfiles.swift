@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -10,6 +11,8 @@ enum RecentApps {
     static let limit = 12
 
     static var apps: [String] { defaults.stringArray(forKey: key) ?? [] }
+
+    static var listed: [String] { apps.filter { ListedApp.isApp(at: AppNames.url(for: $0)) } }
 
     static func record(_ app: String) {
         guard AppProfile.isBundleID(app), !app.hasPrefix("com.allinoneime."), apps.first != app else { return }
@@ -107,7 +110,7 @@ struct AddAppMenu: View {
     let add: (String) -> Void
 
     var body: some View {
-        let recent = RecentApps.apps.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
+        let recent = RecentApps.listed.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
         Menu(tr("添加 App…", "Add App…")) {
             if !recent.isEmpty {
                 Section(tr("最近打过字的", "Typed in lately")) {
