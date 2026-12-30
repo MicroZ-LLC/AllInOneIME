@@ -36,6 +36,18 @@ This is for candidates shown in a row.
 
 To turn a page without opening the rows, press `-` or `=`. With long candidates, fewer pages show at once, at least two, with a line between them.
 
+## Get long sentences right more often
+
+With full pinyin or Shuangpin, a sentence model helps when you type a whole sentence at once.
+
+1. Open **Settings → Typing** and go to Chinese.
+2. Next to **Better long sentences**, click **Download**. It is about 366 MB, from the author's GitHub.
+3. When it is done, type a long sentence. No restart is needed.
+
+The model is by amzxyz (Wanxiang Pinyin). The author says it learned from Wikipedia and text on the internet. It works on your Mac and sends nothing. To get a newer one, click **Remove…** and download it again.
+
+If there is no such row, the download is closed for now. A model you already have keeps working.
+
 ## Forgot to switch to Chinese?
 
 You typed `womingtiandao` while the input was English.
