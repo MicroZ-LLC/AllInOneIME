@@ -195,8 +195,12 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         chosen = versions.count - 1
         change = ""
         phase = .ready(ready)
-        guard isFirst else { return bench.use(ready.draft) }
-        let example = ScriptRow(typed: ready.example.typed, wanted: wanted, shown: .result(ready.example.result))
+        guard isFirst else {
+            bench.askAgain(about: ready.failing.map(\.check))
+            return bench.use(ready.draft)
+        }
+        let example = ScriptRow(
+            typed: ready.example.typed, wanted: ready.matches ? wanted : nil, earlier: ready.matches ? nil : wanted, shown: .result(ready.example.result))
         let others = ready.others.map { ScriptRow(typed: $0.typed, shown: .result($0.result)) }
         bench.fill([example] + others + ready.refused.map { ScriptRow(typed: $0.typed, shown: .refused($0.result)) }, draft: ready.draft)
     }
@@ -208,6 +212,7 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         phase = .ready(ready)
         let checks = [ScriptCheck(typed: made.idea.typed, wanted: made.idea.wanted)] + (made.idea.checks ?? [])
         bench.fill(checks.map { ScriptRow(typed: $0.typed, wanted: $0.isRefusal ? nil : $0.wanted, refuses: $0.isRefusal) }, draft: made.draft)
+        if made.draft.changesByItself { bench.askAgain(about: checks) }
     }
 
     private func failed(_ error: Error) {
@@ -233,6 +238,10 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
             return .failure(PluginStage.Failure(message: UIText.describe(error)))
         }
     }
+}
+
+extension ScriptDraft {
+    var changesByItself: Bool { !hosts.isEmpty || source.contains("Date") }
 }
 
 extension SettingsModel {

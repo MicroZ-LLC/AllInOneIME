@@ -11,7 +11,7 @@ struct ScriptPlayground: View {
         VStack(alignment: .leading, spacing: 12) {
             if let draft = maker.latest { heading(draft) }
             HStack(alignment: .top, spacing: 16) {
-                ScriptRequests(maker: maker, service: service).frame(width: 270)
+                ScriptRequests(maker: maker, service: service).frame(width: 240)
                 Divider()
                 if case let .network(draft) = maker.phase {
                     ScriptNetwork(draft: draft, asksAgain: maker.asksAgain)

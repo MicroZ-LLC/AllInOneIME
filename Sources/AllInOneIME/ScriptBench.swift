@@ -36,6 +36,11 @@ struct ScriptRow: Identifiable, Equatable {
         return ScriptCheck(typed: typed, wanted: wanted)
     }
 
+    var untried: ScriptCheck? {
+        guard wanted == nil, !refuses, let earlier, shown == .waiting || shown == .running else { return nil }
+        return ScriptCheck(typed: typed, wanted: earlier)
+    }
+
     var verdict: Verdict {
         guard wanted != nil || refuses else { return .unseen }
         guard let check else { return .wrong }
@@ -61,7 +66,7 @@ final class ScriptBench: ObservableObject {
     var runsAsYouType: Bool { draft?.hosts.isEmpty == true }
     var needsReturn: Bool { draft?.hosts.isEmpty == false }
     var canAdd: Bool { rows.count < ScriptCheck.most }
-    var held: [ScriptCheck] { rows.compactMap(\.check) }
+    var held: [ScriptCheck] { rows.compactMap { $0.check ?? $0.untried } }
     var toFix: [ScriptCheck] { rows.filter { $0.verdict != .right }.compactMap(\.check) }
     var wrong: [ScriptCheck] { rows.filter { $0.verdict == .wrong }.compactMap(\.check) }
 
@@ -130,9 +135,18 @@ final class ScriptBench: ObservableObject {
         }
     }
 
+    func askAgain(about checks: [ScriptCheck]) {
+        for index in rows.indices {
+            guard let check = rows[index].check, !check.isRefusal, checks.contains(check) else { continue }
+            (rows[index].earlier, rows[index].wanted) = (check.wanted, nil)
+        }
+    }
+
     func takeBack() {
-        for index in rows.indices where rows[index].earlier != nil && rows[index].wanted == nil {
-            (rows[index].wanted, rows[index].earlier) = (rows[index].earlier, nil)
+        for index in rows.indices where rows[index].wanted == nil {
+            guard let earlier = rows[index].earlier else { continue }
+            if let result = rows[index].result, !ScriptCheck(typed: rows[index].typed, wanted: earlier).holds(result) { continue }
+            (rows[index].wanted, rows[index].earlier) = (earlier, nil)
         }
     }
 

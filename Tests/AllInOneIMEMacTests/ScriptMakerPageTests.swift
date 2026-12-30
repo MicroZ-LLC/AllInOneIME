@@ -56,6 +56,13 @@ struct ScriptMakerPageTests {
         #expect(lines.contains("KEEPS typed=a wanted=A checks=no>"), "\(lines)")
     }
 
+    @Test func aResultThatChangesWithTheDayIsAskedAboutNotCalledWrong() throws {
+        let lines = try lines()
+        #expect(lines.contains("REOPENED Date gives=38 wrong=0 unseen=1 earlier=39"), "\(lines)")
+        #expect(lines.contains("REOPENED Date gives=39 wrong=0 unseen=0 earlier="), "\(lines)")
+        #expect(lines.contains("REOPENED input gives=38 wrong=1 unseen=0 earlier="), "\(lines)")
+    }
+
     @Test func aFailedChangeKeepsTheVersionThatWorked() throws {
         let lines = try lines()
         #expect(lines.contains("CHANGE ready=true change=true problem=No email"), "\(lines)")
@@ -195,8 +202,25 @@ struct ScriptMakerPageTests {
                 }
             }
 
+            static func reopen(_ body: String, gives: String) {
+                let manifest = PluginManifest(name: "left", version: "1.0.0", type: .script, script: "main.js")
+                let draft = ScriptDraft(manifest: manifest, source: "function run(input) { return \(body); }")
+                let made = MadeScripts.Made(draft: draft, idea: ScriptIdea(wish: "Days left", typed: "a", wanted: "39"))
+                let maker = ScriptMaker(ask: { _ in "" }, run: { _, _ in gives })
+                let model = ScriptMakerModel(editing: made, provider: .hosted, maker: maker, taken: []) { draft, _, _ in
+                    InstalledPlugin(manifest: draft.manifest, directory: URL(fileURLWithPath: "/nonexistent"), isLocal: true)
+                }
+                model.opened()
+                SettingsOffMainChild.pump(0.3)
+                let earlier = model.bench.rows.compactMap(\.earlier).joined()
+                SettingsOffMainChild.say("REOPENED \(body) gives=\(gives) wrong=\(model.bench.count(.wrong)) unseen=\(model.bench.count(.unseen)) earlier=\(earlier)")
+            }
+
             static func run() {
                 play()
+                reopen("Date", gives: "38")
+                reopen("Date", gives: "39")
+                reopen("input", gives: "38")
                 installs()
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
                 var log = ScriptLog(), model = model(log, [.success(answer())])
