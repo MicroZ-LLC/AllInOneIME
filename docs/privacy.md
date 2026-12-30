@@ -106,8 +106,8 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
   - Where it's turned on, the switch says what goes and where. The switch is in Settings → Typing, in the input menu and in the menu bar panel. Kept are only its last 20 suggestions, in memory, and its counts (no text) in the input method's own preferences. In a chat app whose messages go along, a suggestion is kept only when you press Esc on it, so that it doesn't come back.
   - Autocomplete never runs during secure input, in a password field it can tell (without Accessibility a few aren't told: Troubleshoot says so) or in the apps it never runs in (terminals, password managers, remote desktops).
   - To stop the messages only, turn off "@ reads the window in front and the Chrome page" (then @ does not read the window either). To stop it in one app, turn on No AI for that app. To stop all of it, turn off Autocomplete. While Autocomplete is off, nothing is sent in any app, also not in one that an earlier version set to always.
-- Plugins (Settings → Commands): the list is fetched from `plugins.allinoneime.com` when you click
-  Browse Library…, Refresh Library or Retry there (what you search for isn't sent), and an installed plugin's files when you click Install or Update; nothing else is asked for.
+- Plugins (Settings → Commands): the list is fetched from `plugins.allinoneime.com` when you open that page, and
+  when you click Browse Library…, Refresh Library or Retry there (nothing you typed is sent, nor which plugins you have), and an installed plugin's files when you click Install or Update; nothing else is asked for.
   The demo of a plugin that isn't installed sends nothing. What you type to try an installed plugin goes where the command
   itself would send it, as you typed it: to the websites named there, only when you press ⏎; to your AI provider for an AI plugin, only after you
   agree; nowhere for a plugin that uses no network or a link. It isn't kept.

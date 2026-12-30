@@ -90,7 +90,11 @@ extension SettingsModel {
         return libraryEntries == nil ? tr("浏览插件库…", "Browse Library…") : tr("刷新插件库", "Refresh Library")
     }
 
-    func refreshLibrary() {
+    func loadLibrary() {
+        if libraryEntries == nil, libraryError == nil { refreshLibrary(tellsFailure: false) }
+    }
+
+    func refreshLibrary(tellsFailure: Bool = true) {
         guard persists, !libraryBusy else { return }
         libraryBusy = true
         libraryError = nil
@@ -101,7 +105,7 @@ extension SettingsModel {
                 self?.libraryEntries = entries
                 await self?.readLibraryStatus()
             case let .failure(error):
-                self?.libraryError = error.message
+                if tellsFailure { self?.libraryError = error.message }
             }
             self?.libraryBusy = false
         }

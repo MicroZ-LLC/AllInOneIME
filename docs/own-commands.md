@@ -246,7 +246,7 @@ keys, and it is at the top of the page, with where it sends your text, its versi
   folder goes to the Trash. A plugin that didn't load can be removed too. **Settings** has its preferences and the switches of its suggestions.
 
 The search field finds every command there, by name, `@name` and what they
-do. The library is fetched only when you click Browse Library…, Refresh Library or Retry; the installed plugins work without it. A
+do. The library's list is fetched when you open the page, once while the app runs; Refresh Library fetches it again, and if it can't be reached, Browse Library… does. The installed plugins work without it. A
 plugin that isn't loaded has a warning mark, and choosing it says why.
 
 `@imessage` is offered there too, as a part of the app: nothing is downloaded, it works offline, and **Install** and
