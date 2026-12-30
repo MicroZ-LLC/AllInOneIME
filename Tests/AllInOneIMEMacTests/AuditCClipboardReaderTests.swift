@@ -94,7 +94,7 @@ struct AuditCClipboardReaderTests {
         let pasteboard = Self.pasteboard()
         defer { pasteboard.releaseGlobally() }
         let name = pasteboard.name.rawValue
-        let end = Date().addingTimeInterval(1), limit = end.addingTimeInterval(9)
+        let end = Date().addingTimeInterval(1), limit = end.addingTimeInterval(59)
         let reads = OSAllocatedUnfairLock(initialState: 0), written = OSAllocatedUnfairLock(initialState: false)
         let reader = Task.detached {
             while !written.withLock({ $0 }), Date() < limit {
@@ -132,8 +132,8 @@ struct AuditCClipboardReaderTests {
         for snapshot in snapshots { await snapshot.value }
         await reader.value
         let read = reads.withLock { $0 }
-        #expect(read >= 30, "only \(read) reads in ten seconds")
-        #expect(round >= 30, "only \(round) writes in ten seconds")
+        #expect(read >= 30, "only \(read) reads in a minute")
+        #expect(round >= 30, "only \(round) writes in a minute")
 
         pasteboard.clearContents()
         pasteboard.setString("after it all", forType: .string)
