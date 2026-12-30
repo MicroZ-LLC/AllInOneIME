@@ -38,12 +38,11 @@ enum LarkSuggestionChild {
     }
 
     static let program = #"""
-    import AllInOneIMECore
+    @testable import AllInOneIMECore
     import AllInOneIMEMac
     import AppKit
     import InputMethodKit
     import ObjectiveC
-    import os
 
     enum Times {
         nonisolated(unsafe) static var ahead: TimeInterval = 0
@@ -169,8 +168,6 @@ enum LarkSuggestionChild {
             return known.isUnsettled(app) ? "not known yet" : known.isBrandedChromium(app) ? "like Chrome, under its own name" : "another build"
         }
 
-        static var routeAsked = OSAllocatedUnfairLock(initialState: false)
-
         static func controller(in app: String, typed text: String = "", _ second: LarkSuggestion.Second = .french) -> AllInOneIMEInputController {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
             (settings, store) = (Config.default, AutocompleteStore())
@@ -180,12 +177,7 @@ enum LarkSuggestionChild {
             settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
             var services = made.services
             services.loadSettings = { settings }
-            let asked = OSAllocatedUnfairLock(initialState: false)
-            routeAsked = asked
-            services.converter = AutocompleteStubCloud.converter {
-                asked.withLock { $0 = true }
-                return settings
-            }
+            services.converter = AutocompleteStubCloud.converter { settings }
             (services.autocomplete, services.suggestions) = (store, SuggestionsServices())
             let parse = services.parseReminder
             services.parseReminder = { text in
@@ -244,7 +236,7 @@ enum LarkSuggestionChild {
         static func play(_ round: LarkSuggestion.Round, in app: String, keysFrom question: Int = 0) -> LarkSuggestion.Played {
             Times.session += 100
             var controller = controller(in: app, round.second)
-            guard pump(10, until: { routeAsked.withLock { $0 } }) else { fail("which model answers was not asked within 10 s in \(app)") }
+            guard pump(10, until: { controller.session.autocomplete.fastRoute != nil }) else { fail("which model answers was not known within 10 s in \(app)") }
             pump(0.1)
             guard !isAnythingShown else { fail("before anything was typed in \(app): \(look())") }
             (sent, reminders, wasAfterTheText, Questions.keysCame, Questions.placeIsTold, VoiceOver.announced) = ([], 0, false, 0, true, 0)
