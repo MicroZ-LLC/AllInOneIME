@@ -36,9 +36,9 @@ struct ScriptRow: Identifiable, Equatable {
         return ScriptCheck(typed: typed, wanted: wanted)
     }
 
-    var untried: ScriptCheck? {
-        guard wanted == nil, !refuses, let earlier, shown == .waiting || shown == .running else { return nil }
-        return ScriptCheck(typed: typed, wanted: earlier)
+    var unconfirmed: ScriptCheck? {
+        guard wanted == nil, !refuses, !isBlank, let earlier else { return nil }
+        return ScriptCheck(typed: typed, wanted: result ?? earlier)
     }
 
     var verdict: Verdict {
@@ -66,7 +66,8 @@ final class ScriptBench: ObservableObject {
     var runsAsYouType: Bool { draft?.hosts.isEmpty == true }
     var needsReturn: Bool { draft?.hosts.isEmpty == false }
     var canAdd: Bool { rows.count < ScriptCheck.most }
-    var held: [ScriptCheck] { rows.compactMap { $0.check ?? $0.untried } }
+    var held: [ScriptCheck] { rows.compactMap { $0.check ?? ($0.result == nil ? $0.unconfirmed : nil) } }
+    var toKeep: [ScriptCheck] { rows.compactMap { $0.check ?? $0.unconfirmed } }
     var toFix: [ScriptCheck] { rows.filter { $0.verdict != .right }.compactMap(\.check) }
     var wrong: [ScriptCheck] { rows.filter { $0.verdict == .wrong }.compactMap(\.check) }
 

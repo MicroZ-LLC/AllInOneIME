@@ -227,7 +227,7 @@ struct ScriptCheckRow: View {
 
     private func mark(_ symbol: String, _ name: String, isOn: Bool, _ ink: Color = .quietText, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: isOn ? symbol + ".fill" : symbol).foregroundStyle(isOn ? ink : Color.quietText)
+            Image(systemName: isOn ? symbol + ".fill" : symbol).foregroundStyle(isOn ? ink : Color.quietText).accessibilityLabel(name)
         }
         .buttonStyle(.plain).help(name).accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -47,7 +47,7 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     }
 
     private var idea: ScriptIdea {
-        var held = bench.held
+        var held = bench.toKeep
         let example = held.firstIndex { !$0.isRefusal }.map { held.remove(at: $0) } ?? bench.shownExample
         return ScriptIdea(wish: wish, typed: example?.typed ?? typed, wanted: example?.wanted ?? wanted, checks: held.isEmpty ? nil : held)
     }
@@ -225,8 +225,10 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         do {
             let result = try await maker.trial(draft, typed).result
             return result.isEmpty ? .refused(tr("没有结果", "No result", key: "pluginLibrary.noResult")) : .result(result)
+        } catch let CommandRunner.RunError.failed(_, message) where !message.isEmpty {
+            return .refused(message)
         } catch {
-            return .refused(PluginStageModel.failure(error).message)
+            return .refused(UIText.describe(error))
         }
     }
 

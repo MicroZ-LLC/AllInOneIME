@@ -47,7 +47,7 @@ struct ScriptMakerPageTests {
 
     @Test func whatIsInstalledAfterAChangeKeepsWhatItGivesNow() throws {
         let lines = try lines()
-        #expect(lines.contains("KEEPS typed=a wanted=NEW A checks="), "\(lines)")
+        #expect(lines.contains("KEEPS typed=a wanted=NEW A checks=b>"), "\(lines)")
     }
 
     @Test func aRefusalCanBeTheRightAnswer() throws {
@@ -189,6 +189,7 @@ struct ScriptMakerPageTests {
 
             static func installs() {
                 install({ draft, input in (draft.source.contains("return 2") ? "NEW " : "") + input.uppercased() }) { model in
+                    if let last = model.bench.rows.last?.id { model.bench.markRight(last) }
                     model.change = "Put NEW in front"
                     model.ask()
                     SettingsOffMainChild.pump(0.5)
