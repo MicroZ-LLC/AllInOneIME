@@ -38885,6 +38885,53 @@
         }
       }
     },
+    "This can take a few minutes; you can do something else." : {
+      "comment" : "可能要几分钟，可以先做别的。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das kann einige Minuten dauern; du kannst inzwischen etwas anderes tun."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede tardar unos minutos; mientras tanto puedes hacer otra cosa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela peut prendre quelques minutes ; vous pouvez faire autre chose."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数分かかることがあります。その間ほかの作業ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "몇 분 걸릴 수 있습니다. 그동안 다른 일을 하셔도 됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso pode levar alguns minutos; enquanto isso, faça outra coisa."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能要幾分鐘，可以先做別的。"
+          }
+        }
+      }
+    },
     "This command uses the network: press Return to try what you typed." : {
       "comment" : "这个命令要联网：打好后按回车才会试。",
       "localizations" : {

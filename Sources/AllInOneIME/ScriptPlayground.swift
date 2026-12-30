@@ -74,6 +74,7 @@ struct ScriptRequests: View {
                     Button(ScriptMakerSheet.changeIt) { maker.ask() }.disabled(!maker.canAsk || maker.isBusy)
                 }
             }
+            if case .working = maker.phase { ScriptNote(tr("可能要几分钟，可以先做别的。", "This can take a few minutes; you can do something else.")) }
             if maker.cannotWrite == nil {
                 ScriptNote(tr("这句话、定下的例子和脚本会发给 \(service)。", "This, the examples you marked and the script go to \(service)."))
             }

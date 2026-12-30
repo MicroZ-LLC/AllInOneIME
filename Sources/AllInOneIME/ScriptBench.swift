@@ -125,7 +125,7 @@ final class ScriptBench: ObservableObject {
     }
 
     func want(_ wanted: String, in id: UUID) {
-        guard let index = index(id) else { return }
+        guard let index = index(id), rows[index].wanted.map({ $0 != wanted }) ?? !wanted.isEmpty else { return }
         (rows[index].wanted, rows[index].refuses) = (wanted, false)
     }
 

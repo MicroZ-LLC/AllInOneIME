@@ -123,8 +123,12 @@ struct ChangeScriptButton: View {
     @State private var made: MadeScripts.Made?
 
     var body: some View {
-        Group { if let made { Button(tr("改一改…", "Change…")) { change(made) } } }
-            .task(id: plugin) { made = await Self.read(plugin) }
+        ZStack {
+            Color.clear.frame(width: 0, height: 0)
+            if let made { Button(tr("改一改…", "Change…")) { change(made) } }
+        }
+        .fixedSize()
+        .task(id: plugin) { made = await Self.read(plugin) }
     }
 
     private nonisolated static func read(_ plugin: InstalledPlugin) async -> MadeScripts.Made? { MadeScripts().made(plugin) }
