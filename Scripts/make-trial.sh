@@ -1,7 +1,9 @@
 #!/bin/bash
 # The pinyin hint's trial app, with names no other trial uses. It sits beside the installed AllInOneIME and shares nothing with it: an identity, folders and a keychain
 # service of its own, no updates, and no clean-up of other identities. It rewrites the sources of THROWAWAY clones:
-#   Scripts/make-trial.sh <this repository's clone> <the core's clone>
+#   Scripts/make-trial.sh <this repository's clone> <the core's clone> [--scripted-test]
+# --scripted-test: for a script's own typing on a test Mac, without the Accessibility permission. A field whose kind can't
+# be told then counts as no password field (secure input still blocks it). Never for a build a person types with.
 # then `swift package edit allinoneime-core --path <the core's clone>` and `make app` in the first one.
 set -euo pipefail
 app=$(cd "$1" && pwd) core=$(cd "$2" && pwd)
@@ -32,6 +34,11 @@ rewrite 'if finish.waitsForInputSource {' 'if false {' "$app/Sources/AllInOneIME
 rewrite '"CFBundleName" = "AllInOneIME"' '"CFBundleName" = "AllInOneIME 拼音提示试用"' "$app/Resources"
 rewrite '"CFBundleDisplayName" = "AllInOneIME"' '"CFBundleDisplayName" = "AllInOneIME 拼音提示试用"' "$app/Resources"
 rewrite 'inputmethod.AllInOneIME" = "AllInOneIME"' 'inputmethod.AllInOneIME" = "AllInOneIME 拼音提示试用"' "$app/Resources"
+
+if [ "${3:-}" = --scripted-test ]; then
+  rewrite '{ FocusedField.isSecure(in: $0) }' '{ FocusedField.isSecure(in: $0) ?? false }' "$app/Sources/AllInOneIME"
+  rewrite '"AllInOneIME 拼音提示试用"' '"AllInOneIME 拼音提示自测"' "$app/Resources"
+fi
 
 left=$(grep -rnE --include='*.swift' --include='*.plist' 'com\.allinoneime\.|\.config/allinoneime([^-]|$)|(Application Support|Logs|Caches)/AllInOneIME([^ ]|$)' "${all[@]}" || true)
 [ -z "$left" ] || { echo "make-trial: these still name the real app:" >&2; echo "$left" >&2; exit 1; }
