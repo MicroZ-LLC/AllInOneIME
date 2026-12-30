@@ -13,6 +13,8 @@ extension SessionServices {
         try await CurrencyRatesStore.fromExchangeRateAPI()
     }
 
+    private static let sharedResultCounts = ResultCountStore(defaults: UserDefaultsStore())
+
     static let englishWordsWriter = EnglishWords.Writer { url in
         guard let read = LiveConfig.read(url) else { return }
         DispatchQueue.main.async { LiveConfig.take(read) }
@@ -85,6 +87,7 @@ extension SessionServices {
         services.loadOpenHistory = { OpenHistoryStore.history }
         services.recordOpen = { OpenHistoryStore.record($0) }
         services.weekStats = WeekStatsShared.store.stats
+        services.resultCounts = sharedResultCounts
         services.loadRecentHandles = { RecentRecipients.handles }
         services.saveRecentHandles = { RecentRecipients.handles = $0 }
         services.secureInputActive = { SecureInput.isOn }
