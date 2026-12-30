@@ -157,17 +157,34 @@ until you turn it off (`autocomplete` in the config).
 
 ### Answers in violet (new)
 
-With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same gray, and takes
-the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked, nothing is
-sent, and no network is needed. It runs in the same places as Autocomplete, only at the end of the line.
+With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same violet, and takes
+the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked and nothing
+you typed is sent. Two things come from the network: the exchange rates, and, if you signed in before this
+version, your email, asked once of AllInOneIME Cloud. It runs in the same places as Autocomplete, only at the
+end of the line.
 
-| You type | Gray text |
+| You type | Violet text |
 |---|---|
 | `3+5=` | `8`. A sum answers only after `=`. In apps with the Mac's own text field (TextEdit, Notes, Mail) macOS answers it, so the input method doesn't. |
 | `下周三`, `in 3 days` | The date |
 | `3pm PST`, `美西时间下午3点` | The time where you are |
 | `5 miles`, `5英里` | Metric: `8 km` |
 | `1766448000` | The date and time of a Unix timestamp |
+| `300 EUR`, `300美元`, `3万日元` | The amount in the currency of the Mac's region (nothing when it is that one already). `300 USD to TWD`, `300美元换成日元` name another. `$100` and `100元` give nothing |
+| `my email is`, `我的邮箱是`, `我的邮箱` | The email you signed in to AllInOneIME with |
+| `link:`, `链接：`, `网址：`, `看这里：` | The link you copied last, from clipboard history, for 30 minutes |
+| `15% of 230`, `30% off 200`, `2300 的 15%`, `399 打八折` | The result |
+| `480 split 3 ways`, `480 三个人分` | What each one pays |
+| `9am to 5pm`, `9:30 到 11:15` | How long that is |
+| `days until Christmas`, `离春节还有`, `离6月1日还有` | The days left |
+| `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
+
+- Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
+- No answer rather than a doubtful one: an amount right after another number gives nothing (`12/29 300 USD`), nor does a
+  time where only the end says pm and the start could be either (`1:00-3:00pm`; write `1pm-3pm`).
+- **Rates** are by [ExchangeRate-API](https://www.exchangerate-api.com). The table is downloaded when you type an amount
+  with a currency, once a day at most (after a failure, again after an hour at the earliest), and is kept on this Mac. A table older than seven days is not used. Bank and card
+  rates differ.
 
 Ten answers of one kind in a row not taken in an app stop that kind there. Turn Autocomplete off and on to start over.
 
