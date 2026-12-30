@@ -46,7 +46,7 @@ With full pinyin or Shuangpin, a sentence model helps when you type a whole sent
 
 The model is by amzxyz (Wanxiang Pinyin). The author says it learned from Wikipedia and text on the internet. It works on your Mac and sends nothing. To get a newer one, click **Remove…** and download it again.
 
-If there is no such row, the download is closed for now. A model you already have keeps working.
+If there is no such row, check that you are online. If you are, the download is closed for now. A model you already have keeps working.
 
 ## Forgot to switch to Chinese?
 

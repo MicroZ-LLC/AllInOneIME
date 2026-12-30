@@ -44,7 +44,8 @@ struct SentenceModelRow: View {
     private let pack = LanguagePack.chineseSentences
 
     var body: some View {
-        if SentenceModel.showsRow(typing: model.config.typedPinyin, installed: packs.isInstalled(pack), offered: packs.offersSentenceModel) {
+        if isDownloading || SentenceModel.showsRow(
+            typing: model.config.typedPinyin, installed: packs.isInstalled(pack), offered: packs.offersSentenceModel) {
             row
                 .task(id: "\(packs.isInstalled(pack)) \(model.config.typedPinyin.rawValue)") {
                     let (user, scheme) = (RimeDirectories.user, model.config.typedPinyin)
@@ -56,6 +57,11 @@ struct SentenceModelRow: View {
                     Button(tr("取消", "Cancel"), role: .cancel) {}
                 }
         }
+    }
+
+    private var isDownloading: Bool {
+        if case .downloading = packs.state(pack) { return true }
+        return false
     }
 
     @ViewBuilder private var row: some View {
