@@ -24,7 +24,7 @@ struct SettingsAllKeptAcceptanceTests {
         Kept("clipboardHistory", "common", "Clipboard history", "剪贴板历史"),
         Kept("inputLanguages", "inputs", "Input languages", "输入语言"),
         Kept("switchKey", "inputs", "Switch input language", "切换输入语言"),
-        Kept("translateAsYouType", "inputs", "Translate as You Type (hold Shift 1 second)", "边打边译（长按 Shift 1 秒）"),
+        Kept("translateAsYouType", "inputs", "Translate as You Type (hold Shift 2 seconds)", "边打边译（长按 Shift 2 秒）"),
         Kept("keyHints", "candidates", "Show key hints", "显示按键提示"),
         Kept("pinyinScheme", "language", "Chinese typing", "中文输入方式"),
         Kept("chineseCharacters", "language", "Characters", "字形"),
