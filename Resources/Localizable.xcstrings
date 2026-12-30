@@ -3215,7 +3215,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@ de « %1$@ » sera désactivé, comme dans Réglages Système → Clavier → Raccourcis clavier, et %3$@ ouvrira les commandes à la place. Choisir une autre touche magique le réactive."
+            "value" : "%2$@ de « %1$@ » sera désactivé, comme dans Réglages Système → Clavier → Raccourcis clavier, et %3$@ ouvrira les commandes à la place. Choisir une autre touche magique le réactive."
           }
         },
         "ja" : {
@@ -20383,7 +20383,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les plug-ins de la bibliothèque sont vérifiés et signés ; la bibliothèque n’est récupérée que lorsque vous cliquez sur « Parcourir la bibliothèque… » ou « Actualiser la bibliothèque » (%@)."
+            "value" : "Les plug-ins de la bibliothèque sont vérifiés et signés ; la bibliothèque n’est récupérée que lorsque vous cliquez sur « Parcourir la bibliothèque… » ou « Actualiser la bibliothèque » (%@)."
           }
         },
         "ja" : {
@@ -20806,7 +20806,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS change aussi de source d’entrée avec fn. Dans Réglages Système → Clavier, choisissez « Ne rien faire »."
+            "value" : "macOS change aussi de source d’entrée avec fn. Dans Réglages Système → Clavier, choisissez « Ne rien faire »."
           }
         },
         "ja" : {
@@ -25224,7 +25224,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
           }
         },
         "ja" : {
@@ -33033,7 +33033,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien n’est envoyé avant."
+            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien n’est envoyé avant."
           }
         },
         "ja" : {
