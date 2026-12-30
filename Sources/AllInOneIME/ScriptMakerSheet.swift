@@ -15,7 +15,7 @@ struct ScriptMakerSheet: View {
             Text(maker.editing.map { tr("改 \(trigger)\($0.draft.name)", "Change \(trigger)\($0.draft.name)") } ?? AddCommand.title)
                 .font(.headline)
             content
-            if let problem = maker.problem { ErrorLine(problem).textSelection(.enabled) }
+            if let problem = maker.cannotWrite ?? maker.problem { ErrorLine(problem).textSelection(.enabled) }
             Spacer(minLength: 0)
             buttons
         }
@@ -42,8 +42,10 @@ struct ScriptMakerSheet: View {
                 field(tr("我会打", "I type"), text: $maker.typed, prompt: tr("周三下午3点", "wed 3pm"), lines: 1...3)
                 field(tr("想得到", "I get"), text: $maker.wanted, prompt: "2027-01-06 15:00", lines: 1...3)
             }
-            note(tr("这几句会发给 \(service) 来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
-                    "These go to \(service) to write the script. Once written, it runs on this Mac without AI."))
+            if maker.cannotWrite == nil {
+                note(tr("这几句会发给 \(service) 来写脚本。写好后在这台 Mac 上运行，不再用 AI。",
+                        "These go to \(service) to write the script. Once written, it runs on this Mac without AI."))
+            }
         }
     }
 
@@ -52,8 +54,10 @@ struct ScriptMakerSheet: View {
     private var changeForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             changeField
-            note(tr("这句话、原来的例子和脚本会发给 \(service)。",
-                    "This, your first example and the script go to \(service)."))
+            if maker.cannotWrite == nil {
+                note(tr("这句话、原来的例子和脚本会发给 \(service)。",
+                        "This, your first example and the script go to \(service)."))
+            }
         }
     }
 

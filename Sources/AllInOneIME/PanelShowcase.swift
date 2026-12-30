@@ -168,7 +168,7 @@ enum SettingsPageImages {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
         if options.contains("plugin-library") { PluginLibraryImages.run(output: output, options: options) }
-        if options.contains("script-maker-live") { ScriptMakerLive.run(output: output, chinese: chinese, only: value("only")) }
+        if options.contains("script-maker-live") { ScriptMakerLive.run(output: output, chinese: chinese, only: value("only"), local: value("local")) }
         if options.contains("script-maker") { ScriptMakerImages.run(output: output, chinese: chinese, dark: dark) }
         if options.contains("magickey-images") { MagicKeyImages.run(output: output, chinese: chinese, dark: dark, language: value("lang")) }
         if options.contains("sidebar-images") { SettingsSidebarImages.run(output: output, chinese: chinese, dark: dark) }

@@ -25,6 +25,11 @@ struct ScriptMakerPageTests {
         #expect(lines.contains("STOPPED asking=true problem=nil"), "\(lines)")
     }
 
+    @Test func anAIThatCannotWriteScriptsSaysSoBeforeAnythingIsTyped() throws {
+        let lines = try lines()
+        #expect(lines.contains("APPLE says=true canAsk=false asks=0"), "\(lines)")
+    }
+
     @Test func aFailedChangeKeepsTheVersionThatWorked() throws {
         let lines = try lines()
         #expect(lines.contains("CHANGE ready=true change=true problem=No email"), "\(lines)")
@@ -51,7 +56,7 @@ struct ScriptMakerPageTests {
                     + "```js\nfunction run(input) { return \(body); }\n```"
             }
 
-            static func model(_ log: ScriptLog, _ answers: [Result<String, ScriptMaker.Failure>], slow: Bool = false) -> ScriptMakerModel {
+            static func model(_ log: ScriptLog, _ answers: [Result<String, ScriptMaker.Failure>], slow: Bool = false, provider: Provider = .hosted) -> ScriptMakerModel {
                 let maker = ScriptMaker(ask: { _ in
                     if slow { try await Task.sleep(for: .seconds(30)) }
                     log.add("asks")
@@ -60,7 +65,7 @@ struct ScriptMakerPageTests {
                     log.add("runs")
                     return input.uppercased()
                 })
-                let model = ScriptMakerModel(provider: .hosted, maker: maker, taken: []) { draft, _, _ in
+                let model = ScriptMakerModel(provider: provider, maker: maker, taken: []) { draft, _, _ in
                     log.add(Thread.isMainThread ? "main" : "installs")
                     return InstalledPlugin(manifest: draft.manifest, directory: URL(fileURLWithPath: "/nonexistent"), isLocal: true)
                 }
@@ -95,6 +100,12 @@ struct ScriptMakerPageTests {
                 model.allow()
                 pump(0.5)
                 say("ALLOWED ready=\(ready(model) != nil) runs=\(log.count("runs"))")
+
+                log = ScriptLog()
+                model = Self.model(log, [.success(answer())], provider: .apple)
+                model.ask()
+                pump(0.2)
+                say("APPLE says=\(model.cannotWrite != nil) canAsk=\(model.canAsk) asks=\(log.count("asks"))")
 
                 model = Self.model(ScriptLog(), [.failure(.cannot("No email"))])
                 model.ask()

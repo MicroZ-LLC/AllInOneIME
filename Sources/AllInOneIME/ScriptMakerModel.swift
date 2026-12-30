@@ -39,8 +39,11 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     private var isChange: Bool { latest != nil }
     private var resting: Phase { lastReady.map(Phase.ready) ?? .asking }
 
+    var cannotWrite: String? { provider == .apple ? UIText.describe(ScriptMaker.Failure.onDeviceOnly) : nil }
+
     var canAsk: Bool {
-        isChange ? !change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : idea.problem != .empty
+        guard cannotWrite == nil else { return false }
+        return isChange ? !change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : idea.problem != .empty
     }
 
     var isWorking: Bool {

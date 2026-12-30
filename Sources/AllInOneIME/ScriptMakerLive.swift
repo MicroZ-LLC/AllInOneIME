@@ -20,13 +20,13 @@ enum ScriptMakerLive {
         Trip(name: "email", idea: ScriptIdea(wish: "帮我把这句话用邮件发给同事", typed: "明天开会", wanted: "已发送")),
     ]
 
-    static func run(output: URL, chinese: Bool, only: String?) -> Never {
+    static func run(output: URL, chinese: Bool, only: String?, local: String?) -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
         UIText.choice = chinese ? "zh" : "en"
         let plugins = output.appendingPathComponent("plugins", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: plugins, withIntermediateDirectories: true)
-            let config = try Config.load()
+            let config = try chosenConfig(local: local)
             print("provider: \(config.provider.displayName)")
             for trip in trips where only == nil || only == trip.name { walk(trip, config: config, plugins: plugins, output: output) }
         } catch {
@@ -36,10 +36,24 @@ enum ScriptMakerLive {
         exit(0)
     }
 
+    private static func chosenConfig(local: String?) throws -> Config {
+        guard let local else { return try Config.load() }
+        var config = Config.default
+        config.provider = .openai
+        config.openai = ProviderSettings(model: "claude", baseURL: local)
+        config.timeoutSeconds = 120
+        return config
+    }
+
+    private static func maker(_ config: Config) -> ScriptMaker {
+        guard config.openai.model == "claude" else { return .live(config: config) }
+        return .live(config: config, loadKey: { _, _ in "local" })
+    }
+
     private static func walk(_ trip: Trip, config: Config, plugins: URL, output: URL) {
         print("== \(trip.name): \(trip.idea.wish) | \(trip.idea.typed) -> \(trip.idea.wanted)")
         let scripts = MadeScripts(directory: plugins)
-        let model = ScriptMakerModel(provider: config.provider, maker: .live(config: config), taken: []) { draft, idea, _ in
+        let model = ScriptMakerModel(provider: config.provider, maker: maker(config), taken: []) { draft, idea, _ in
             try scripts.install(draft, idea: idea)
         }
         (model.wish, model.typed, model.wanted) = (trip.idea.wish, trip.idea.typed, trip.idea.wanted)
