@@ -9090,53 +9090,6 @@
         }
       }
     },
-    "Change…" : {
-      "comment" : "改一改…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ändern…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "변경…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alterar…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改一改…"
-          }
-        }
-      }
-    },
     "Change %@%@" : {
       "comment" : "改 %@%@",
       "localizations" : {
@@ -9368,6 +9321,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更改：%@"
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "comment" : "改一改…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改一改…"
           }
         }
       }
@@ -14807,6 +14807,100 @@
         }
       }
     },
+    "e.g. Add “Beijing time” at the end" : {
+      "comment" : "比如：后面加上「北京时间」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Am Ende „Pekinger Zeit“ anfügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej., añadir «hora de Pekín» al final"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ex. Ajouter « heure de Pékin » à la fin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：最後に「北京時間」を付ける"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예: 끝에 ‘베이징 시간’ 붙이기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex.: Adicionar “horário de Pequim” no final"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比如：後面加上「北京時間」"
+          }
+        }
+      }
+    },
+    "e.g. Turn a casual time into a proper meeting time" : {
+      "comment" : "比如：把口语时间写成正式的会议时间",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Eine lockere Zeitangabe in einen richtigen Termin umwandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej., convertir una hora informal en una hora de reunión completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ex. Transformer une heure familière en horaire de réunion complet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：くだけた日時をきちんとした会議日時にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예: 편하게 쓴 시간을 정식 회의 시간으로 바꾸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex.: Transformar um horário informal em horário de reunião completo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比如：把口語時間寫成正式的會議時間"
+          }
+        }
+      }
+    },
     "Each @question starts a new conversation. Start Over begins one now; the old one stays in %@'s history, as “%@”." : {
       "comment" : "每个 @question 都开一个新对话。「重新开始」现在就换一个；旧的还在 %@ 的历史里，名字是「%@」。",
       "localizations" : {
@@ -14991,100 +15085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每個腳本是一個 @ 指令，名字取自檔名（weekly-report.sh → @weeklyreport），寫法見 docs/extensions.md。"
-          }
-        }
-      }
-    },
-    "e.g. Add “Beijing time” at the end" : {
-      "comment" : "比如：后面加上「北京时间」",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "z. B. Am Ende „Pekinger Zeit“ anfügen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "p. ej., añadir «hora de Pekín» al final"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "p. ex. Ajouter « heure de Pékin » à la fin"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例：最後に「北京時間」を付ける"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예: 끝에 ‘베이징 시간’ 붙이기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ex.: Adicionar “horário de Pequim” no final"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如：後面加上「北京時間」"
-          }
-        }
-      }
-    },
-    "e.g. Turn a casual time into a proper meeting time" : {
-      "comment" : "比如：把口语时间写成正式的会议时间",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "z. B. Eine lockere Zeitangabe in einen richtigen Termin umwandeln"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "p. ej., convertir una hora informal en una hora de reunión completa"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "p. ex. Transformer une heure familière en horaire de réunion complet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例：くだけた日時をきちんとした会議日時にする"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예: 편하게 쓴 시간을 정식 회의 시간으로 바꾸기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ex.: Transformar um horário informal em horário de reunião completo"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如：把口語時間寫成正式的會議時間"
           }
         }
       }
@@ -40248,53 +40248,6 @@
         }
       }
     },
-    "Try It" : {
-      "comment" : "验证",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausprobieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essayer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "試す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시험해 보기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "驗證"
-          }
-        }
-      }
-    },
     "Try it" : {
       "comment" : "试一试",
       "localizations" : {
@@ -40338,6 +40291,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試一試"
+          }
+        }
+      }
+    },
+    "Try It" : {
+      "comment" : "验证",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausprobieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험해 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驗證"
           }
         }
       }
