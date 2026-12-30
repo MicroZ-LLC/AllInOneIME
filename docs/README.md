@@ -22,7 +22,7 @@ Every detail of each feature. To learn how to use one, start with the [user guid
 | [Writing a script extension](extensions.md) | The protocol: what a script gets and what it prints. |
 | [How plugins are planned](plugins.md) | Built-in commands, plugins and your own, and how a plugin is made. |
 | [Input and translation](input.md) | Type English, Chinese, French, Korean and Hindi, and choose what `@translate` translates into. |
-| [Translate as You Type](input.md#translate-as-you-type) | Hold Shift for 1 second, and what you type is translated as you type it (a prototype). |
+| [Translate as You Type](input.md#translate-as-you-type) | Hold Shift for 2 seconds, and what you type is translated as you type it (a prototype). |
 | [Autocomplete](input.md#autocomplete-beta-new) | The rest of the sentence shows in gray after the caret, and Tab puts it in (beta). |
 | [Suggestions and Code](input.md#suggestions-and-code-new) | Rows from plugins, and from the language you code in, as you type. |
 | [Clipboard history](input.md#clipboard-history-new) | ⌃V shows the text and images you copied lately and puts in the one you choose. |
