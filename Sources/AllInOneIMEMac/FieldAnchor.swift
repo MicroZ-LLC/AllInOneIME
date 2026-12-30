@@ -16,14 +16,7 @@ public enum FieldAnchor {
     public static func place(in client: IMKTextInput, app: String?, selection: Range<Int>?, memory: inout PanelAnchor.Memory,
                              lastByApp: inout [String: CGRect], screens: [CGRect], pointer: () -> CGPoint,
                              accessibility: (_ page: Bool) -> PanelAnchor.Accessibility?) -> Placed {
-        var told = Self.told(client, selection: selection)
-        let caret = caretAnchor(client)
-        let edges = caret == nil
-        if !PanelAnchor.trusted(told, screens: screens, window: memory.window, page: memory.page, edges: edges),
-           let caret,
-           PanelAnchor.trusted(caret, screens: screens, window: memory.window, page: memory.page, edges: false) {
-            told = caret
-        }
+        let (told, edges) = Self.asked(client, selection: selection, screens: screens, memory: memory)
         let needsPage = memory.page == nil
         var placement = memory.place(told, screens: screens, edges: edges) { accessibility(needsPage) }
         var dropped: CGRect?
@@ -41,6 +34,18 @@ public enum FieldAnchor {
         var placed = Placed(told: told, placement: placement)
         placed.dropped = dropped
         return placed
+    }
+
+    @MainActor
+    private static func asked(_ client: IMKTextInput, selection: Range<Int>?, screens: [CGRect],
+                              memory: PanelAnchor.Memory) -> (rect: CGRect, edges: Bool) {
+        func trusted(_ rect: CGRect, edges: Bool) -> Bool {
+            PanelAnchor.trusted(rect, screens: screens, window: memory.window, page: memory.page, edges: edges)
+        }
+        let told = Self.told(client, selection: selection)
+        if trusted(told, edges: true) { return (told, true) }
+        guard let caret = caretAnchor(client) else { return (told, true) }
+        return (!trusted(told, edges: false) && trusted(caret, edges: false) ? caret : told, false)
     }
 
     @MainActor
