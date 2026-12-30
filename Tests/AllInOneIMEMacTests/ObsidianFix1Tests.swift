@@ -16,8 +16,8 @@ struct ObsidianFix1Tests {
 
     @Test func anAwakeTreeThatTellsNoElementIsNotWaitedFor() throws {
         let report = try Self.run("awake-no-element")
-        let settled = Double(report["settled"] ?? "") ?? 9
-        #expect(settled < 0.3, "the selection read waited \(settled) s: \(report)")
+        let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
+        #expect(report["settled"] == "true" && reads < 6, "the selection read asked the app \(reads) times: \(report)")
         #expect(report["manualSets"] == "1", "\(report)")
     }
 
@@ -260,11 +260,13 @@ extension Obs {
 
     static func awakeNoElement() {
         selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
-        pump(0.3)
-        let start = ProcessInfo.processInfo.systemUptime
+        pump(arrivalLimit) { calls().contains { $0.count == 5 && $0[0] == "set" && $0[2] == "AXManualAccessibility" } }
+        pump(FocusedField.wakeTime + 0.1)
+        let focusReads = { calls().filter { $0.count == 5 && $0[0] == "copy" && $0[2] == "AXFocusedUIElement" }.count }
+        let before = focusReads()
         trigger()
-        pump(3) { !controller.composer.selectionPending }
-        say("settled", String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start))
+        say("settled", pump(arrivalLimit) { !controller.composer.selectionPending })
+        say("focusReadsAfterTheKey", focusReads() - before)
         sayCalls()
         controller.chromiumApp = { $0 == electron || $0 == weChat }
         say("wakesElectron", controller.wakesTree(electron))
