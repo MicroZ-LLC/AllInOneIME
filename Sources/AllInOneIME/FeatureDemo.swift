@@ -45,7 +45,7 @@ enum FeatureDemo: String, CaseIterable {
         case .voice: return tr("按住 fn 说话，松开成字", "Hold fn and talk; let go, and it's text")
         case .clipboard: return tr("找回之前复制的内容", "Bring back something you copied earlier")
         case .hideSensitive: return tr("先遮住邮箱、电话、卡号，再发给 AI", "Emails, phone and card numbers are covered before the AI sees them")
-        case .translate: return tr("按住 Shift 1 秒，打的字就译好上屏", "Hold Shift for a second, and what you type goes in translated")
+        case .translate: return tr("按住 Shift 2 秒，打的字就译好上屏", "Hold Shift for 2 seconds, and what you type goes in translated")
         }
     }
 

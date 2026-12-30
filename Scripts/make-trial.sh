@@ -15,23 +15,23 @@ rewrite() {  # WHAT TO FOLDER...
 }
 
 all=("$app/Sources" "$app/Resources" "$core/Sources")
-rewrite 'com.allinoneime.' 'com.allinoneimereselect.' "${all[@]}"
-rewrite '.config/allinoneime' '.config/allinoneime-reselect' "${all[@]}"
-rewrite 'Application Support/AllInOneIME' 'Application Support/AllInOneIME Reselect' "$app/Sources" "$core/Sources"
-rewrite 'appendingPathComponent("AllInOneIME/usage.json")' 'appendingPathComponent("AllInOneIME Reselect/usage.json")' "$app/Sources"
-rewrite 'Library/Logs/AllInOneIME' 'Library/Logs/AllInOneIME Reselect' "$app/Sources" "$core/Sources"
-rewrite 'Library/Caches/AllInOneIME' 'Library/Caches/AllInOneIME Reselect' "$core/Sources"
-rewrite '"AllInOneIME API key"' '"AllInOneIME Reselect API key"' "$core/Sources"
-rewrite '"AllInOneIME replaced API key"' '"AllInOneIME Reselect replaced API key"' "$core/Sources"
-rewrite '"AllInOneIME week stats"' '"AllInOneIME Reselect week stats"' "$app/Sources"
-rewrite 'folderName = "AllInOneIME"' 'folderName = "AllInOneIME Reselect"' "$core/Sources"
-rewrite 'installedInputMethodName = "AllInOneIME Input.app"' 'installedInputMethodName = "AllInOneIME Reselect.app"' "$core/Sources"
+rewrite 'com.allinoneime.' 'com.allinoneimetrial.' "${all[@]}"
+rewrite '.config/allinoneime' '.config/allinoneime-trial' "${all[@]}"
+rewrite 'Application Support/AllInOneIME' 'Application Support/AllInOneIME Trial' "$app/Sources" "$core/Sources"
+rewrite 'appendingPathComponent("AllInOneIME/usage.json")' 'appendingPathComponent("AllInOneIME Trial/usage.json")' "$app/Sources"
+rewrite 'Library/Logs/AllInOneIME' 'Library/Logs/AllInOneIME Trial' "$app/Sources" "$core/Sources"
+rewrite 'Library/Caches/AllInOneIME' 'Library/Caches/AllInOneIME Trial' "$core/Sources"
+rewrite '"AllInOneIME API key"' '"AllInOneIME Trial API key"' "$core/Sources"
+rewrite '"AllInOneIME replaced API key"' '"AllInOneIME Trial replaced API key"' "$core/Sources"
+rewrite '"AllInOneIME week stats"' '"AllInOneIME Trial week stats"' "$app/Sources"
+rewrite 'folderName = "AllInOneIME"' 'folderName = "AllInOneIME Trial"' "$core/Sources"
+rewrite 'installedInputMethodName = "AllInOneIME Input.app"' 'installedInputMethodName = "AllInOneIME Trial.app"' "$core/Sources"
 rewrite 'var checksInBackground = true' 'var checksInBackground = false' "$app/Sources"
 rewrite 'if UpdateLocations.runningIsInstalled {' 'if false {' "$app/Sources/AllInOneIME"
 rewrite 'if finish.waitsForInputSource {' 'if false {' "$app/Sources/AllInOneIME"
-rewrite '"CFBundleName" = "AllInOneIME"' '"CFBundleName" = "AllInOneIME 重选试用"' "$app/Resources"
-rewrite '"CFBundleDisplayName" = "AllInOneIME"' '"CFBundleDisplayName" = "AllInOneIME 重选试用"' "$app/Resources"
-rewrite 'inputmethod.AllInOneIME" = "AllInOneIME"' 'inputmethod.AllInOneIME" = "AllInOneIME 重选试用"' "$app/Resources"
+rewrite '"CFBundleName" = "AllInOneIME"' '"CFBundleName" = "AllInOneIME 试用"' "$app/Resources"
+rewrite '"CFBundleDisplayName" = "AllInOneIME"' '"CFBundleDisplayName" = "AllInOneIME 试用"' "$app/Resources"
+rewrite 'inputmethod.AllInOneIME" = "AllInOneIME"' 'inputmethod.AllInOneIME" = "AllInOneIME 试用"' "$app/Resources"
 
 left=$(grep -rnE --include='*.swift' --include='*.plist' 'com\.allinoneime\.|\.config/allinoneime([^-]|$)|(Application Support|Logs|Caches)/AllInOneIME([^ ]|$)' "${all[@]}" || true)
 [ -z "$left" ] || { echo "make-trial: these still name the real app:" >&2; echo "$left" >&2; exit 1; }

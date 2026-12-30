@@ -310,13 +310,13 @@ enum FastKeysLeftToTheAppHarness {
             var seen = Set<String>(), tries = 0
             for _ in 0..<8 where tries < (pace > 100 ? 1 : 3) {
                 guard let result = wordTypedOnce(keys, every: Double(pace) / 1_000, handedOverAfter: delay, engine) else { continue }
-                seen.insert(result)
-                tries += 1
+                seen.insert(result.text)
+                if result.leftToTheApp { tries += 1 }
             }
-            return tries == 0 ? "the machine was too slow" : seen.sorted().joined(separator: " or ")
+            return tries == 0 ? "the second letter was never left to the app while the first was marked, or the machine was too slow" : seen.sorted().joined(separator: " or ")
         }
 
-        static func wordTypedOnce(_ keys: [Typed], every pace: TimeInterval, handedOverAfter delay: TimeInterval, _ engine: KeyOrderEngine) -> String? {
+        static func wordTypedOnce(_ keys: [Typed], every pace: TimeInterval, handedOverAfter delay: TimeInterval, _ engine: KeyOrderEngine) -> (text: String, leftToTheApp: Bool)? {
             let controller = OffMain.controller!
             engine.clearComposition()
             log.clear()
@@ -333,13 +333,12 @@ enum FastKeysLeftToTheAppHarness {
                 if MainQueueAsk.asked.wait(timeout: .now() + 0.3) == .success { log.add("asked") }
                 Thread.sleep(forTimeInterval: 0.04)
             }
-            guard !keptAtTap(keys[0].characters, keys[0].code) else { return "the first letter was kept at the tap" }
+            guard !keptAtTap(keys[0].characters, keys[0].code) else { return ("the first letter was kept at the tap", true) }
             comeFromTheApp(keys[0].characters, UInt16(keys[0].code))
-            guard OffMain.pump(8, until: { log.count("done") > 0 && log.count("sent") == log.count("came") }) else { return "keys are missing" }
+            guard OffMain.pump(8, until: { log.count("done") > 0 && log.count("sent") == log.count("came") }) else { return ("keys are missing", true) }
             OffMain.pump(0.05)
             guard log.count("late") == 0 else { return nil }
-            guard log.count("asked") == 1, log.count("left") == 1 else { return "the second letter was not left to the app while the first was marked" }
-            return "\(engine.rawInput)|\(page.document)"
+            return ("\(engine.rawInput)|\(page.document)", log.count("asked") == 1 && log.count("left") == 1)
         }
 
         nonisolated static func pressInBatches(_ keys: [Typed], every pace: TimeInterval, handedOverAfter delay: TimeInterval) {

@@ -11,8 +11,10 @@ struct AuditCFileFollowerTests {
     }
 
     static func write(_ text: String, to url: URL, modified date: Date) throws {
-        try Data(text.utf8).write(to: url)
-        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        let whole = url.appendingPathExtension("new")
+        try Data(text.utf8).write(to: whole)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: whole.path)
+        guard rename(whole.path, url.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 
     static let modified = Date(timeIntervalSince1970: 1_800_000_000)

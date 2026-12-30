@@ -77,7 +77,20 @@ enum SidebarChild {
 
         var width: CGFloat { split?.arrangedSubviews.first?.frame.width ?? -1 }
 
+        var standsAtItsWidth: Bool { sidebar.isFull != (width.rounded() == SettingsSidebarModel.compactWidth) }
+
+        func settle(within limit: TimeInterval = 5) {
+            let deadline = Date().addingTimeInterval(limit)
+            var last = width, still = 0
+            while Date() < deadline, !standsAtItsWidth || still < 3 {
+                pump(0.05)
+                still = width == last ? still + 1 : 0
+                last = width
+            }
+        }
+
         func measure(_ step: String) {
+            settle()
             emit("\(step).width", "\(width.rounded())")
             emit("\(step).window", "\(window.frame.width)x\(window.frame.height)")
             emit("\(step).look", sidebar.isFull ? "full" : "compact")

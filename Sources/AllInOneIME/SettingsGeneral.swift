@@ -51,10 +51,10 @@ extension SettingsView {
                              "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
     }
 
-    var versionSection: some View {
+    @ViewBuilder var versionSection: some View {
         BlockSection {
             VStack(spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                VersionIcon()
                 Text("AllInOneIME").font(.title2).bold()
                 if let version = Self.version {
                     Text(tr("版本 \(version)", "Version \(version)")).foregroundStyle(.secondary).textSelection(.enabled)
@@ -72,6 +72,7 @@ extension SettingsView {
                 Spacer()
             }
         }
+        TrialsSection(model: model)
     }
 
     private static var links: [(title: String, address: String)] {

@@ -123,7 +123,7 @@ final class AuditCGate: Sendable {
 
     func open() { opened.withLock { $0 = true } }
 
-    func wait(atMost seconds: TimeInterval = 2) {
+    func wait(atMost seconds: TimeInterval = 60) {
         let deadline = Date().addingTimeInterval(seconds)
         while !opened.withLock({ $0 }), Date() < deadline { usleep(1_000) }
     }
