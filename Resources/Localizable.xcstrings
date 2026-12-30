@@ -10753,7 +10753,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez sur « Ajouter une commande… » dans Commandes et dites ce que vous voulez : l’IA écrit une petite commande."
+            "value" : "Cliquez sur « Ajouter une commande… » dans Commandes et dites ce que vous voulez : l’IA écrit une petite commande."
           }
         },
         "ja" : {
@@ -18732,7 +18732,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C’était « %@ ». Est-ce correct ?"
+            "value" : "C’était « %@ ». Est-ce correct ?"
           }
         },
         "ja" : {
@@ -39138,7 +39138,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cela peut prendre quelques minutes ; vous pouvez faire autre chose."
+            "value" : "Cela peut prendre quelques minutes ; vous pouvez faire autre chose."
           }
         },
         "ja" : {
@@ -39185,7 +39185,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette commande utilise le réseau : appuyez sur Retour pour essayer votre saisie."
+            "value" : "Cette commande utilise le réseau : appuyez sur Retour pour essayer votre saisie."
           }
         },
         "ja" : {
