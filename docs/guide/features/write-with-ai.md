@@ -31,6 +31,9 @@ It first names the sites it connects to. Click **Allow and Try It** only if you 
 3. Each version runs all your inputs again, and asks you to look again at the results that changed.
 4. To go back to an earlier version, click it on the left.
 
+When the command can't read an input, it says why. Click ✓ if that is right. If it took an input it should not, click ✗ and
+check **Refuse It**.
+
 Click **Show Code** to read the script. A command that uses the network tries an input when you press Return.
 
 ## Change it later

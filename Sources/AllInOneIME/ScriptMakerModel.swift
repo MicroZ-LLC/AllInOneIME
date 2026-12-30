@@ -47,9 +47,9 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     }
 
     private var idea: ScriptIdea {
-        let held = bench.held
-        guard let first = held.first else { return ScriptIdea(wish: wish, typed: typed, wanted: wanted) }
-        return ScriptIdea(wish: wish, typed: first.typed, wanted: first.wanted, checks: held.count > 1 ? Array(held.dropFirst()) : nil)
+        var held = bench.held
+        let example = held.firstIndex { !$0.isRefusal }.map { held.remove(at: $0) } ?? bench.shownExample
+        return ScriptIdea(wish: wish, typed: example?.typed ?? typed, wanted: example?.wanted ?? wanted, checks: held.isEmpty ? nil : held)
     }
 
     private var lastReady: ScriptMaker.Ready? { versions.indices.contains(chosen) ? versions[chosen].ready : nil }
@@ -69,6 +69,13 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     var canInstall: Bool {
         guard case .ready = phase else { return false }
         return editing.map { $0.draft != latest || $0.idea != idea } ?? true
+    }
+
+    var asksAgain: Bool { !allowed.isEmpty }
+
+    var isBusy: Bool {
+        if case .network = phase { return true }
+        return isWorking
     }
 
     var isWorking: Bool {
@@ -190,7 +197,8 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         phase = .ready(ready)
         guard isFirst else { return bench.use(ready.draft) }
         let example = ScriptRow(typed: ready.example.typed, wanted: wanted, shown: .result(ready.example.result))
-        bench.fill([example] + ready.others.map { ScriptRow(typed: $0.typed, shown: .result($0.result)) }, draft: ready.draft)
+        let others = ready.others.map { ScriptRow(typed: $0.typed, shown: .result($0.result)) }
+        bench.fill([example] + others + ready.refused.map { ScriptRow(typed: $0.typed, shown: .refused($0.result)) }, draft: ready.draft)
     }
 
     private func reopen(_ made: MadeScripts.Made) {
@@ -199,7 +207,7 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         versions = [Version(ready: ready, said: made.idea.wish)]
         phase = .ready(ready)
         let checks = [ScriptCheck(typed: made.idea.typed, wanted: made.idea.wanted)] + (made.idea.checks ?? [])
-        bench.fill(checks.map { ScriptRow(typed: $0.typed, wanted: $0.wanted) }, draft: made.draft)
+        bench.fill(checks.map { ScriptRow(typed: $0.typed, wanted: $0.isRefusal ? nil : $0.wanted, refuses: $0.isRefusal) }, draft: made.draft)
     }
 
     private func failed(_ error: Error) {

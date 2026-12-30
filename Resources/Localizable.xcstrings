@@ -29531,6 +29531,53 @@
         }
       }
     },
+    "Refuse It" : {
+      "comment" : "不该认",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ablehnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受け付けない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거부해야 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recusar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不該認"
+          }
+        }
+      }
+    },
     "Registering the input method and deploying the dictionaries…" : {
       "comment" : "正在注册输入法、部署词库…",
       "localizations" : {
@@ -36625,6 +36672,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址和螢幕上看得到的內容也一起帶上，不讀密碼框；需要「輔助使用」權限。"
+          }
+        }
+      }
+    },
+    "The AI changed the sites it uses, so this asks again." : {
+      "comment" : "AI 换了要连的网站，所以再问一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI nutzt jetzt andere Websites, deshalb diese erneute Frage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA ha cambiado los sitios que usa, por eso se pregunta otra vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA a changé les sites utilisés, d’où cette nouvelle question."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI が接続先のサイトを変えたため、もう一度確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 연결할 사이트를 바꿔서 다시 묻습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA mudou os sites que usa, por isso a nova pergunta."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 換了要連的網站，所以再問一次。"
           }
         }
       }

@@ -15,21 +15,18 @@ struct ScriptMakerSheet: View {
                 .font(.headline)
             content
             if let problem = maker.cannotWrite ?? maker.problem { ErrorLine(problem).textSelection(.enabled) }
-            Spacer(minLength: 0)
             buttons
         }
         .padding(20)
-        .frame(width: 760)
-        .frame(minHeight: 460)
+        .frame(width: 760, height: 560)
         .onAppear { maker.opened() }
         .onDisappear { maker.closed() }
     }
 
     @ViewBuilder private var content: some View {
         switch maker.phase {
-        case .asking: form.frame(width: 440).frame(maxWidth: .infinity, minHeight: 340)
-        case let .network(draft): network(draft)
-        case .working, .ready, .installing: ScriptPlayground(maker: maker, trigger: trigger, service: service)
+        case .asking: form.frame(width: 440).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .working, .network, .ready, .installing: ScriptPlayground(maker: maker, trigger: trigger, service: service)
         }
     }
 
@@ -57,16 +54,6 @@ struct ScriptMakerSheet: View {
         case .writing: tr("AI 正在写…", "The AI is writing…")
         case .trying: tr("用你的例子试…", "Trying your example…")
         case .fixing: tr("还不对，AI 正在改…", "Not right yet, the AI is fixing it…")
-        }
-    }
-
-    private func network(_ draft: ScriptDraft) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(tr("这个脚本要连：", "This script connects to:"), systemImage: "network").font(.body.weight(.medium))
-            ForEach(draft.hosts, id: \.self) { Text($0).font(.body.monospaced()).textSelection(.enabled).padding(.leading, 26) }
-            ScriptNote(tr("只能连这些网站，你在命令后面打的内容可能会发给它们。允许之前，它不会联网，也不会运行。",
-                    "It can reach only these sites, and what you type after the command may be sent to them. Until you allow it, it neither connects nor runs."))
-            ScriptCode(draft: draft)
         }
     }
 

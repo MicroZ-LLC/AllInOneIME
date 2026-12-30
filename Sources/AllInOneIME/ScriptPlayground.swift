@@ -13,10 +13,14 @@ struct ScriptPlayground: View {
             HStack(alignment: .top, spacing: 16) {
                 ScriptRequests(maker: maker, service: service).frame(width: 270)
                 Divider()
-                ScriptChecks(maker: maker, bench: maker.bench)
+                if case let .network(draft) = maker.phase {
+                    ScriptNetwork(draft: draft, asksAgain: maker.asksAgain)
+                } else {
+                    ScriptChecks(maker: maker, bench: maker.bench)
+                }
             }
-            .frame(height: 340)
-            if let draft = maker.latest { ScriptCode(draft: draft) }
+            .frame(maxHeight: .infinity)
+            if let draft = maker.latest, maker.phase == .ready(maker.versions[maker.chosen].ready) { ScriptCode(draft: draft) }
         }
     }
 
@@ -53,12 +57,12 @@ struct ScriptRequests: View {
                     if maker.versions.isEmpty { Text(maker.wish).lineLimit(6).frame(maxWidth: .infinity, alignment: .leading).padding(8) }
                 }
             }
-            .disabled(maker.isWorking)
+            .disabled(maker.isBusy)
             if !maker.versions.isEmpty {
                 ScriptField(title: tr("想改哪里，直接说", "Say what to change"), text: $maker.change,
                             prompt: tr("比如：后面加上「北京时间」", "e.g. Add “Beijing time” at the end"), lines: 2...4)
                     .onSubmit { maker.ask() }
-                    .disabled(maker.isWorking)
+                    .disabled(maker.isBusy)
             }
             HStack {
                 if case let .working(step) = maker.phase {
@@ -67,7 +71,7 @@ struct ScriptRequests: View {
                 }
                 Spacer(minLength: 0)
                 if !maker.versions.isEmpty {
-                    Button(ScriptMakerSheet.changeIt) { maker.ask() }.disabled(!maker.canAsk || maker.isWorking)
+                    Button(ScriptMakerSheet.changeIt) { maker.ask() }.disabled(!maker.canAsk || maker.isBusy)
                 }
             }
             if maker.cannotWrite == nil {
@@ -141,6 +145,27 @@ struct ScriptChecks: View {
     }
 }
 
+struct ScriptNetwork: View {
+    let draft: ScriptDraft
+    let asksAgain: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(tr("这个脚本要连：", "This script connects to:"), systemImage: "network").font(.body.weight(.medium))
+                ForEach(draft.hosts, id: \.self) { Text($0).font(.body.monospaced()).textSelection(.enabled).padding(.leading, 26) }
+                if asksAgain {
+                    ScriptNote(tr("AI 换了要连的网站，所以再问一次。", "The AI changed the sites it uses, so this asks again."))
+                }
+                ScriptNote(tr("只能连这些网站，你在命令后面打的内容可能会发给它们。允许之前，它不会联网，也不会运行。",
+                              "It can reach only these sites, and what you type after the command may be sent to them. Until you allow it, it neither connects nor runs."))
+                ScriptCode(draft: draft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct ScriptCheckRow: View {
     @ObservedObject var bench: ScriptBench
     let row: ScriptRow
@@ -153,7 +178,7 @@ struct ScriptCheckRow: View {
                 shown.frame(maxWidth: .infinity, alignment: .leading)
                 marks
             }
-            if row.wanted != nil, row.verdict != .right, row.shown != .running { expected }
+            if row.wanted != nil || row.refuses, row.verdict != .right, row.shown != .running { expected }
             if let earlier = row.earlier, row.result != nil { ScriptNote(tr("之前是「\(earlier)」，这样对吗？", "It was “\(earlier)”. Is this right?")) }
         }
         .padding(8)
@@ -161,9 +186,10 @@ struct ScriptCheckRow: View {
     }
 
     private var input: some View {
-        TextField(tr("我会打", "I type"), text: Binding(get: { row.typed }, set: { bench.type($0, in: row.id) }), prompt: Text(tr("我会打", "I type")))
+        TextField(tr("我会打", "I type"), text: Binding(get: { row.typed }, set: { bench.type($0, in: row.id) }), prompt: Text(tr("我会打", "I type")), axis: .vertical)
+            .lineLimit(1...3)
             .onSubmit { bench.submit(row.id) }
-            .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 150)
+            .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 180)
     }
 
     @ViewBuilder private var shown: some View {
@@ -180,20 +206,23 @@ struct ScriptCheckRow: View {
             Text(tr("应该是", "Should be")).font(.subheadline).foregroundStyle(Color.quietText)
             TextField(tr("应该是", "Should be"), text: Binding(get: { row.wanted ?? "" }, set: { bench.want($0, in: row.id) }), axis: .vertical)
                 .lineLimit(1...3).textFieldStyle(.roundedBorder).labelsHidden()
+            Toggle(tr("不该认", "Refuse It"), isOn: Binding(get: { row.refuses }, set: { $0 ? bench.wantRefusal(row.id) : bench.markWrong(row.id) }))
+                .toggleStyle(.checkbox).font(.subheadline)
         }
     }
 
     private var marks: some View {
         HStack(spacing: 6) {
-            mark("checkmark.circle", tr("对", "Right"), isOn: row.verdict == .right) { bench.markRight(row.id) }.disabled(row.result == nil)
-            mark("xmark.circle", tr("不对", "Wrong"), isOn: row.verdict == .wrong) { bench.markWrong(row.id) }.disabled(row.isBlank)
+            mark("checkmark.circle", tr("对", "Right"), isOn: row.verdict == .right, Color.doneText) { bench.markRight(row.id) }
+                .disabled(row.result == nil && row.refusal == nil)
+            mark("xmark.circle", tr("不对", "Wrong"), isOn: row.verdict == .wrong, Color.errorText) { bench.markWrong(row.id) }.disabled(row.isBlank)
             mark("minus.circle", tr("删掉这行", "Remove This Row"), isOn: false) { bench.remove(row.id) }
         }
     }
 
-    private func mark(_ symbol: String, _ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    private func mark(_ symbol: String, _ name: String, isOn: Bool, _ ink: Color = .quietText, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: isOn ? symbol + ".fill" : symbol).foregroundStyle(isOn ? Color.accentColor : Color.quietText)
+            Image(systemName: isOn ? symbol + ".fill" : symbol).foregroundStyle(isOn ? ink : Color.quietText)
         }
         .buttonStyle(.plain).help(name).accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -14,6 +14,7 @@ struct ScriptRow: Identifiable, Equatable {
     let id = UUID()
     var typed = ""
     var wanted: String?
+    var refuses = false
     var earlier: String?
     var shown = Shown.waiting
 
@@ -24,17 +25,23 @@ struct ScriptRow: Identifiable, Equatable {
 
     var isBlank: Bool { typed.allSatisfy(\.isWhitespace) }
 
+    var refusal: String? {
+        if case let .refused(reason) = shown { return reason }
+        return nil
+    }
+
     var check: ScriptCheck? {
+        if refuses, !isBlank { return .refusal(of: typed) }
         guard let wanted, !isBlank, !wanted.allSatisfy(\.isWhitespace) else { return nil }
         return ScriptCheck(typed: typed, wanted: wanted)
     }
 
     var verdict: Verdict {
-        guard wanted != nil else { return .unseen }
+        guard wanted != nil || refuses else { return .unseen }
         guard let check else { return .wrong }
         switch shown {
         case .waiting, .running: return .unseen
-        case .refused: return .wrong
+        case .refused: return refuses ? .right : .wrong
         case let .result(result): return check.holds(result) ? .right : .wrong
         }
     }
@@ -57,6 +64,10 @@ final class ScriptBench: ObservableObject {
     var held: [ScriptCheck] { rows.compactMap(\.check) }
     var toFix: [ScriptCheck] { rows.filter { $0.verdict != .right }.compactMap(\.check) }
     var wrong: [ScriptCheck] { rows.filter { $0.verdict == .wrong }.compactMap(\.check) }
+
+    var shownExample: ScriptCheck? {
+        rows.lazy.compactMap { row in row.result.map { ScriptCheck(typed: row.typed, wanted: $0) } }.first
+    }
 
     func count(_ verdict: ScriptRow.Verdict) -> Int { rows.filter { !$0.isBlank && $0.verdict == verdict }.count }
 
@@ -82,7 +93,7 @@ final class ScriptBench: ObservableObject {
 
     func type(_ typed: String, in id: UUID) {
         guard let index = index(id), rows[index].typed != typed else { return }
-        (rows[index].typed, rows[index].wanted, rows[index].earlier) = (typed, nil, nil)
+        (rows[index].typed, rows[index].wanted, rows[index].earlier, rows[index].refuses) = (typed, nil, nil, false)
         if runsAsYouType { return run(id, after: 0.2) }
         tasks[id]?.cancel()
         rows[index].shown = .waiting
@@ -94,22 +105,27 @@ final class ScriptBench: ObservableObject {
     }
 
     func markRight(_ id: UUID) {
-        guard let index = index(id), let result = rows[index].result else { return }
-        (rows[index].wanted, rows[index].earlier) = (result, nil)
+        guard let index = index(id), rows[index].result != nil || rows[index].refusal != nil else { return }
+        (rows[index].wanted, rows[index].earlier, rows[index].refuses) = (rows[index].result, nil, rows[index].refusal != nil)
+    }
+
+    func wantRefusal(_ id: UUID) {
+        guard let index = index(id) else { return }
+        (rows[index].wanted, rows[index].earlier, rows[index].refuses) = (nil, nil, true)
     }
 
     func markWrong(_ id: UUID) {
-        guard let index = index(id), rows[index].verdict != .wrong else { return }
-        (rows[index].wanted, rows[index].earlier) = ("", nil)
+        guard let index = index(id), rows[index].verdict != .wrong || rows[index].refuses else { return }
+        (rows[index].wanted, rows[index].earlier, rows[index].refuses) = ("", nil, false)
     }
 
     func want(_ wanted: String, in id: UUID) {
         guard let index = index(id) else { return }
-        rows[index].wanted = wanted
+        (rows[index].wanted, rows[index].refuses) = (wanted, false)
     }
 
     func setAsideRight() {
-        for index in rows.indices where rows[index].verdict == .right {
+        for index in rows.indices where rows[index].verdict == .right && !rows[index].refuses {
             (rows[index].earlier, rows[index].wanted) = (rows[index].wanted, nil)
         }
     }

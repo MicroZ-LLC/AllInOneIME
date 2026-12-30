@@ -45,6 +45,17 @@ struct ScriptMakerPageTests {
         #expect(lines.contains("UNDONE right=2 earlier="), "\(lines)")
     }
 
+    @Test func whatIsInstalledAfterAChangeKeepsWhatItGivesNow() throws {
+        let lines = try lines()
+        #expect(lines.contains("KEEPS typed=a wanted=NEW A checks="), "\(lines)")
+    }
+
+    @Test func aRefusalCanBeTheRightAnswer() throws {
+        let lines = try lines()
+        #expect(lines.contains("REFUSAL right=2 unseen=0"), "\(lines)")
+        #expect(lines.contains("KEEPS typed=a wanted=A checks=no>"), "\(lines)")
+    }
+
     @Test func aFailedChangeKeepsTheVersionThatWorked() throws {
         let lines = try lines()
         #expect(lines.contains("CHANGE ready=true change=true problem=No email"), "\(lines)")
@@ -149,8 +160,44 @@ struct ScriptMakerPageTests {
                 }
             }
 
+            static func install(_ gives: @escaping @Sendable (ScriptDraft, String) throws -> String, tries: String = "b",
+                                _ steps: (ScriptMakerModel) -> Void) {
+                let log = ScriptLog()
+                let maker = ScriptMaker(ask: { _ in
+                    log.add("asks")
+                    return answer().replacingOccurrences(of: "return input", with: "return \(log.count("asks")) + input")
+                        .replacingOccurrences(of: "[\"b\"]", with: "[\"\(tries)\"]")
+                }, run: gives)
+                let model = ScriptMakerModel(provider: .hosted, maker: maker, taken: []) { draft, idea, _ in
+                    print("KEEPS typed=\(idea.typed) wanted=\(idea.wanted) checks=\((idea.checks ?? []).map { $0.typed + ">" }.joined())")
+                    return InstalledPlugin(manifest: draft.manifest, directory: URL(fileURLWithPath: "/nonexistent"), isLocal: true)
+                }
+                (model.wish, model.typed, model.wanted) = ("Capitals", "a", "A")
+                model.ask()
+                SettingsOffMainChild.pump(0.5)
+                steps(model)
+                model.install { _ in }
+                SettingsOffMainChild.pump(0.3)
+            }
+
+            static func installs() {
+                install({ draft, input in (draft.source.contains("return 2") ? "NEW " : "") + input.uppercased() }) { model in
+                    model.change = "Put NEW in front"
+                    model.ask()
+                    SettingsOffMainChild.pump(0.5)
+                }
+                install({ _, input in
+                    if input == "no" { throw CommandRunner.RunError.failed(status: 1, message: "Type a letter") }
+                    return input.uppercased()
+                }, tries: "no") { model in
+                    if let last = model.bench.rows.last?.id { model.bench.markRight(last) }
+                    SettingsOffMainChild.say("REFUSAL right=\(model.bench.count(.right)) unseen=\(model.bench.count(.unseen))")
+                }
+            }
+
             static func run() {
                 play()
+                installs()
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
                 var log = ScriptLog(), model = model(log, [.success(answer())])
                 model.ask()
