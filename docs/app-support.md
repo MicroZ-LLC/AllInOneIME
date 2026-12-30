@@ -138,6 +138,9 @@ not used again. Settings → Privacy → Learned… lists it; Forget lets it try
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
 
+Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. The new
+kinds are not tested on screen yet.
+
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 
 Messages that go along with a request to AllInOneIME Cloud:
