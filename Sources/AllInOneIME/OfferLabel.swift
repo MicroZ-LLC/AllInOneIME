@@ -10,6 +10,7 @@ extension NSColor {
 struct OfferLabel {
     let text: String
     let lineHeight: CGFloat
+    var kind = SessionOffer.Kind.reminder
 
     private static var ink: NSColor { .labelColor.withAlphaComponent(0.72) }
     private static let gap: CGFloat = 10
@@ -24,8 +25,15 @@ struct OfferLabel {
         [.font: NSFont.systemFont(ofSize: max(pointSize * 0.75, 9), weight: .medium), .foregroundColor: Self.ink]
     }
 
-    private var bell: NSImage? {
-        NSImage(systemSymbolName: "bell", accessibilityDescription: nil)?
+    private var symbol: String {
+        switch kind {
+        case .reminder: "bell"
+        case .chinese: "character.bubble"
+        }
+    }
+
+    private var icon: NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular).applying(.init(paletteColors: [Self.ink])))
     }
 
@@ -35,7 +43,7 @@ struct OfferLabel {
         return NSSize(width: ceil(label.width) + 8, height: ceil(label.height) + 2)
     }
 
-    var chrome: CGFloat { Self.gap + 2 * Self.inset + ceil(bell?.size.width ?? 0) + 2 * Self.spacing + keySize.width }
+    var chrome: CGFloat { Self.gap + 2 * Self.inset + ceil(icon?.size.width ?? 0) + 2 * Self.spacing + keySize.width }
     var minimumTextWidth: CGFloat { min(ceil(textSize.width), Self.shortestText) }
     var size: NSSize { NSSize(width: ceil(textSize.width) + chrome, height: ceil(max(textSize.height, keySize.height)) + 6) }
 
@@ -48,9 +56,9 @@ struct OfferLabel {
         NSColor.separatorColor.setStroke()
         shape.stroke()
         var x = chip.minX + Self.inset
-        if let bell {
-            bell.draw(in: NSRect(x: x, y: chip.midY - bell.size.height / 2, width: bell.size.width, height: bell.size.height))
-            x += ceil(bell.size.width) + Self.spacing
+        if let icon {
+            icon.draw(in: NSRect(x: x, y: chip.midY - icon.size.height / 2, width: icon.size.width, height: icon.size.height))
+            x += ceil(icon.size.width) + Self.spacing
         }
         let key = NSRect(x: chip.maxX - Self.inset - keySize.width, y: chip.midY - keySize.height / 2, width: keySize.width, height: keySize.height)
         NSAttributedString(string: text, attributes: textAttributes)
@@ -70,7 +78,7 @@ struct OfferLabel {
 extension GhostOverlay {
     @discardableResult
     func show(_ offer: SessionOffer, at place: Place, field: NSRect? = nil) -> Bool {
-        let label = OfferLabel(text: offer.text, lineHeight: place.line.height)
+        let label = OfferLabel(text: offer.text, lineHeight: place.line.height, kind: offer.kind)
         let caret = NSRect(x: place.x, y: place.line.minY, width: 0, height: place.line.height)
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: caret.midY)) } ?? NSScreen.main
         guard let frame = GhostPlacement.frame(size: label.size, caret: caret, visible: screen?.visibleFrame, field: field,
