@@ -23,6 +23,7 @@ English | [中文](CHANGELOG.zh-CN.md)
 - Settings → Commands puts the commands you can remove (plugins, your own, `@translate`, `@improve`) apart from the
   built-in ones you can't. Point at one and a small red trash can shows at its corner; it asks before anything is
   removed, now for `@translate` and `@improve` too. A plugin that didn't load can be removed there as well.
+- The switches in Settings' smaller windows, such as **Add Command…**, are violet like every other, not the system's blue.
 
 ### Fixed
 
