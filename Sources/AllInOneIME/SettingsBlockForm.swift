@@ -55,7 +55,17 @@ struct BlockRowStyles: ViewModifier {
 
 struct SheetFormStyles: ViewModifier {
     func body(content: Content) -> some View {
-        content.formStyle(.grouped).labeledContentStyle(.automatic).toggleStyle(.settingsSwitch).environment(\.settingsBlocks, false)
+        content.formStyle(.grouped).labeledContentStyle(.automatic).toggleStyle(SheetSwitchStyle()).environment(\.settingsBlocks, false)
+    }
+}
+
+struct SheetSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            Toggle(configuration).labelsHidden().toggleStyle(.settingsSwitch)
+        } label: {
+            configuration.label
+        }
     }
 }
 
