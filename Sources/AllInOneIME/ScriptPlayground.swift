@@ -32,7 +32,11 @@ struct ScriptPlayground: View {
                     Text(trigger + draft.name).font(.body.weight(.semibold))
                     if let summary = draft.manifest.summary { Text(summary.text(chinese: UIText.chinese)).foregroundStyle(Color.quietText) }
                 }
-                StageFacts(symbol: draft.hosts.isEmpty ? "lock" : "network", left: Self.reach(draft.hosts), right: "")
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: draft.hosts.isEmpty ? "lock" : "network").frame(width: 16).accessibilityHidden(true)
+                    Text(Self.reach(draft.hosts))
+                }
+                .font(.subheadline).foregroundStyle(Color.quietText)
             }
         }
     }
