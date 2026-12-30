@@ -17,7 +17,7 @@ struct ObsidianFix1Tests {
     @Test func anAwakeTreeThatTellsNoElementIsNotWaitedFor() throws {
         let report = try Self.run("awake-no-element")
         let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
-        #expect(report["settled"] == "true" && reads < 6, "the selection read asked the app \(reads) times: \(report)")
+        #expect(report["settled"] == "true" && (1...5).contains(reads), "the selection read asked the app \(reads) times: \(report)")
         #expect(report["manualSets"] == "1", "\(report)")
     }
 
