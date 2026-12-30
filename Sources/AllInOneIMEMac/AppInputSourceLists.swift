@@ -18,8 +18,8 @@ public enum AppInputSourceLists {
 
     public static func removeThoseWithout(_ sourceID: String, in caches: URL) -> Cleanup {
         var cleanup = Cleanup()
-        for folder in folders(in: caches) {
-            let lists = contents(of: folder).filter { $0.lastPathComponent.hasPrefix(filePrefix) && isFile($0) }
+        for folder in entries(of: caches, .typeDirectory, failed: &cleanup.failed) {
+            let lists = entries(of: folder, .typeRegular, named: filePrefix, failed: &cleanup.failed)
             let read = lists.map { (list: $0, data: try? Data(contentsOf: $0)) }
             let unread = read.filter { $0.data == nil }.map(\.list)
             cleanup.failed += unread
@@ -32,15 +32,18 @@ public enum AppInputSourceLists {
         return cleanup
     }
 
-    private static func contents(of folder: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey])) ?? []
-    }
-
-    private static func folders(in caches: URL) -> [URL] {
-        contents(of: caches).filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-    }
-
-    private static func isFile(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+    private static func entries(of folder: URL, _ type: FileAttributeType, named prefix: String = "", failed: inout [URL]) -> [URL] {
+        let manager = FileManager.default
+        guard let names = try? manager.contentsOfDirectory(atPath: folder.path) else {
+            failed.append(folder)
+            return []
+        }
+        return names.filter { prefix.isEmpty || $0.hasPrefix(prefix) }.map { folder.appendingPathComponent($0) }.filter { entry in
+            guard let attributes = try? manager.attributesOfItem(atPath: entry.path) else {
+                failed.append(entry)
+                return false
+            }
+            return attributes[.type] as? FileAttributeType == type
+        }
     }
 }

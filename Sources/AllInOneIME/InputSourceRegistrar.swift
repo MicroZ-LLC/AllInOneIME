@@ -30,7 +30,7 @@ enum InputSourceRegistrar {
     private static func removeStaleLists(in caches: URL) {
         let cleanup = AppInputSourceLists.removeThoseWithout(sourceID, in: caches)
         let apps = Set(cleanup.removed.map { $0.deletingLastPathComponent() })
-        print("app lists:   \(apps.count) from before this input method removed, \(cleanup.failed.count) files not readable or removable")
+        print("app lists:   \(apps.count) from before this input method removed, \(cleanup.failed.count) not readable or removable")
     }
 
     static func source() -> TISInputSource? {
