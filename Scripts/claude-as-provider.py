@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
@@ -24,6 +25,7 @@ def prompt(messages):
 def answer(body):
     system = "\n\n".join(text(m["content"]) for m in body["messages"] if m["role"] == "system")
     messages = [m for m in body["messages"] if m["role"] != "system"]
+    started = time.time()
     with tempfile.TemporaryDirectory() as empty:
         done = subprocess.run(
             ["claude", "-p", "--model", MODEL, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
@@ -31,6 +33,7 @@ def answer(body):
             input=prompt(messages), capture_output=True, text=True, timeout=110, cwd=empty)
     if done.returncode != 0:
         raise RuntimeError((done.stderr or done.stdout).strip()[:300])
+    print("answered in %.1f s, %d turns in, %d characters out" % (time.time() - started, len(messages), len(done.stdout)), flush=True)
     return done.stdout.strip()
 
 
