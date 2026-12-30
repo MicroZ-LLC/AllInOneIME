@@ -104,7 +104,7 @@ extension SelfTest {
         func longPress(hint: String) -> (hinted: Bool, toggled: Bool) {
             let was = TranslateModeShared.state.isOn
             shift(true)
-            let hinted = pump(timeout: 0.9) { controller.notice == hint }
+            let hinted = pump(timeout: 1.6) { controller.notice == hint }
             let toggled = pump(timeout: 1.5) { TranslateModeShared.state.isOn != was }
             shift(false)
             return (hinted, toggled)
@@ -115,21 +115,21 @@ extension SelfTest {
         check(!controller.composer.commands.contains { $0.name == "mode" || $0.name == "exit" }, "no @mode or @exit (the interface in \(UIText.language))")
         shift(true)
         press(controller, client, "A", code: 0x00, flags: .shift)
-        _ = pump(timeout: 1.3) { false }
+        _ = pump(timeout: 2.4) { false }
         shift(false)
         check(!TranslateModeShared.state.isOn, "Shift held with a letter (a capital) doesn't turn it on")
         controller.commitComposition(client)
         controller.composer.setInputMode(.chinese)
         client.inserted.removeAll()
         shift(true)
-        let letGo = pump(timeout: 0.9) { controller.notice == onHint }
+        let letGo = pump(timeout: 1.6) { controller.notice == onHint }
         shift(false)
         check(letGo && controller.notice == nil, "Shift let go after the hint: the hint goes at once (\(controller.notice ?? "none"))")
         shift(true)
-        let capital = pump(timeout: 0.9) { controller.notice == onHint }
+        let capital = pump(timeout: 1.6) { controller.notice == onHint }
         press(controller, client, "A", code: 0x00, flags: .shift)
         check(capital && controller.notice != onHint, "…a letter typed then: the hint goes at once (\(controller.notice ?? "none"))")
-        _ = pump(timeout: 0.7) { TranslateModeShared.state.isOn }
+        _ = pump(timeout: 1.4) { TranslateModeShared.state.isOn }
         shift(false)
         check(!TranslateModeShared.state.isOn, "…and nothing turns on")
         controller.commitComposition(client)
@@ -137,15 +137,15 @@ extension SelfTest {
         client.inserted.removeAll()
 
         shift(true)
-        let hinted = pump(timeout: 0.9) { controller.notice == onHint }
-        check(hinted && !TranslateModeShared.state.isOn, "a long press of Shift: \(controller.notice ?? "no hint") at about 0.5 s")
+        let hinted = pump(timeout: 1.6) { controller.notice == onHint }
+        check(hinted && !TranslateModeShared.state.isOn, "a long press of Shift: \(controller.notice ?? "no hint") at about 1 s")
         let on = pump(timeout: 1.5) { TranslateModeShared.state.isOn }
         shift(false)
         check(on && controller.composer.translateMode?.target == .english
               && controller.notice == tr("边打边译 已开启：中文 → 英文 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → English · hold Shift again to turn off")
               && controller.composer.inputLanguage == .chinese && MenuBarIcon.shared.translating
               && controller.session.panelModel().rows.isEmpty,
-              "…at 1.0 s it's on (\(controller.notice ?? "-")), no chooser, the menu bar badge shown, the input language not switched")
+              "…at 2 s it's on (\(controller.notice ?? "-")), no chooser, the menu bar badge shown, the input language not switched")
         check(pump(timeout: 2.2) { controller.notice == nil }, "…its notice up about 1.5 s")
         tapShift(controller, client)
         check(controller.composer.inputLanguage == .english && TranslateModeShared.state.isOn, "a tap of Shift still switches the input language")
@@ -285,13 +285,13 @@ extension SelfTest {
         endNotice()
         draft("nihao")
         shift(true)
-        let holding = pump(timeout: 0.9) { controller.notice == offHint }
+        let holding = pump(timeout: 1.6) { controller.notice == offHint }
         AllInOneIMEInputController.otherAppActivated("com.apple.finder")
         check(holding && !TranslateModeShared.state.isOn && controller.composer.translateMode == nil && client.inserted.last == "你好"
               && controller.preedit.isEmpty && ["hidden", "none"].contains(chip()) && !MenuBarIcon.shared.translating
               && controller.notice == nil,
               "Finder active: off, the draft in as typed (\(client.inserted.last ?? "-")), no chip (\(chip())), no badge, no notice (\(controller.notice ?? "none"))")
-        let later = pump(timeout: 0.7) { TranslateModeShared.state.isOn }
+        let later = pump(timeout: 1.4) { TranslateModeShared.state.isOn }
         shift(false)
         check(!later, "…the press of Shift held then turns nothing on later")
         let (own, other) = (ProcessInfo.processInfo.processIdentifier, pid_t(1))

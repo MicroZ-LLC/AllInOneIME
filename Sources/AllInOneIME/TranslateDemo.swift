@@ -3,13 +3,13 @@ import AllInOneIMEMac
 import SwiftUI
 
 struct TranslateDemo: View {
-    nonisolated static let plays: TimeInterval = 6
-    nonisolated static let still: TimeInterval = 3.4
+    nonisolated static let plays: TimeInterval = 7
+    nonisolated static let still: TimeInterval = 4.4
     private static let shiftDown: TimeInterval = 0.6
     private static let modeOn = shiftDown + TranslateMode.ShiftHold.toggleAfter
-    private static let typing = (starts: TimeInterval(2), ends: TimeInterval(3.1))
-    private static let returnKey = (shows: TimeInterval(3.2), down: TimeInterval(3.7), up: TimeInterval(4))
-    private static let translated: TimeInterval = 4.7
+    private static let typing = (starts: TimeInterval(3), ends: TimeInterval(4.1))
+    private static let returnKey = (shows: TimeInterval(4.2), down: TimeInterval(4.7), up: TimeInterval(5))
+    private static let translated: TimeInterval = 5.7
 
     let time: TimeInterval
 
