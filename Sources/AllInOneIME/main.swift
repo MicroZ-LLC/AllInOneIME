@@ -342,18 +342,16 @@ if arguments.first == "--run-plugin" {
 }
 if arguments.first == InlineCode.javaScriptHostOption { exit(InlineCode.runJavaScriptHost()) }
 
-if arguments.first == "--version" {
+switch arguments.first {
+case "--version":
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? AppVersion.string)
     exit(0)
-}
-
-if arguments.first == "--keychain-probe" {
+case "--keychain-probe":
     exit(KeychainProbe.run(Array(arguments.dropFirst())))
-}
-
-switch arguments.first {
 case "--register":
     exit(register())
+case "--remove-stale-lists":
+    exit(InputSourceRegistrar.removeStaleLists(Array(arguments.dropFirst())))
 case "--disable":
     exit(disable())
 case "--status":

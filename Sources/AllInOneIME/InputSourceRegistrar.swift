@@ -10,7 +10,22 @@ enum InputSourceRegistrar {
     }
 
     static func register(bundleURL: URL = Bundle.main.bundleURL) -> OSStatus {
-        TISRegisterInputSource(bundleURL as CFURL)
+        if let caches = AppInputSourceLists.userCaches { removeStaleLists(in: caches) }
+        return TISRegisterInputSource(bundleURL as CFURL)
+    }
+
+    static func removeStaleLists(_ arguments: [String]) -> Int32 {
+        guard let folder = arguments.first, arguments.count == 1 else {
+            printError("--remove-stale-lists FOLDER")
+            return 2
+        }
+        removeStaleLists(in: URL(fileURLWithPath: folder, isDirectory: true))
+        return 0
+    }
+
+    private static func removeStaleLists(in caches: URL) {
+        let apps = Set(AppInputSourceLists.removeThoseWithout(sourceID, in: caches).map { $0.deletingLastPathComponent() })
+        print("app lists:   \(apps.count) from before this input method removed")
     }
 
     static func source() -> TISInputSource? {
