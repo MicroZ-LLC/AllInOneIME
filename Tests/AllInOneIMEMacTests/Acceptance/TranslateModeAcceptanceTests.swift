@@ -338,43 +338,43 @@ final class TMAccPress {
 
 @Suite("TranslateModeAcceptance: the long press of Shift")
 struct TranslateModeAcceptanceHoldTests {
-    @Test func hold_hintAtHalfASecondToggleAtOneSecond() {
-        #expect(TranslateMode.ShiftHold.hintAfter == 0.5)
-        #expect(TranslateMode.ShiftHold.toggleAfter == 1.0)
+    @Test func hold_hintAtOneSecondToggleAtTwoSeconds() {
+        #expect(TranslateMode.ShiftHold.hintAfter == 1.0)
+        #expect(TranslateMode.ShiftHold.toggleAfter == 2.0)
         let press = TMAccPress()
         #expect(press.down(at: 10), "Shift down alone arms a long press")
-        let due = press.polls([10.2, 10.45, 10.5, 10.7, 10.95, 11.0, 11.3, 12.5])
+        let due = press.polls([10.5, 10.95, 11.0, 11.5, 11.95, 12.0, 12.3, 14.0])
         #expect(due == [nil, nil, .hint, nil, nil, .toggle, nil, nil], "\(due)")
     }
 
     @Test func hold_theRightShiftWorksToo() {
         let press = TMAccPress()
         #expect(press.flags(VirtualKey.rightShift, .shift, at: 0))
-        #expect(press.polls([0.5, 1.0]) == [.hint, .toggle])
+        #expect(press.polls([1.0, 2.0]) == [.hint, .toggle])
     }
 
-    @Test func hold_releasedBeforeOneSecondTogglesNothing() {
+    @Test func hold_releasedBeforeTwoSecondsTogglesNothing() {
         let press = TMAccPress()
         #expect(press.down(at: 0))
-        #expect(press.polls([0.5]) == [.hint])
-        press.up(at: 0.9)
-        #expect(press.polls([1.0, 1.5, 3.0]) == [nil, nil, nil])
+        #expect(press.polls([1.0]) == [.hint])
+        press.up(at: 1.9)
+        #expect(press.polls([2.0, 2.5, 4.0]) == [nil, nil, nil])
         let early = TMAccPress()
         #expect(early.down(at: 5))
         early.up(at: 5.3)
-        #expect(early.polls([5.5, 6.0, 7.0]) == [nil, nil, nil])
+        #expect(early.polls([6.0, 7.0, 8.0]) == [nil, nil, nil])
     }
 
     @Test func hold_shiftWithALetterNeverToggles() {
         let press = TMAccPress()
         #expect(press.down(at: 0))
         press.key(at: 0.2)
-        #expect(press.polls([0.5, 1.0, 2.0]) == [nil, nil, nil])
+        #expect(press.polls([1.0, 2.0, 3.0]) == [nil, nil, nil])
         let late = TMAccPress()
         #expect(late.down(at: 4))
-        #expect(late.polls([4.5]) == [.hint])
-        late.key(at: 4.7)
-        #expect(late.polls([5.0, 6.0]) == [nil, nil])
+        #expect(late.polls([5.0]) == [.hint])
+        late.key(at: 5.4)
+        #expect(late.polls([6.0, 7.0]) == [nil, nil])
     }
 
     @Test func hold_shiftWithALetterTypesACapitalAndNeverToggles() {
@@ -385,9 +385,9 @@ struct TranslateModeAcceptanceHoldTests {
         press.key(at: 0.15)
         rig.key(tmShiftA)
         #expect(rig.inserted == ["A"], "Shift + a letter is a capital: \(rig.inserted)")
-        #expect(press.polls([0.5, 1.0, 1.6]) == [nil, nil, nil])
-        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.7))
-        press.up(at: 1.7)
+        #expect(press.polls([1.0, 2.0, 2.6]) == [nil, nil, nil])
+        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 2.7))
+        press.up(at: 2.7)
         #expect(rig.languageChanges.isEmpty)
     }
 
@@ -398,7 +398,7 @@ struct TranslateModeAcceptanceHoldTests {
             #expect(press.down(at: 0))
             press.flags(keyCode, [.shift, modifier], at: 0.2)
             press.flags(keyCode, .shift, at: 0.3)
-            #expect(press.polls([0.5, 1.0, 1.5]) == [nil, nil, nil], "\(modifier)")
+            #expect(press.polls([1.0, 2.0, 2.5]) == [nil, nil, nil], "\(modifier)")
         }
     }
 
@@ -406,7 +406,7 @@ struct TranslateModeAcceptanceHoldTests {
         for modifier in [KeyModifiers.command, .control, .option] {
             let press = TMAccPress()
             press.flags(VirtualKey.leftShift, [.shift, modifier], at: 0)
-            #expect(press.polls([0.5, 1.0]) == [nil, nil], "\(modifier)")
+            #expect(press.polls([1.0, 2.0]) == [nil, nil], "\(modifier)")
         }
     }
 
@@ -414,22 +414,22 @@ struct TranslateModeAcceptanceHoldTests {
         let press = TMAccPress()
         #expect(press.down(at: 0))
         press.flags(VirtualKey.rightShift, .shift, at: 0.2)
-        #expect(press.polls([0.5, 1.0, 1.5]) == [nil, nil, nil])
+        #expect(press.polls([1.0, 2.0, 2.5]) == [nil, nil, nil])
     }
 
     @Test func hold_capsLockAlreadyOnStillCounts() {
         let press = TMAccPress()
         #expect(press.flags(VirtualKey.leftShift, [.shift, .capsLock], at: 0))
-        #expect(press.polls([0.5, 1.0]) == [.hint, .toggle])
+        #expect(press.polls([1.0, 2.0]) == [.hint, .toggle])
     }
 
     @Test func hold_eachPressTogglesOnceAndTheNextOneAgain() {
         let press = TMAccPress()
         #expect(press.down(at: 0))
-        #expect(press.polls([0.5, 1.0, 2.0, 4.0]) == [.hint, .toggle, nil, nil], "held on: still once")
-        press.up(at: 4.1)
-        #expect(press.down(at: 6))
-        #expect(press.polls([6.5, 7.0]) == [.hint, .toggle], "the next press (to turn it off)")
+        #expect(press.polls([1.0, 2.0, 4.0, 5.0]) == [.hint, .toggle, nil, nil], "held on: still once")
+        press.up(at: 5.1)
+        #expect(press.down(at: 7))
+        #expect(press.polls([8.0, 9.0]) == [.hint, .toggle], "the next press (to turn it off)")
     }
 
     @Test func hold_aShortTapStillSwitchesTheInputLanguage() {
@@ -442,7 +442,7 @@ struct TranslateModeAcceptanceHoldTests {
         press.up(at: 0.12)
         #expect(rig.languageChanges == [.english])
         #expect(rig.c.inputLanguage == .english)
-        #expect(press.polls([0.5, 1.0]) == [nil, nil], "a tap toggles nothing")
+        #expect(press.polls([1.0, 2.0]) == [nil, nil], "a tap toggles nothing")
         let off = TMAccRig(target: nil)
         off.record(off.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0))
         off.record(off.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 0.12))
@@ -454,9 +454,9 @@ struct TranslateModeAcceptanceHoldTests {
         let press = TMAccPress()
         rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0))
         press.down(at: 0)
-        #expect(press.polls([0.5, 1.0]) == [.hint, .toggle])
-        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.1))
-        press.up(at: 1.1)
+        #expect(press.polls([1.0, 2.0]) == [.hint, .toggle])
+        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 2.1))
+        press.up(at: 2.1)
         #expect(rig.languageChanges.isEmpty)
         #expect(rig.c.inputLanguage == .chinese)
     }
@@ -466,10 +466,10 @@ struct TranslateModeAcceptanceHoldTests {
         let press = TMAccPress()
         rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0))
         press.down(at: 0)
-        #expect(press.polls([0.5]) == [.hint])
-        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 0.8))
-        press.up(at: 0.8)
-        #expect(press.polls([1.0]) == [nil])
+        #expect(press.polls([1.0]) == [.hint])
+        rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.6))
+        press.up(at: 1.6)
+        #expect(press.polls([2.0]) == [nil])
         #expect(rig.languageChanges.isEmpty)
     }
 }

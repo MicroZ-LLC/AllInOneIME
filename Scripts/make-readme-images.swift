@@ -213,8 +213,8 @@ try composite([
 
 func releaseMarked(_ name: String, _ fallback: String) -> String { marked(name + (language == "en" ? "-en" : ""), fallback) }
 try composite([
-    Step(caption: tr("单独按住 Shift 1 秒：边打边译。打的字先成草稿，⏎ 直接上屏译文",
-                     "Hold Shift for 1 s: Translate as You Type. Type a draft; ⏎ puts in the translation"),
+    Step(caption: tr("单独按住 Shift 2 秒：边打边译。打的字先成草稿，⏎ 直接上屏译文",
+                     "Hold Shift for 2 s: Translate as You Type. Type a draft; ⏎ puts in the translation"),
          marked: releaseMarked("release-translate-mode", ""), panel: load("release-translate-mode")),
 ], to: "translate-as-you-type.png")
 try composite([
