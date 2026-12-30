@@ -56,8 +56,11 @@ is installed until you click "Install". From then on it is a local [plugin](#plu
 
 - A script that needs the network names its sites first. Until you click "Allow and Try It" it neither connects nor runs,
   and it can reach only those sites, over https, to read.
-- To change it, choose it in Settings → Commands, click "Change…", say what to change, look at the result and click "Use
-  This Version".
+- Once written, the window has two sides. Under "Request" on the left, a sentence makes a new version. Under "Try It" on
+  the right, try as many inputs as you like: click ✓ on a right result, or ✗ on a wrong one and type what it should be,
+  then let AI fix them together. Each version runs them all again and asks you to look at the ones that changed; click an
+  earlier version on the left to go back. The examples you marked are kept with the script on this Mac.
+- To change it, choose it in Settings → Commands and click "Change…": the same window opens. Then click "Use This Version".
 - It can convert, look up and format text. It can't send messages, control apps, read files or ask an AI.
 - Apple Intelligence can't write scripts: pick another AI provider for this.
 

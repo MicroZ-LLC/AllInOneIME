@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import Combine
 import SwiftUI
 
 @MainActor
@@ -11,6 +12,11 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
         case installing(ScriptMaker.Ready)
     }
 
+    struct Version: Equatable {
+        var ready: ScriptMaker.Ready
+        var said: String
+    }
+
     typealias Install = @Sendable (ScriptDraft, ScriptIdea, MadeScripts.Made?) throws -> InstalledPlugin
 
     @Published var wish: String
@@ -19,23 +25,35 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     @Published var change = ""
     @Published private(set) var phase = Phase.asking
     @Published private(set) var problem: String?
+    @Published private(set) var versions: [Version] = []
+    @Published private(set) var chosen = 0
+    let bench: ScriptBench
     let editing: MadeScripts.Made?
     let provider: Provider
     private let maker: ScriptMaker
     private let taken: Set<String>
     private let place: Install
     private var allowed: Set<String> = []
-    private var lastReady: ScriptMaker.Ready?
     private var making: ScriptMaker.Work?
     private var task: Task<Void, Never>?
+    private var benchChanges: AnyCancellable?
 
     init(editing: MadeScripts.Made? = nil, provider: Provider, maker: ScriptMaker, taken: Set<String>, place: @escaping Install) {
         (self.editing, self.provider, self.maker, self.taken, self.place) = (editing, provider, maker, taken, place)
         (wish, typed, wanted) = (editing?.idea.wish ?? "", editing?.idea.typed ?? "", editing?.idea.wanted ?? "")
+        bench = ScriptBench { await ScriptMakerModel.tried(maker, $0, $1) }
+        benchChanges = bench.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        if let editing { reopen(editing) }
     }
 
-    private var idea: ScriptIdea { ScriptIdea(wish: wish, typed: typed, wanted: wanted) }
-    private var latest: ScriptDraft? { lastReady?.draft ?? editing?.draft }
+    private var idea: ScriptIdea {
+        let held = bench.held
+        guard let first = held.first else { return ScriptIdea(wish: wish, typed: typed, wanted: wanted) }
+        return ScriptIdea(wish: wish, typed: first.typed, wanted: first.wanted, checks: held.count > 1 ? Array(held.dropFirst()) : nil)
+    }
+
+    private var lastReady: ScriptMaker.Ready? { versions.indices.contains(chosen) ? versions[chosen].ready : nil }
+    var latest: ScriptDraft? { lastReady?.draft }
     private var isChange: Bool { latest != nil }
     private var resting: Phase { lastReady.map(Phase.ready) ?? .asking }
 
@@ -44,6 +62,13 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     var canAsk: Bool {
         guard cannotWrite == nil else { return false }
         return isChange ? !change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : idea.problem != .empty
+    }
+
+    var canFix: Bool { cannotWrite == nil && isChange && !isWorking && !bench.wrong.isEmpty }
+
+    var canInstall: Bool {
+        guard case .ready = phase else { return false }
+        return editing.map { $0.draft != latest || $0.idea != idea } ?? true
     }
 
     var isWorking: Bool {
@@ -55,8 +80,37 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
 
     func ask() {
         guard canAsk, !isWorking else { return }
-        let work = ScriptMaker.Work(idea: idea, change: isChange ? change : nil, current: latest, taken: taken, allowed: allowed)
+        send(change: isChange ? change : nil, checks: bench.toFix)
+    }
+
+    func fix() {
+        guard canFix else { return }
+        send(change: nil, checks: bench.held)
+    }
+
+    private func send(change: String?, checks: [ScriptCheck]) {
+        let work = ScriptMaker.Work(idea: idea, change: change, current: latest, checks: checks, taken: taken, allowed: allowed)
+        if change != nil { bench.setAsideRight() }
         start(work, step: .writing) { [maker] in try await maker.make(work, progress: $0) }
+    }
+
+    func choose(_ version: Int) {
+        guard versions.indices.contains(version), version != chosen, !isWorking else { return }
+        bench.takeBack()
+        chosen = version
+        problem = nil
+        phase = resting
+        bench.use(versions[version].ready.draft)
+    }
+
+    func opened() {
+        guard editing != nil, versions.count == 1, bench.runsAsYouType, let draft = latest else { return }
+        bench.use(draft)
+    }
+
+    func closed() {
+        stop()
+        bench.stop()
     }
 
     func allow() {
@@ -67,13 +121,16 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
 
     func refuse() {
         guard case .network = phase else { return }
+        bench.takeBack()
         phase = resting
     }
 
     func stop() {
         task?.cancel()
         task = nil
-        if case .working = phase { phase = resting }
+        guard case .working = phase else { return }
+        bench.takeBack()
+        phase = resting
     }
 
     func install(then done: @escaping @MainActor (InstalledPlugin) -> Void) {
@@ -121,16 +178,43 @@ final class ScriptMakerModel: ObservableObject, Identifiable {
     private func finished(_ outcome: ScriptMaker.Outcome) {
         switch outcome {
         case let .needsNetwork(draft): phase = .network(draft)
-        case let .ready(ready):
-            lastReady = ready
-            change = ""
-            phase = .ready(ready)
+        case let .ready(ready): add(ready)
         }
+    }
+
+    private func add(_ ready: ScriptMaker.Ready) {
+        let isFirst = versions.isEmpty
+        versions.append(Version(ready: ready, said: isFirst ? wish : making?.change ?? tr("改对标出来的说法", "Fix the marked ones")))
+        chosen = versions.count - 1
+        change = ""
+        phase = .ready(ready)
+        guard isFirst else { return bench.use(ready.draft) }
+        let example = ScriptRow(typed: ready.example.typed, wanted: wanted, shown: .result(ready.example.result))
+        bench.fill([example] + ready.others.map { ScriptRow(typed: $0.typed, shown: .result($0.result)) }, draft: ready.draft)
+    }
+
+    private func reopen(_ made: MadeScripts.Made) {
+        let example = ScriptMaker.Trial(typed: made.idea.typed, result: made.idea.wanted)
+        let ready = ScriptMaker.Ready(draft: made.draft, example: example, matches: true)
+        versions = [Version(ready: ready, said: made.idea.wish)]
+        phase = .ready(ready)
+        let checks = [ScriptCheck(typed: made.idea.typed, wanted: made.idea.wanted)] + (made.idea.checks ?? [])
+        bench.fill(checks.map { ScriptRow(typed: $0.typed, wanted: $0.wanted) }, draft: made.draft)
     }
 
     private func failed(_ error: Error) {
         problem = UIText.describe(error)
+        bench.takeBack()
         phase = resting
+    }
+
+    private nonisolated static func tried(_ maker: ScriptMaker, _ draft: ScriptDraft, _ typed: String) async -> ScriptRow.Shown {
+        do {
+            let result = try await maker.trial(draft, typed).result
+            return result.isEmpty ? .refused(tr("没有结果", "No result", key: "pluginLibrary.noResult")) : .result(result)
+        } catch {
+            return .refused(PluginStageModel.failure(error).message)
+        }
     }
 
     private nonisolated static func placed(_ place: @Sendable () throws -> InstalledPlugin) async
@@ -148,7 +232,7 @@ extension SettingsModel {
         let scripts = MadeScripts(directory: pluginsFolder)
         return ScriptMakerModel(editing: editing, provider: config.provider, maker: .live(config: config), taken: takenCommandNames) { draft, idea, old in
             guard let old else { return try scripts.install(draft, idea: idea) }
-            return try scripts.replace(old, with: draft)
+            return try scripts.replace(old, with: draft, idea: idea)
         }
     }
 

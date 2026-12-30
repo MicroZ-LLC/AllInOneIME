@@ -30,6 +30,21 @@ struct ScriptMakerPageTests {
         #expect(lines.contains("APPLE says=true canAsk=false asks=0"), "\(lines)")
     }
 
+    @Test func aWrongOneMarkedIsFixedAndTheRightOnesAreHeld() throws {
+        let lines = try lines()
+        #expect(lines.contains("FIRST rows=a>A,b>B right=1 wrong=0 unseen=1"), "\(lines)")
+        #expect(lines.contains("MARKED right=1 wrong=1 canFix=true"), "\(lines)")
+        #expect(lines.contains("FIXED versions=2 rows=a>A,b>two right=2 wrong=0 unseen=0 asked=true"), "\(lines)")
+        #expect(lines.contains("BACK chosen=0 rows=a>A,b>B wrong=1"), "\(lines)")
+        #expect(lines.contains("KEEPS typed=a wanted=A checks=b>two"), "\(lines)")
+    }
+
+    @Test func aChangeAsksToLookAgainOnlyAtWhatItChanged() throws {
+        let lines = try lines()
+        #expect(lines.contains("CHANGED right=1 unseen=1 earlier=B"), "\(lines)")
+        #expect(lines.contains("UNDONE right=2 earlier="), "\(lines)")
+    }
+
     @Test func aFailedChangeKeepsTheVersionThatWorked() throws {
         let lines = try lines()
         #expect(lines.contains("CHANGE ready=true change=true problem=No email"), "\(lines)")
@@ -78,7 +93,64 @@ struct ScriptMakerPageTests {
                 return nil
             }
 
+            static func rows(_ model: ScriptMakerModel) -> String {
+                model.bench.rows.map { "\($0.typed)>\($0.result ?? "")" }.joined(separator: ",")
+            }
+
+            static func counts(_ model: ScriptMakerModel) -> String {
+                "right=\(model.bench.count(.right)) wrong=\(model.bench.count(.wrong)) unseen=\(model.bench.count(.unseen))"
+            }
+
+            static func playing(_ log: ScriptLog, fails: Bool = false) -> ScriptMakerModel {
+                let maker = ScriptMaker(ask: { messages in
+                    log.add("asks")
+                    if messages.last?.content.first?.text.contains("I type: b\nI get: two") == true { log.add("held") }
+                    if fails, log.count("asks") > 1 { throw ScriptMaker.Failure.cannot("No email") }
+                    return answer().replacingOccurrences(of: "return input", with: "return \(log.count("asks")) + input")
+                }, run: { draft, input in input == "b" && draft.source.contains("return 2") ? "two" : input.uppercased() })
+                let model = ScriptMakerModel(provider: .hosted, maker: maker, taken: []) { draft, idea, _ in
+                    let checks = (idea.checks ?? []).map { "\($0.typed)>\($0.wanted)" }.joined(separator: ",")
+                    print("KEEPS typed=\(idea.typed) wanted=\(idea.wanted) checks=\(checks)")
+                    return InstalledPlugin(manifest: draft.manifest, directory: URL(fileURLWithPath: "/nonexistent"), isLocal: true)
+                }
+                (model.wish, model.typed, model.wanted) = ("Capitals", "a", "A")
+                model.ask()
+                SettingsOffMainChild.pump(0.5)
+                return model
+            }
+
+            static func play() {
+                let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
+                var log = ScriptLog(), model = playing(log)
+                say("FIRST rows=\(rows(model)) \(counts(model))")
+                guard let second = model.bench.rows.last?.id else { return }
+                model.bench.markWrong(second)
+                model.bench.want("two", in: second)
+                say("MARKED right=\(model.bench.count(.right)) wrong=\(model.bench.count(.wrong)) canFix=\(model.canFix)")
+                model.fix()
+                pump(0.5)
+                say("FIXED versions=\(model.versions.count) rows=\(rows(model)) \(counts(model)) asked=\(log.count("held") == 1)")
+                model.choose(0)
+                pump(0.3)
+                say("BACK chosen=\(model.chosen) rows=\(rows(model)) wrong=\(model.bench.count(.wrong))")
+                model.install { _ in }
+                pump(0.3)
+
+                for fails in [false, true] {
+                    log = ScriptLog()
+                    model = playing(log, fails: fails)
+                    if let last = model.bench.rows.last?.id { model.bench.markRight(last) }
+                    model.change = "Words"
+                    model.ask()
+                    pump(0.5)
+                    let earlier = model.bench.rows.compactMap(\.earlier).joined()
+                    say(fails ? "UNDONE right=\(model.bench.count(.right)) earlier=\(earlier)"
+                        : "CHANGED right=\(model.bench.count(.right)) unseen=\(model.bench.count(.unseen)) earlier=\(earlier)")
+                }
+            }
+
             static func run() {
+                play()
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
                 var log = ScriptLog(), model = model(log, [.success(answer())])
                 model.ask()

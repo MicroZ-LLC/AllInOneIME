@@ -1740,6 +1740,53 @@
         }
       }
     },
+    "%@ for you to check" : {
+      "comment" : "%@ 个等你看",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zu prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ à vérifier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認待ち %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 필요 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ para conferir"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個等你看"
+          }
+        }
+      }
+    },
     "%@ has no extension.json." : {
       "comment" : "%@ 里没有 extension.json。",
       "localizations" : {
@@ -2492,6 +2539,53 @@
         }
       }
     },
+    "%@ right" : {
+      "comment" : "%@ 个对",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ richtig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bien"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ juste(s)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正しい %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "맞음 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ certo(s)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個對"
+          }
+        }
+      }
+    },
     "%@ s" : {
       "comment" : "%@ 秒",
       "localizations" : {
@@ -2911,6 +3005,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 個更新"
+          }
+        }
+      }
+    },
+    "%@ wrong" : {
+      "comment" : "%@ 个不对",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ falsch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ faux"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "間違い %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "틀림 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ errado(s)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個不對"
           }
         }
       }
@@ -15941,6 +16082,53 @@
         }
       }
     },
+    "Fix the marked ones" : {
+      "comment" : "改对标出来的说法",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die markierten korrigieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregir los marcados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger ceux qui sont marqués"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印を付けたものを直す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "표시한 항목 고치기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigir os marcados"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改對標出來的說法"
+          }
+        }
+      }
+    },
     "Folders and sources" : {
       "comment" : "文件夹和来源",
       "localizations" : {
@@ -18479,6 +18667,53 @@
         }
       }
     },
+    "It was “%@”. Is this right?" : {
+      "comment" : "之前是「%@」，这样对吗？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorher: „%@“. Stimmt das so?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes era «%@». ¿Es correcto?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’était « %@ ». Est-ce correct ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前は「%@」でした。これで正しいですか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전에는 ‘%@’였습니다. 이대로 맞나요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes era “%@”. Está certo?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之前是「%@」，這樣對嗎？"
+          }
+        }
+      }
+    },
     "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way." : {
       "comment" : "没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
       "localizations" : {
@@ -19938,6 +20173,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓 AI 改"
+          }
+        }
+      }
+    },
+    "Let AI Fix These (%@)" : {
+      "comment" : "让 AI 改对这 %@ 个",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI diese korrigieren lassen (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que la IA los corrija (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisser l’IA les corriger (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI に直してもらう（%@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI에게 고치게 하기(%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixar a IA corrigir (%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 AI 改對這 %@ 個"
           }
         }
       }
@@ -23322,53 +23604,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未啟用"
-          }
-        }
-      }
-    },
-    "Not exactly your example. Check that the result is right." : {
-      "comment" : "和你给的例子不完全一样。看看结果对不对。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht genau dein Beispiel. Prüfe, ob das Ergebnis stimmt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No es exactamente tu ejemplo. Comprueba que el resultado esté bien."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce n’est pas exactement votre exemple. Vérifiez que le résultat est correct."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例と完全には同じではありません。結果が正しいか確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예와 똑같지는 않습니다. 결과가 맞는지 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não é exatamente o seu exemplo. Confira se o resultado está certo."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和你給的例子不完全一樣。看看結果對不對。"
           }
         }
       }
@@ -30330,6 +30565,53 @@
         }
       }
     },
+    "Remove This Row" : {
+      "comment" : "删掉这行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar esta fila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この行を削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 행 삭제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover esta linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪掉這行"
+          }
+        }
+      }
+    },
     "Remove this source?" : {
       "comment" : "移除这个来源？",
       "localizations" : {
@@ -30712,6 +30994,53 @@
         }
       }
     },
+    "Request" : {
+      "comment" : "提需求",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wunsch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Petición"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提需求"
+          }
+        }
+      }
+    },
     "Required" : {
       "comment" : "必需",
       "localizations" : {
@@ -31037,6 +31366,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已審核並簽署"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "comment" : "对",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bien"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正しい"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "맞음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對"
           }
         }
       }
@@ -33141,6 +33517,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "幾個詞用逗號分開"
+          }
+        }
+      }
+    },
+    "Should be" : {
+      "comment" : "应该是",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sollte sein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debería ser"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正しくは"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "올바른 결과"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deveria ser"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應該是"
           }
         }
       }
@@ -38368,6 +38791,53 @@
         }
       }
     },
+    "This command uses the network: press Return to try what you typed." : {
+      "comment" : "这个命令要联网：打好后按回车才会试。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Befehl nutzt das Netzwerk: Drücke den Zeilenschalter, um deine Eingabe zu testen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este comando usa la red: pulsa Retorno para probar lo que has escrito."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette commande utilise le réseau : appuyez sur Retour pour essayer votre saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドはネットワークを使います。入力したら Return キーで試します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 명령은 네트워크를 사용합니다. 입력한 뒤 Return 키를 누르면 시험합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este comando usa a rede: pressione Retorno para testar o que digitou."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個命令要連網：打好後按 Return 鍵才會試。"
+          }
+        }
+      }
+    },
     "This connection (SSE) isn't supported yet" : {
       "comment" : "这种连接方式（SSE）暂不支持",
       "localizations" : {
@@ -38885,49 +39355,49 @@
         }
       }
     },
-    "This, your first example and the script go to %@." : {
-      "comment" : "这句话、原来的例子和脚本会发给 %@。",
+    "This, the examples you marked and the script go to %@." : {
+      "comment" : "这句话、定下的例子和脚本会发给 %@。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das, dein erstes Beispiel und das Skript gehen an %@."
+            "value" : "Das, die markierten Beispiele und das Skript gehen an %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto, tu primer ejemplo y el script se envían a %@."
+            "value" : "Esto, los ejemplos que marcaste y el script se envían a %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce texte, votre premier exemple et le script sont envoyés à %@."
+            "value" : "Ce texte, les exemples marqués et le script sont envoyés à %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この内容、最初の例、スクリプトが %@ に送られます。"
+            "value" : "この内容、印を付けた例、スクリプトが %@ に送られます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 내용과 처음 예, 스크립트를 %@에 보냅니다."
+            "value" : "이 내용과 표시한 예, 스크립트를 %@에 보냅니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isto, seu primeiro exemplo e o script vão para %@."
+            "value" : "Isto, os exemplos que você marcou e o script vão para %@."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這句話、原來的例子和指令碼會發給 %@。"
+            "value" : "這句話、定下的例子和指令碼會發給 %@。"
           }
         }
       }
@@ -39633,6 +40103,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試試 @%@"
+          }
+        }
+      }
+    },
+    "Try Another Input" : {
+      "comment" : "再试一种说法",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Eingabe testen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar otra entrada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer une autre saisie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の入力を試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 입력 시험하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar outra entrada"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試一種說法"
+          }
+        }
+      }
+    },
+    "Try It" : {
+      "comment" : "验证",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausprobieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험해 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驗證"
           }
         }
       }
@@ -42600,6 +43164,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插入範本要寫成 JSON，比如 {\"default\": \"{arg}\"}"
+          }
+        }
+      }
+    },
+    "Wrong" : {
+      "comment" : "不对",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faux"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "間違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "틀림"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不對"
           }
         }
       }
