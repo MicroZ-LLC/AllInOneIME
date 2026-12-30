@@ -6,6 +6,14 @@ struct ScriptMakerPageTests {
 
     private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
 
+    @Test func withTheTrialOffAddingACommandOpensTheEditorAsBefore() throws {
+        let lines = try lines()
+        #expect(lines.contains("TRIALS none adds=editor shown=false"), "\(lines)")
+        #expect(lines.contains("TRIALS others adds=editor shown=true"), "\(lines)")
+        #expect(lines.contains("TRIALS scriptMaker adds=maker shown=true"), "\(lines)")
+        #expect(lines.contains("TRIALS opened shown=true"), "\(lines)")
+    }
+
     @Test func nothingIsInstalledBeforeTheClick() throws {
         let lines = try lines()
         #expect(lines.contains("READY matches=true installs=0"), "\(lines)")
@@ -73,6 +81,7 @@ struct ScriptMakerPageTests {
     static let childSource = #"""
         import AllInOneIMECore
         import AppKit
+        import SwiftUI
 
         final class ScriptLog: @unchecked Sendable {
             private let lock = NSLock()
@@ -217,7 +226,26 @@ struct ScriptMakerPageTests {
                 SettingsOffMainChild.say("REOPENED \(body) gives=\(gives) wrong=\(model.bench.count(.wrong)) unseen=\(model.bench.count(.unseen)) earlier=\(earlier)")
             }
 
+            static func trials(_ name: String, _ trials: Set<Trial>) {
+                var opened = "", config = Config.default
+                config.trials = trials
+                let page = CommandActions(add: { opened = "editor" }, edit: { _ in }, remove: { _ in }, removeRefused: { _ in AnyView(EmptyView()) },
+                                          askToRemoveRefused: { _ in }, settings: { _ in nil }, languages: {}, scripts: {})
+                page.addingByScript(config) { opened = "maker" }.add()
+                SettingsOffMainChild.say("TRIALS \(name) adds=\(opened) shown=\(TrialsDoor.shared.shows(config))")
+            }
+
+            static func trials() {
+                trials("none", [])
+                trials("others", [.pinyinOffer, .reselect])
+                trials("scriptMaker", [.scriptMaker])
+                TrialsDoor.shared.isOpen = true
+                SettingsOffMainChild.say("TRIALS opened shown=\(TrialsDoor.shared.shows(.default))")
+                TrialsDoor.shared.isOpen = false
+            }
+
             static func run() {
+                trials()
                 play()
                 reopen("Date", gives: "38")
                 reopen("Date", gives: "39")

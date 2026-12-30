@@ -182,7 +182,7 @@ func register() -> Int32 {
         printError("run --register from inside AllInOneIME.app")
         return 1
     }
-    let status = InputSourceRegistrar.register(bundleURL: url)
+    let status = InputSourceRegistrar.registerAfterRemovingStaleLists(bundleURL: url)
     guard status == 0 else {
         printError("TISRegisterInputSource failed: \(status)")
         return 1
@@ -342,18 +342,16 @@ if arguments.first == "--run-plugin" {
 }
 if arguments.first == InlineCode.javaScriptHostOption { exit(InlineCode.runJavaScriptHost()) }
 
-if arguments.first == "--version" {
+switch arguments.first {
+case "--version":
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? AppVersion.string)
     exit(0)
-}
-
-if arguments.first == "--keychain-probe" {
+case "--keychain-probe":
     exit(KeychainProbe.run(Array(arguments.dropFirst())))
-}
-
-switch arguments.first {
 case "--register":
     exit(register())
+case "--remove-stale-lists":
+    exit(InputSourceRegistrar.removeStaleLists(Array(arguments.dropFirst())))
 case "--disable":
     exit(disable())
 case "--status":

@@ -26,7 +26,7 @@ struct PluginStageView: View {
         CommandStageFrame(icon: icon, title: item.title, name: name, compact: compact) {
             state
             if let plugin {
-                if item.state == .local { ChangeScriptButton(plugin: plugin, change: change).disabled(!model.canSave) }
+                if item.state == .local, model.config.tries(.scriptMaker) { ChangeScriptButton(plugin: plugin, change: change).disabled(!model.canSave) }
                 Button(tr("移除…", "Remove…")) { remove(plugin) }.disabled(!model.canSave || model.installingPlugin == item.id)
             }
         } right: {

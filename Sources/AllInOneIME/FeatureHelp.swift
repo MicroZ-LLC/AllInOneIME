@@ -17,6 +17,7 @@ extension SettingsSpot {
         case .voiceInput: return .voice
         case .clipboardHistory: return .clipboard
         case .hideSensitive: return .hideSensitive
+        case .translateAsYouType: return .translate
         default: return nil
         }
     }

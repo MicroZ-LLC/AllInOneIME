@@ -153,10 +153,10 @@ extension SelfTest {
         REC 0.0001 posted flagsChanged 56 0x20102
         REC 0.0047 flagsChanged 56 0x20102 0.0001
         REC 0.0214 flagsChanged 56 0x20102 0.0001
-        REC 1.2800 posted flagsChanged 56 0x100
-        REC 1.2819 flagsChanged 56 0x100 1.2800
-        REC 1.2856 flagsChanged 56 0x100 1.2800
-        REC 1.8010 end
+        REC 2.2800 posted flagsChanged 56 0x100
+        REC 2.2819 flagsChanged 56 0x100 2.2800
+        REC 2.2856 flagsChanged 56 0x100 2.2800
+        REC 2.8010 end
         """
     static let electronShiftTap = """
         REC 0.0000 script shift-tap com.github.Electron
@@ -196,10 +196,10 @@ extension SelfTest {
         REC 0.2069 posted keyDown 0 0x20102
         REC 0.2125 keyDown 0 0x20102 0.2069 A
         REC 0.2621 posted keyUp 0 0x20102
-        REC 1.2844 posted flagsChanged 56 0x100
-        REC 1.2876 flagsChanged 56 0x100 1.2844
-        REC 1.2911 flagsChanged 56 0x100 1.2844
-        REC 1.7928 end
+        REC 2.2844 posted flagsChanged 56 0x100
+        REC 2.2876 flagsChanged 56 0x100 2.2844
+        REC 2.2911 flagsChanged 56 0x100 2.2844
+        REC 2.7928 end
         """
     static let electronTapThenHoldBusy = """
         REC 0.0000 script shift-tap-then-hold (by hand)
@@ -209,9 +209,9 @@ extension SelfTest {
         REC 0.3576 flagsChanged 56 0x20102 0.0002
         REC 0.3580 flagsChanged 56 0x100 0.1076
         REC 0.5500 flagsChanged 56 0x20102 0.2996
-        REC 1.5000 flagsChanged 56 0x100 1.4996
-        REC 1.5030 flagsChanged 56 0x100 1.4996
-        REC 1.7000 end
+        REC 2.5000 flagsChanged 56 0x100 2.4996
+        REC 2.5030 flagsChanged 56 0x100 2.4996
+        REC 2.7000 end
         """
 
     static func testShiftHoldInElectron(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
@@ -271,7 +271,7 @@ extension SelfTest {
         check(!TranslateModeShared.state.isOn && controller.composer.translateMode == nil,
               "\(from): …and a long press again turns it off (\(controller.notice ?? "-"))")
         if let notice = controller.notice { controller.endNotice(notice) }
-        replay(tap, controller, client, after: 1.0)
+        replay(tap, controller, client, after: 2.2)
         check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
               "\(from): a tap of Shift switches the input language once (\(controller.composer.inputLanguage)) and toggles nothing")
         tapShift(controller, client)
@@ -279,7 +279,7 @@ extension SelfTest {
         check(busy.count == 4 && busy[2].timestamp == busy[0].timestamp && busy[2].flags == busy[0].flags
               && busy[3].timestamp == busy[1].timestamp && busy[2].at > busy[1].at,
               "\(from), the page busy: Shift's down and up reach the input method again after the release (\(busy.map { String(format: "%.3f", $0.at) }))")
-        replay(busyTap, controller, client, after: 1.0)
+        replay(busyTap, controller, client, after: 2.2)
         check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
               "\(from), the page busy: a tap of Shift switches the input language once (\(controller.composer.inputLanguage)), not back")
         if controller.composer.inputLanguage == .english { tapShift(controller, client) }

@@ -50,6 +50,13 @@ struct SwitchTapAcceptanceTests {
         try expectTyped("|h i", "backToEnglish", at: ["300"], in: report)
     }
 
+    @Test func translateAsYouTypeSwitchedOffInSettingsEndsTheModeAndKeepsItOff() throws {
+        let report = try ControllerOffMainChild.run("tap-switch-translate-mode")
+        for (step, on) in [("turnedOn", true), ("switchedOff", false), ("askedWhileOff", false), ("switchedOnAgain", false), ("turnedOnAgain", true)] {
+            #expect(report[step] == "\(on) \(on) \(on)", "\(step) (the mode, the field, the menu bar icon): \(report)")
+        }
+    }
+
     @Test func otherKeysAroundShiftGoAsBefore() throws {
         let report = try ControllerOffMainChild.run("tap-switch-unchanged")
         for app in ["50", "300"] { expectKeys("asked, kept; asked, kept", "capital.\(app)", in: report) }

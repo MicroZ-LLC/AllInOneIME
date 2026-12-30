@@ -36,7 +36,7 @@
 它也能放在别的命令的句子中间：`@reply 答案是 @js 2n ** 100n`；代码里有空格时用「」或引号括起来：`@question 解释一下 @js「[1, 2, 3].map(x => x * x)」`。
 反过来不行：`@js` 的代码总是照你打的原样运行，里面的命令不会先运行。
 
-要用 Python，在设置 →「命令」→「添加命令…」→「也可以自己填写…」→「从例子开始」里加上 `@py`（0.7.5 以前是内置命令）：它是你自己的命令，同样用本机的 `python3` 运行一行 Python（`@py 2**100`、`@py import math; math.sqrt(2)`），也能写在别的命令的句子里，没装 `python3` 时不显示（装了 Xcode 命令行工具就有）。出错时显示 Python 打印的最后一行，比如 `ZeroDivisionError: division by zero`。加之前 `@py` 只是文字。
+要用 Python，在设置 →「命令」→「添加命令…」→「从例子开始」里加上 `@py`（0.7.5 以前是内置命令）：它是你自己的命令，同样用本机的 `python3` 运行一行 Python（`@py 2**100`、`@py import math; math.sqrt(2)`），也能写在别的命令的句子里，没装 `python3` 时不显示（装了 Xcode 命令行工具就有）。出错时显示 Python 打印的最后一行，比如 `ZeroDivisionError: division by zero`。加之前 `@py` 只是文字。
 
 ![打 @ 弹出命令列表；@question 加问题，按 ⏎ 出答案](../commands.png)
 

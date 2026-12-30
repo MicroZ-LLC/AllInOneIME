@@ -5,9 +5,11 @@
 # guards run in the Core repository's own Quality gate (MicroZ-LLC/AllInOneIME-Core), on its pull requests: a change
 # here reaches the core only through its pin (Package.swift, Package.resolved). A pull request runs mac-test only when
 # its change can affect it (the `changes` job, Scripts/test-scope.sh: docs/ alone doesn't); a push to mainline
-# or a release branch runs it always. mac-test also runs the updater end to end (`make update-test`, offline) when the
-# change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
-# on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the
+# or a release branch runs it always, but for `make test-mac` when these very files passed it on this Mac in their pull
+# request (Scripts/tested-tree.sh). On GitHub's xcode-27 machine: the updater end to end (update-test: `make
+# update-test`, offline) when the change touches the updater, the installer, the core's pin or how the apps are built
+# (test-scope.sh's `update`), and on every push to a release branch; and a bug fix's reproduction tests (repro-check,
+# with `Bug fix: yes`). mac-test keeps the names of the tests that failed under load and passed alone (the
 # core's Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*, which the weekly health report (health.yml)
 # counts. release-parts builds what the release pipeline signs (`make release-parts`), on GitHub's machine with the
 # pipeline's Xcode, when the change touches how the apps are built and on every push to a release branch; it only warns
@@ -20,9 +22,8 @@
 #
 # The Mac mini's job (mac-test) is one job with one checkout, made by Scripts/ci-checkout.sh instead of actions/checkout
 # (its submodule calls took about 90 s each, about 10 per job, in a repository with no submodules; the fetch itself
-# takes a second). In it, in this order: the checkout; `make test-mac`; the updater's test when needed; the pull
-# request's reproduction check (`Bug fix: yes`, as the former job repro-check; its result is this job's output `repro`,
-# which the gate reads). Its token only reads (contents: read), and the checkout script is read at the commit SHA the base
+# takes a second). In it: the checkout, then `make test-mac`. Its token only reads (contents: read), and the checkout
+# script is read at the commit SHA the base
 # branch's tip has (the base must be mainline or release-N.N) for a pull request, from the pushed commit for a push: never
 # from the change under test. When that commit has no checkout script yet, the job checks out with actions/checkout
 # instead (the bootstrap). The gate fails a scope of no Mac tests with the updater's test needed. The independent review is not
@@ -130,25 +131,22 @@ jobs:
     name: "Quality gate: mac-test"
     needs: [changes, follow-up-check]
     # Not for a draft (the Mac mini runs a PR's code only once the owner has read it), and not for a fork (the two jobs it
-    # needs skip then). It runs for every other change, even when no Mac test is needed (the changes job's `mac`): the
-    # reproduction check still does; the tests' steps skip then.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.result == 'success' && needs.follow-up-check.result == 'success' }}
+    # needs skip then), nor for a change that needs no Mac test (the changes job's `mac`).
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.result == 'success' && needs.follow-up-check.result == 'success' && needs.changes.outputs.mac == 'true' }}
     # On the Mac mini: GitHub's macOS machines are too slow for the Mac tests' timings (78 failures there on 2026-11-14),
     # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
     # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-ci]
-    timeout-minutes: 420
+    timeout-minutes: 240
     # This job and the jobs handed to the Mac mini's main user take turns at full test runs (Scripts/mac-build-lock.sh;
-    # the agent pipeline's builds run as another macOS user and don't take that lock). Three steps here
-    # may each wait, and 3 x 90 minutes and the tests themselves stay under timeout-minutes. With 30 minutes a run
+    # the agent pipeline's builds run as another macOS user and don't take that lock). make test-mac
+    # may wait 90 minutes, which with the tests themselves stays under timeout-minutes. With 30 minutes a run
     # failed only because two long test runs were before it (2026-12-23).
     env:
       MAC_BUILD_LOCK_WAIT: "5400"
       MAC_BUILD_LOCK_POLL: "0.5"
     permissions:
       contents: read
-    outputs:
-      repro: ${{ steps.repro.outputs.result }}
     steps:
       - name: The trusted ref, and the checkout script read at it
         id: trusted
@@ -259,10 +257,20 @@ jobs:
           export ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
+          # A merge's push has the very files its pull request was tested with, when nothing else merged in between: they
+          # aren't tested twice (the owner's OK, 2026-12-29). Only a push looks (a pull request always runs its tests), only for the same files,
+          # toolchain and macOS, and only a pull request's run whose on-screen tests ran too is recorded
+          # (Scripts/tested-tree.sh). When in doubt, the tests run. The updater's test, lint and the gate are as for any other push.
+          export TESTED_TREES="$RUNNER_TOOL_CACHE/allinoneime/tested-trees"
+          if [ "$GITHUB_EVENT_NAME" = push ] && Scripts/tested-tree.sh passed "$TESTED_TREES"; then
+            echo "::notice::These files passed make test-mac on this Mac already, in their pull request: not run again."
+            exit 0
+          fi
           # One hold of the lock for the screen check and the tests: the screen can lock during the wait. The file is
           # written after `make test-mac` passed (a failed run says nothing about them). exec: a cancelled job signals
           # only this shell, and the lock script has to get that to stop waiting.
           exec Scripts/mac-build-lock.sh bash -e -c '
+            unset TEST_SKIP   # every test runs, but for what the lines below skip
             on_screen=ran
             if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
               on_screen=skipped
@@ -273,81 +281,10 @@ jobs:
             fi
             make test-mac
             echo "$on_screen" > "$ON_SCREEN_FILE"
+            if [ "$on_screen" = ran ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              Scripts/tested-tree.sh keep "$TESTED_TREES" || echo "These tested files were not recorded: a push of them is tested again."
+            fi
           '
-      - name: make update-test, offline
-        # The updater end to end (Scripts/test-update.sh): a temporary install, a test server on 127.0.0.1, the apps
-        # signed ad hoc (no certificate or Apple's timestamp server). Only when the change needs it (the changes job's
-        # `update`), and after make test-mac even when that failed, so that both say how they went; not when the job
-        # stopped before the dependencies' folder was set (they would be fetched into the checkout, which each run
-        # cleans, instead of the folder kept between runs).
-        if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' && needs.changes.outputs.update == 'true' && env.ALLINONEIME_THIRDPARTY != '' }}
-        run: |
-          # No key or account reaches it either: the same names as make test-mac's above (keep the two lists alike).
-          for name in ANTHROPIC_API_KEY ANTHROPIC_FOUNDRY_API_KEY OPENAI_API_KEY AZURE_OPENAI_API_KEY GEMINI_API_KEY \
-              GOOGLE_API_KEY CODEX_API_KEY KIRO_API_KEY BRAVE_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
-              AWS_SESSION_TOKEN AWS_PROFILE ALLINONEIME_CLAUDE_LIVE ALLINONEIME_CODEX_LIVE ALLINONEIME_AGY_LIVE \
-              ALLINONEIME_KIRO_LIVE ALLINONEIME_ELECTRON_HARNESS GH_TOKEN GITHUB_TOKEN; do
-            unset "$name"
-          done
-          export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          exec Scripts/mac-build-lock.sh make update-test
-      - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
-        if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
-        env:
-          BASE_SHA: ${{ steps.trusted.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
-          base_pins=$(git show "$BASE_SHA:Makefile" | pins)
-          head_pins=$(git show "$HEAD_SHA:Makefile" | pins)
-          if [ "$base_pins" = "$head_pins" ]; then
-            echo "ALLINONEIME_THIRDPARTY=$RUNNER_TOOL_CACHE/allinoneime/thirdparty-$base_pins" >> "$GITHUB_ENV"
-            echo "REPRO_PREPARE=make deps" >> "$GITHUB_ENV"
-          else
-            echo "ALLINONEIME_THIRDPARTY=$RUNNER_TEMP/repro-thirdparty" >> "$GITHUB_ENV"
-            echo 'REPRO_PREPARE=rm -rf "$ALLINONEIME_THIRDPARTY" && make deps' >> "$GITHUB_ENV"
-          fi
-      - name: The PR's reproduction tests, on the base
-        id: repro
-        if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
-        env:
-          BASE_SHA: ${{ steps.trusted.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-          REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
-          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "32"
-          ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
-        run: |
-          for name in ANTHROPIC_API_KEY ANTHROPIC_FOUNDRY_API_KEY OPENAI_API_KEY AZURE_OPENAI_API_KEY GEMINI_API_KEY \
-              GOOGLE_API_KEY CODEX_API_KEY KIRO_API_KEY BRAVE_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
-              AWS_SESSION_TOKEN AWS_PROFILE ALLINONEIME_CLAUDE_LIVE ALLINONEIME_CODEX_LIVE ALLINONEIME_AGY_LIVE \
-              ALLINONEIME_KIRO_LIVE ALLINONEIME_ELECTRON_HARNESS GH_TOKEN GITHUB_TOKEN; do
-            unset "$name"
-          done
-          export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          export TMPDIR=$(mktemp -d "$RUNNER_TEMP/repro-tmp.XXXXXX")
-          export ALLINONEIME_CORE_DIR="$RUNNER_TEMP/repro-build/checkouts/AllInOneIME-Core"
-          script=$RUNNER_TEMP/check-pr-rules.py
-          # Commits, not refs: the steps before ran the PR's own code in this checkout, which can move a ref but not what a
-          # SHA names. No hook of this checkout runs, and no copy of the PR's stands in for the base's checker.
-          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_NO_REPLACE_OBJECTS=1
-          git show "$BASE_SHA:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
-            || { echo "::error::Scripts/check-pr-rules.py could not be read at $BASE_SHA"; exit 1; }
-          # Under the lock, by the base's copy of the lock script too: a changed one could skip the check and exit 0.
-          listing=$(git ls-tree --name-only "$BASE_SHA" Scripts/mac-build-lock.sh) \
-            || { echo "::error::Scripts/mac-build-lock.sh could not be looked up at $BASE_SHA"; exit 1; }
-          set --
-          if [ -n "$listing" ]; then
-            lock=$RUNNER_TEMP/mac-build-lock.sh
-            git show "$BASE_SHA:Scripts/mac-build-lock.sh" > "$lock" && [ -s "$lock" ] \
-              || { echo "::error::Scripts/mac-build-lock.sh could not be read at $BASE_SHA"; exit 1; }
-            set -- bash "$lock"
-          else
-            echo "::notice::The base has no Scripts/mac-build-lock.sh: the reproduction check runs without the lock."
-          fi
-          "$@" python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
-            --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
-            --prepare "$REPRO_PREPARE"
-          echo "result=passed" >> "$GITHUB_OUTPUT"
       - name: Keep the flaky tests' names (the weekly health report counts them)
         if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
         uses: actions/upload-artifact@v4
@@ -364,6 +301,78 @@ jobs:
           path: ${{ env.ON_SCREEN_FILE }}
           if-no-files-found: ignore
           retention-days: 35
+
+  update-test:
+    # The updater end to end (`make update-test`, Scripts/test-update.sh): a temporary install, a test server on 127.0.0.1,
+    # the apps signed ad hoc. On GitHub's machine, so that the Mac mini has less to do; nothing in it is timed. Only when
+    # the change touches the updater or how the apps are built (the changes job's `update`), and on every push to a release
+    # branch.
+    name: "Quality gate: update-test"
+    needs: [changes, follow-up-check]
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.result == 'success' && needs.follow-up-check.result == 'success' && needs.changes.outputs.update == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: The packages, as pinned
+        timeout-minutes: 10
+        run: swift package resolve --force-resolved-versions
+      - name: make deps
+        timeout-minutes: 20
+        run: make deps
+      - name: make update-test, offline
+        env:
+          AWS_CONFIG_FILE: /nonexistent/aws-config
+          AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+        run: make update-test
+
+  repro-check:
+    # A bug fix's reproduction tests (the PR's `Reproduction test:` line): they fail on the base and pass on the PR. On
+    # GitHub's machine, as in the Core repository. The checker is the base's copy, read before any of the PR's code runs.
+    name: "Quality gate: repro-check"
+    needs: follow-up-check
+    if: ${{ !cancelled() && needs.follow-up-check.result == 'success' && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The PR's reproduction tests, on the base
+        env:
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+          HEAD_SHA: ${{ github.sha }}
+          REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
+          ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+          AWS_CONFIG_FILE: /nonexistent/aws-config
+          AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+        run: |
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          [[ $PR_BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
+          # The branch only: a tag named origin/... must not win.
+          base=$(git rev-parse --verify "refs/remotes/origin/$PR_BASE^{commit}")
+          script=$RUNNER_TEMP/check-pr-rules.py
+          git show "$base:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
+            || { echo "::error::Scripts/check-pr-rules.py could not be read at $base"; exit 1; }
+          # Fetched once when the PR pins the same as the commit it started from, which the checker builds; else for each.
+          pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
+          base_pins=$(git show "$(git merge-base "$base" "$HEAD_SHA"):Makefile" | pins)
+          head_pins=$(git show "$HEAD_SHA:Makefile" | pins)
+          export ALLINONEIME_THIRDPARTY="$RUNNER_TEMP/thirdparty-$base_pins"
+          prepare='make deps'
+          [ "$base_pins" = "$head_pins" ] || prepare='rm -rf "$ALLINONEIME_THIRDPARTY" && make deps'
+          export ALLINONEIME_CORE_DIR="$RUNNER_TEMP/repro-build/checkouts/AllInOneIME-Core"
+          python3 -I -B "$script" repro --base "$base" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
+            --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
+            --prepare "$prepare"
 
   release-parts:
     # What the release pipeline (MicroZ-LLC/AllInOneIME-release) builds, signs and ships, built as it does: on the same
@@ -478,10 +487,9 @@ jobs:
   gate:
     # The one check to require. On GitHub's machine: it only reads the other jobs' results. A test job counts when it
     # passed, or was skipped because the change doesn't need it (and only then); anything else, a failure or a
-    # cancellation among them, fails the gate. The reproduction check is a step of mac-test: its result here is `success` when
-    # mac-test's output says it passed, `skipped` when it isn't needed, `failure` otherwise.
+    # cancellation among them, fails the gate.
     name: Quality gate
-    needs: [changes, lint, mac-test, follow-up-check]
+    needs: [changes, lint, mac-test, update-test, follow-up-check, repro-check]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -490,13 +498,28 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
           MAC: ${{ needs.mac-test.result }}
+          UPDATE: ${{ needs.update-test.result }}
           NEEDS_MAC: ${{ needs.changes.outputs.mac }}
           NEEDS_UPDATE: ${{ needs.changes.outputs.update }}
           DRAFT: ${{ github.event.pull_request.draft }}
           FOLLOW_UP: ${{ needs.follow-up-check.result }}
-          REPRO: ${{ needs.mac-test.outputs.repro == 'passed' && 'success' || (needs.follow-up-check.outputs.repro == 'true' && 'failure' || 'skipped') }}
+          REPRO: ${{ needs.repro-check.result }}
           NEEDS_REPRO: ${{ needs.follow-up-check.outputs.repro }}
+          PR_NUMBER: ${{ needs.follow-up-check.outputs.pr }}
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
         run: |
+          # The base a run was given, and the one of the pull request a manual run found: here, as this job always runs.
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          for base in "${BASE:-}" "${PR_BASE:-}"; do
+            [ -z "$base" ] || [[ $base =~ $re ]] \
+              || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
+          done
+          # follow-up-check leaves out a base whose name it can't pass on.
+          [ -z "${PR_NUMBER:-}" ] || [ -n "${PR_BASE:-}" ] \
+            || { echo "::error::The base branch of #$PR_NUMBER isn't known"; exit 1; }
+          # An old run started again after the pull request got another base: some jobs would have read the old one.
+          [ -z "${BASE:-}" ] || [ -z "${PR_BASE:-}" ] || [ "$BASE" = "$PR_BASE" ] \
+            || { echo "::error::The pull request goes into $PR_BASE now, not $BASE: it needs a new run"; exit 1; }
           if [ "$FORK" = true ]; then
             echo "::error::A PR from a fork doesn't run on the Mac mini. A maintainer who has read it pushes it to a branch here."
             exit 1
@@ -505,7 +528,7 @@ jobs:
             echo "::error::A draft doesn't run mac-test: mark it ready for review, and this runs again."
           fi
           echo "changes: $CHANGES (Mac tests needed: ${NEEDS_MAC:-?}, the updater's: ${NEEDS_UPDATE:-?})"
-          echo "make lint: $LINT; mac-test (with the updater's test when needed): $MAC"
+          echo "make lint: $LINT; mac-test: $MAC; update-test: $UPDATE"
           echo "follow-up-check: $FOLLOW_UP; repro-check: $REPRO (needed: ${NEEDS_REPRO:-?})"
           # The scope is known: exactly true or false, each. Anything else (the changes job failed, or printed none) fails.
           for scope in "$NEEDS_MAC" "$NEEDS_UPDATE"; do
@@ -514,13 +537,13 @@ jobs:
               *) echo "::error::The change's test scope is unknown (mac: '$NEEDS_MAC', updater: '$NEEDS_UPDATE'): the changes job did not say."; exit 1 ;;
             esac
           done
-          # The updater's test is a step of mac-test, which a change with no Mac tests skips: that scope is inconsistent.
+          # What the updater's test covers always needs the Mac tests too: another scope is inconsistent.
           if [ "$NEEDS_MAC" = false ] && [ "$NEEDS_UPDATE" = true ]; then
-            echo "::error::The change's test scope is inconsistent (mac: false, updater: true): the updater's test would not run."
+            echo "::error::The change's test scope is inconsistent (mac: false, updater: true): what the updater's test covers needs the Mac tests too."
             exit 1
           fi
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }
-          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$MAC" "$NEEDS_MAC" \
+          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$MAC" "$NEEDS_MAC" && passed "$UPDATE" "$NEEDS_UPDATE" \
             && [ "$FOLLOW_UP" = success ] && passed "$REPRO" "$NEEDS_REPRO"

@@ -7,7 +7,7 @@ import InputMethodKit
 enum SettingsSpot: String, CaseIterable {
     case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, textReplacements
     case englishWords, codingLanguage
-    case switchKey, candidateLayout, keyHints
+    case switchKey, translateAsYouType, candidateLayout, keyHints
     case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory, voiceInput
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
     case provider, model, apiKey, awsProfile, baseURL, testConnection, mcpServers

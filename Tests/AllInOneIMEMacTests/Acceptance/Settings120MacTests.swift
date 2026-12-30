@@ -19,7 +19,7 @@ struct Settings120MacTests {
 
     static let rows: [String: [String]] = [
         "common": ["magicKey", "candidateLayout", "clipboardHistory", "autocomplete", "voiceInput"],
-        "inputs": ["inputLanguages", "switchKey"],
+        "inputs": ["inputLanguages", "switchKey", "translateAsYouType"],
         "candidates": ["keyHints"],
         "language": ["pinyinScheme", "chineseCharacters", "fuzzyPinyin", "textReplacements", "codingLanguage"],
         "words": ["personalDictionaries", "englishWords", "removedCandidates"],
@@ -87,20 +87,38 @@ struct Settings120MacTests {
 
     @Test func aFreshInstallShowsTheTablesCounts() throws {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts"), Ask(.fresh, "en", "counts")])
-        let expected = ["common": 5, "inputs": 2, "candidates": 1, "autocomplete": 0, "voice": 0, "clipboard": 0, "language": 4, "words": 3,
+        let expected = ["common": 5, "inputs": 3, "candidates": 1, "autocomplete": 0, "voice": 0, "clipboard": 0, "language": 4, "words": 3,
                         "ai": 1, "connection": 1, "commands": 4, "aiCommands": 4, "agent": 0, "notes": 0, "scripts": 3, "privacy": 6,
                         "general": 5, "updates": 2, "week": 0, "advanced": 4, "about": 0]
         for (page, count) in expected {
             #expect(report.count(.fresh, page) == count, "\(page) shows \(report.countText(.fresh, page)), not \(count): \(report)")
         }
         let total = Self.places.compactMap { report.count(.fresh, $0) }.reduce(0, +)
-        #expect(total == 45, "the pages show \(total) rows, not 45: \(report)")
+        #expect(total == 46, "the pages show \(total) rows, not 46: \(report)")
         let shown = report.shown(.fresh)
-        #expect(shown.count == 45, "a fresh install shows \(shown.count) rows, not 45: \(shown.sorted())")
+        #expect(shown.count == 46, "a fresh install shows \(shown.count) rows, not 46: \(shown.sorted())")
         for (page, rows) in Self.rows {
             let shownOn = shown.filter { report.value("SPOT", $0) == page }
             let fresh = Set(rows).subtracting(Self.hiddenAtDefault).subtracting(Self.absentFromAFreshInstall)
             #expect(shownOn == fresh, "\(page) shows \(shownOn.sorted()), not \(fresh.sorted())")
+        }
+    }
+
+    @Test func translateAsYouTypeComesRightAfterTheSwitchKey() throws {
+        let report = try Settings120Child.run([Ask(.fresh, "en", "facts")])
+        let rows = try #require(report.value("SPOTS"), "no rows listed: \(report)").split(separator: ",").map(String.init)
+        let place = try #require(rows.firstIndex(of: "switchKey"), "\(rows)")
+        #expect(rows.dropFirst(place + 1).first == "translateAsYouType", "\(rows)")
+        let source = try String(contentsOf: Settings120Child.repository.appendingPathComponent("Sources/AllInOneIME/SettingsWindow.swift"), encoding: .utf8)
+        #expect(source.range(of: #"\n +switchKeyRow\n +TranslateAsYouTypeRow\("#, options: .regularExpression) != nil, "the page draws it elsewhere")
+    }
+
+    @Test(arguments: ["translate as you type", "hold shift", "边打边译", "长按"])
+    func theSearchFindsTranslateAsYouTypeFirst(_ query: String) throws {
+        let asks = Self.interfaces.map { Ask(.fresh, $0, query) }, report = try Settings120Child.run(asks)
+        for ask in asks {
+            let found = try #require(report.found(ask), "\(ask) not searched: \(report)")
+            #expect(found.first == Found("translateAsYouType", "inputs"), "\(ask): \(found)")
         }
     }
 

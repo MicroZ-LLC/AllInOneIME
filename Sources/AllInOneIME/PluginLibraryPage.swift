@@ -27,9 +27,7 @@ struct PluginLibraryPage<Extensions: View>: View {
     }
 
     private var pageActions: CommandActions {
-        var page = actions
-        page.add = { making = model.scriptMaker() }
-        return page
+        actions.addingByScript(model.config) { making = model.scriptMaker() }
     }
 
     private struct Chosen: Equatable {

@@ -10735,6 +10735,53 @@
         }
       }
     },
+    "Click Add Command… in Commands and say what you want: the AI writes a small command." : {
+      "comment" : "在「命令」里点「添加命令…」，说你想要什么，AI 写成一个小命令。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke unter „Befehle“ auf „Befehl hinzufügen …“ und sag, was du möchtest: Die KI schreibt einen kleinen Befehl."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en «Añadir comando…» en Comandos y di qué quieres: la IA escribe un pequeño comando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Ajouter une commande… » dans Commandes et dites ce que vous voulez : l’IA écrit une petite commande."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コマンド」で「コマンドを追加…」をクリックし、欲しいものを書くと、AI が小さなコマンドを作ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘명령’에서 ‘명령 추가…’를 클릭하고 원하는 것을 말하면 AI가 작은 명령을 작성합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em “Adicionar Comando…” em Comandos e diga o que quer: a IA escreve um pequeno comando."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「指令」裡點「加入指令⋯」，說你想要什麼，AI 寫成一個小指令。"
+          }
+        }
+      }
+    },
     "Click to go on in Terminal" : {
       "comment" : "点这里在终端里继续",
       "localizations" : {
@@ -20224,6 +20271,53 @@
         }
       }
     },
+    "Let AI write commands" : {
+      "comment" : "让 AI 写命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI Befehle schreiben lassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar que la IA escriba comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisser l’IA écrire des commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI にコマンドを書いてもらう"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI에게 명령 작성 맡기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixar a IA escrever comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 AI 寫指令"
+          }
+        }
+      }
+    },
     "Let AI Write It" : {
       "comment" : "让 AI 写",
       "localizations" : {
@@ -27192,6 +27286,53 @@
         }
       }
     },
+    "Pick again for selected Chinese" : {
+      "comment" : "选中打错的字重新选",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewähltes Chinesisch neu wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a elegir el chino seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir à nouveau le chinois sélectionné"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した中国語を選び直す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 중국어 다시 고르기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher de novo o chinês selecionado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取打錯的字重新選"
+          }
+        }
+      }
+    },
     "Pick another" : {
       "comment" : "换一个",
       "localizations" : {
@@ -32639,6 +32780,53 @@
         }
       }
     },
+    "Select 1 to 4 Chinese characters and press the magic key to see the candidates again." : {
+      "comment" : "选中 1 到 4 个中文字，按魔法键，重新列出候选。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle 1 bis 4 chinesische Zeichen aus und drücke die magische Taste, um die Kandidaten erneut zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona de 1 a 4 caracteres chinos y pulsa la tecla mágica para volver a ver los candidatos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez 1 à 4 caractères chinois et appuyez sur la touche magique pour revoir les candidats."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語の文字を 1〜4 字選択してマジックキーを押すと、候補がもう一度表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어 글자를 1~4자 선택하고 매직 키를 누르면 후보가 다시 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione de 1 a 4 caracteres chineses e pressione a tecla mágica para ver os candidatos de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取 1 到 4 個中文字，按魔法鍵，重新列出候選。"
+          }
+        }
+      }
+    },
     "Select next source in Input menu" : {
       "comment" : "选择“输入法”菜单中的下一个输入法",
       "localizations" : {
@@ -35961,6 +36149,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在同步⋯"
+          }
+        }
+      }
+    },
+    "Tab turns pinyin into Chinese" : {
+      "comment" : "忘切中文时按 Tab 转换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab macht aus Pinyin Chinesisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab convierte el pinyin en chino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab transforme le pinyin en chinois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab でピンインを中国語に変換"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab으로 병음을 중국어로 바꾸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab transforma pinyin em chinês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘切中文時按 Tab 轉換"
           }
         }
       }
@@ -40060,6 +40295,53 @@
         }
       }
     },
+    "Trial Features" : {
+      "comment" : "试验功能",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testfunktionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciones de prueba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctions à l’essai"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試験機能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험 기능"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recursos em teste"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試驗功能"
+          }
+        }
+      }
+    },
     "Troubleshoot" : {
       "comment" : "排查问题",
       "localizations" : {
@@ -42980,6 +43262,53 @@
         }
       }
     },
+    "When you typed pinyin in English, the Chinese shows beside the cursor. Press Tab to use it." : {
+      "comment" : "用英文打了一串拼音时，光标旁会提示中文，按 Tab 换过去。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du Pinyin im Englischmodus getippt, erscheint das Chinesische neben dem Cursor. Mit Tab übernimmst du es."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si escribiste pinyin en inglés, el chino aparece junto al cursor. Pulsa Tab para usarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous avez tapé du pinyin en anglais, le chinois s’affiche près du curseur. Appuyez sur Tab pour l’utiliser."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英語入力のままピンインを打つと、カーソルの横に中国語が表示されます。Tab で置き換えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영어 상태로 병음을 입력하면 커서 옆에 중국어가 표시됩니다. Tab을 누르면 바뀝니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se você digitou pinyin em inglês, o chinês aparece ao lado do cursor. Pressione Tab para usá-lo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用英文打了一串拼音時，游標旁會提示中文，按 Tab 換過去。"
+          }
+        }
+      }
+    },
     "When you're done, press and hold the lock with the mouse for 3 seconds" : {
       "comment" : "擦完用鼠标按住上面的锁 3 秒",
       "localizations" : {
@@ -43775,6 +44104,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智譜 GLM"
+          }
+        }
+      }
+    },
+    "demo.translate.languages" : {
+      "comment" : "中 → 英",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DE → EN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZH → EN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ES → EN"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FR → EN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JA → EN"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KO → EN"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PT → EN"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中 → 英"
+          }
+        }
+      }
+    },
+    "Hold Shift for 2 seconds, and what you type goes in translated" : {
+      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
           }
         }
       }

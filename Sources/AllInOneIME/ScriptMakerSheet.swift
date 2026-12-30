@@ -92,6 +92,15 @@ struct ScriptMakerSheet: View {
     }
 }
 
+extension CommandActions {
+    func addingByScript(_ config: Config, _ make: @escaping () -> Void) -> CommandActions {
+        guard config.tries(.scriptMaker) else { return self }
+        var actions = self
+        actions.add = make
+        return actions
+    }
+}
+
 struct ScriptMakerSheets: ViewModifier {
     @ObservedObject var model: SettingsModel
     @Binding var maker: ScriptMakerModel?
