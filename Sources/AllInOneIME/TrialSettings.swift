@@ -1,0 +1,67 @@
+import AllInOneIMECore
+import SwiftUI
+
+@MainActor
+final class TrialsDoor: ObservableObject {
+    static let shared = TrialsDoor()
+    static let clicks = 5
+    @Published var isOpen = false
+
+    func shows(_ config: Config) -> Bool { isOpen || !config.trials.isEmpty }
+}
+
+struct VersionIcon: View {
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+            .onTapGesture(count: TrialsDoor.clicks) { TrialsDoor.shared.isOpen = true }
+    }
+}
+
+struct TrialsSection: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject var door = TrialsDoor.shared
+
+    var body: some View {
+        if door.shows(model.config) {
+            BlockSection {
+                ForEach(Trial.allCases) { trial in
+                    BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { set(trial, on: $0) })) {
+                        explained(trial.title, trial.note)
+                    }
+                }
+            } header: {
+                Text(tr("试验功能", "Trial Features"))
+            }
+            .disabled(!model.canSave)
+        }
+    }
+
+    private func set(_ trial: Trial, on: Bool) {
+        model.config.setTrial(trial, on: on)
+        model.save()
+    }
+}
+
+extension Trial {
+    var title: String {
+        switch self {
+        case .scriptMaker: tr("让 AI 写命令", "Let AI write commands")
+        case .pinyinOffer: tr("忘切中文时按 Tab 转换", "Tab turns pinyin into Chinese")
+        case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .scriptMaker:
+            tr("在「命令」里点「添加命令…」，说你想要什么，AI 写成一个小命令。",
+               "Click Add Command… in Commands and say what you want: the AI writes a small command.")
+        case .pinyinOffer:
+            tr("用英文打了一串拼音时，光标旁会提示中文，按 Tab 换过去。",
+               "When you typed pinyin in English, the Chinese shows beside the cursor. Press Tab to use it.")
+        case .reselect:
+            tr("选中 1 到 4 个中文字，按魔法键，重新列出候选。",
+               "Select 1 to 4 Chinese characters and press the magic key to see the candidates again.")
+        }
+    }
+}
