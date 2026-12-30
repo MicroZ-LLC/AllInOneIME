@@ -75,11 +75,13 @@ enum ScriptMakerLive {
         wait(for: model)
         report(model, started: started)
         picture(model, trip.name + "-" + step, output)
-        guard case .network = model.phase else { return }
-        model.allow()
-        wait(for: model)
-        report(model, started: started)
-        picture(model, trip.name + "-" + step + "-allowed", output)
+        for round in ["-allowed", "-allowed-again"] {
+            guard case .network = model.phase else { return }
+            model.allow()
+            wait(for: model)
+            report(model, started: started)
+            picture(model, trip.name + "-" + step + round, output)
+        }
     }
 
     private static func wait(for model: ScriptMakerModel, until done: () -> Bool = { false }) {
