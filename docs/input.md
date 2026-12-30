@@ -45,8 +45,8 @@ In Chinese pinyin mode, `.`, `,` and `:` stay ASCII immediately after an ASCII d
 
 ## Translate as You Type
 
-A prototype, to try. Hold Shift on its own for 1 second to turn Translate as You Type on (or off); a quick tap of Shift
-still switches the input language. At 0.5 s a hint near the caret says "Keep holding → Translate as You Type", and at 1 s
+A prototype, to try. Hold Shift on its own for 2 seconds to turn Translate as You Type on (or off); a quick tap of Shift
+still switches the input language. At 1 s a hint near the caret says "Keep holding → Translate as You Type", and at 2 s
 "Translate as You Type on: Chinese → English · hold Shift again to turn off" (naming the language it translates into)
 confirms it for about 1.5 s (turning it off:
 "Keep holding → Translate as You Type off", then "Translate as You Type off"); let go before then and nothing changes.
@@ -55,7 +55,7 @@ Shift with a letter (a capital), with another key or with a click never turns it
 and while it's on a tap of Shift goes through the languages only. While it's on, the menu bar icon carries a small dot.
 There is no command for it.
 
-If you don't use it, or a long press of Shift gets in your way, turn off "Translate as You Type (hold Shift 1 second)" in
+If you don't use it, or a long press of Shift gets in your way, turn off "Translate as You Type (hold Shift 2 seconds)" in
 Settings → Typing → Input languages (`translateAsYouType`, on by default): holding Shift then does nothing. The ⓘ beside
 the switch plays a short demo.
 

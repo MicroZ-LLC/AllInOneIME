@@ -338,12 +338,17 @@ enum HangDiagnosticsAcceptanceChild {
             return false
         }
 
+        static func withoutRepeats(_ entries: [(Date, String)]) -> [(Date, String)] {
+            var seen = Set<String>()
+            return entries.filter { seen.insert("\($0.0.timeIntervalSinceReferenceDate) \($0.1)").inserted }
+        }
+
         static func entries(since: Date) -> [(Date, String)] {
             do {
                 let store = try OSLogStore(scope: .currentProcessIdentifier)
                 let found = try store.getEntries(at: store.position(date: since),
                                                  matching: NSPredicate(format: "subsystem == %@", subsystem))
-                return found.compactMap { $0 as? OSLogEntryLog }.map { ($0.date, $0.composedMessage) }
+                return withoutRepeats(found.compactMap { $0 as? OSLogEntryLog }.map { ($0.date, $0.composedMessage) })
             } catch {
                 Seen.shared.set("logStoreError", "\(error)")
                 return []

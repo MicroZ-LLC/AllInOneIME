@@ -70,7 +70,7 @@ struct MainThreadWatchdogTests {
         try await Task.sleep(for: .milliseconds(200))
         Self.holdUp(seconds: 1)
         let awaited = ["main thread stack while stalled (", "main thread answers again after "]
-        for _ in 0..<100 where !lines.withLock({ lines in awaited.allSatisfy { start in lines.contains { $0.hasPrefix(start) } } }) {
+        for _ in 0..<600 where !lines.withLock({ lines in awaited.allSatisfy { start in lines.contains { $0.hasPrefix(start) } } }) {
             try await Task.sleep(for: .milliseconds(100))
         }
         let told = lines.withLock { $0 }

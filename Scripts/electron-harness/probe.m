@@ -269,11 +269,11 @@ static NSEvent *keyEvent(NSEventType type, NSEventModifierFlags flags, unsigned 
 static NSArray *steps(NSString *name) {
     void (^shiftDown)(void) = ^{ post(keyEvent(NSEventTypeFlagsChanged, leftShift, 56, @"")); };
     void (^shiftUp)(void) = ^{ post(keyEvent(NSEventTypeFlagsChanged, noModifier, 56, @"")); };
-    if ([name isEqualToString:@"shift-hold"]) return @[@[@0, shiftDown], @[@1.28, shiftUp]];
+    if ([name isEqualToString:@"shift-hold"]) return @[@[@0, shiftDown], @[@2.28, shiftUp]];
     if ([name isEqualToString:@"shift-tap"]) return @[@[@0, shiftDown], @[@0.1, shiftUp]];
     if ([name isEqualToString:@"shift-letter"]) {
         return @[@[@0, shiftDown], @[@0.2, ^{ post(keyEvent(NSEventTypeKeyDown, leftShift, 0, @"A")); }],
-                 @[@0.05, ^{ post(keyEvent(NSEventTypeKeyUp, leftShift, 0, @"A")); }], @[@1.0, shiftUp]];
+                 @[@0.05, ^{ post(keyEvent(NSEventTypeKeyUp, leftShift, 0, @"A")); }], @[@2.0, shiftUp]];
     }
     // "#17" typed as the owner did (⇧3, then 1 and 7), a little quicker; then a second for what comes late (a busy page
     // takes HARNESS_BUSY ms over each key down, and sends one it let go by through again only after that).
