@@ -24,6 +24,13 @@ struct ChineseCrashGuardWiringTests {
         #expect(start.contains("|| start == .rebuilding"), "a rebuild has librime check every dictionary")
     }
 
+    @Test func theFirstStartOfAnotherAppVersionChecksEveryDictionary() throws {
+        let start = try Self.body("start", in: "LanguagePacks.swift")
+        #expect(start.contains(#"let deployedHere = "\(AppVersion.string)|\(deployed)""#), "the app carries dictionaries of its own")
+        #expect(start.contains("string(forKey: deployedKey) != deployedHere") && start.contains("|| dataChanged ||"))
+        #expect(start.contains("set(deployedHere, forKey: deployedKey)"))
+    }
+
     @Test func aStartThatWorkedFailedOrWasQuitIsNoCrash() throws {
         let ready = try Self.body("check", in: "RimeReadinessLogger.swift")
         #expect(ready.components(separatedBy: "} else").first?.contains("ChineseCrashGuard.workedSoon()") == true)

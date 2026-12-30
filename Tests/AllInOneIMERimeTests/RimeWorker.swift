@@ -20,6 +20,7 @@ enum RimeWorker {
         .merging(RemovedDerivedCandidatesRimeTests.scenarios) { first, _ in first }
         .merging(ShuangpinSchemaTests.scenarios) { first, _ in first }
         .merging(ZhuyinSchemaTests.scenarios) { first, _ in first }
+        .merging(ZhuyinTaiwanWordsTests.scenarios) { first, _ in first }
         .merging(WubiSchemaTests.scenarios) { first, _ in first }
         .merging(QuickSchemaTests.scenarios) { first, _ in first }
         .merging(CandidateKeysSchemeTests.scenarios) { first, _ in first }

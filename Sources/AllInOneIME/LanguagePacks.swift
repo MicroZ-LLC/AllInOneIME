@@ -407,14 +407,15 @@ enum RimeStartup {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
         }
         let listed = fuzzy != nil && RimeFuzzy.schemaListWritten
-        let packChanged = UserDefaults.standard.string(forKey: deployedKey) != deployed
+        let deployedHere = "\(AppVersion.string)|\(deployed)"
+        let dataChanged = UserDefaults.standard.string(forKey: deployedKey) != deployedHere
         if RimeService.shared.isStarted {
             RimeService.shared.redeploy()
         } else {
             do {
                 try RimeService.shared.start(
                     sharedDataDir: shared, userDataDir: RimeDirectories.user, logDir: RimeDirectories.logs,
-                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged || start == .rebuilding, openCCDir: RimeDirectories.openCC)
+                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || dataChanged || start == .rebuilding, openCCDir: RimeDirectories.openCC)
                 RimeReadinessLogger.shared.start()
             } catch {
                 log.fault("could not start Rime: \(String(describing: error), privacy: .public)")
@@ -427,6 +428,6 @@ enum RimeStartup {
             isOff = false
             LanguagePackManager.shared.turnedOnAgain(.chinesePinyin)
         }
-        UserDefaults.standard.set(deployed, forKey: deployedKey)
+        UserDefaults.standard.set(deployedHere, forKey: deployedKey)
     }
 }

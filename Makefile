@@ -76,6 +76,9 @@ OPENCC_FILES      := s2twp.json s2hk.json s2tw.json STPhrases.ocd2 STCharacters.
 # word list that weighs the words of both (rime-essay's essay.txt). The app carries them (Contents/SharedSupport/
 # rime-zhuyin, linked into the Chinese pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where
 # Zhuyin is picked (a couple of seconds). Each repository's LICENSE and AUTHORS go with them (rime-zhuyin/<repository>/).
+# Into the dictionary go Taiwan's words and readings: libchewing-data's word list (新酷音, LGPL-2.1-or-later), added by
+# Scripts/merge-zhuyin-words.py. ZHUYIN_MERGE_VERSION is the day that script, or what it is given, last changed: the
+# dictionary's header names it and CHEWING_DATA_COMMIT, and a dictionary with others is made again.
 RIME_BOPOMOFO_COMMIT     := 6085c9a38a4a728047862b33d67eee18aa86f3b9
 RIME_BOPOMOFO_SHA256     := 5fc0719e8fe9b2eb8aa05c505ffb2b39d972e637951531182dd7d745a83bda51
 RIME_TERRA_PINYIN_COMMIT := 723e51bc266cf9464530c1ddedb856aa18e3da34
@@ -84,6 +87,9 @@ RIME_STROKE_COMMIT       := 1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48
 RIME_STROKE_SHA256       := 1347a57ab4cf269be9b1c49ce50facfe60617207f2780604fe82914070da8a80
 RIME_ESSAY_COMMIT        := 054920de4f54c9e5994276a96a4fc2a35cb51aa3
 RIME_ESSAY_SHA256        := 3339b40aae91b0216d393aeccc6a8f7daad56a1f3a5e1ffcf464c80690d1b6ce
+CHEWING_DATA_COMMIT      := c44e81aef24b06f1509f19e1be54c99812d0c43f
+CHEWING_DATA_SHA256      := 8a3847b7f4b2d5493b0abbbffcd409c1844703e10b6a31572abc1a3ceb5017b3
+ZHUYIN_MERGE_VERSION     := 2026-12-30
 ZHUYIN_FILES := bopomofo.schema.yaml zhuyin.yaml terra_pinyin.dict.yaml stroke.schema.yaml stroke.dict.yaml essay.txt
 
 # Shape codes (辅助码, Settings → Common → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
@@ -139,6 +145,8 @@ OPENCC_BUILT := $(OPENCC_DATA)/$(lastword $(OPENCC_FILES))
 ZHUYIN_DATA  := $(DEPS)/rime-zhuyin
 # The last file its rule writes.
 ZHUYIN_BUILT := $(ZHUYIN_DATA)/rime-essay/AUTHORS
+ZHUYIN_DICT  := terra_pinyin.dict.yaml
+CHEWING_DATA := $(DEPS)/libchewing-data-$(CHEWING_DATA_COMMIT).tar.gz
 WUBI_DATA  := $(DEPS)/rime-wubi
 WUBI_BUILT := $(WUBI_DATA)/AUTHORS
 # The shape codes' (its sources' licenses last).
@@ -181,6 +189,17 @@ RIME_ICE_LISTED := $(shell sed -n '2s/.*rime-ice-\(.*\)-full\.zip.*/\1/p' Script
 # share the folder.
 PACK_HERE := $(shell [ ! -f $(RIME_BUILT) ] || { $(call pack-field,version,$(RIME_BUILT)); $(call pack-field,upstream,$(RIME_BUILT)); })
 ifneq ($(PACK_HERE),$(PACK_VERSION) rime-ice $(RIME_ICE_LISTED))
+$(RIME_BUILT): FORCE
+endif
+
+# $(call zhuyin-outdated,FOLDER): prints something when FOLDER's Zhuyin dictionary isn't the one this Makefile makes.
+zhuyin-outdated = $(shell head -n 1 $(1)/$(ZHUYIN_DICT) 2>/dev/null | grep -q '^\# Rime dictionary' \
+	&& ! grep -qF '($(ZHUYIN_MERGE_VERSION)): words, readings and weights added from libchewing-data $(CHEWING_DATA_COMMIT)' \
+		$(1)/$(ZHUYIN_DICT) && echo outdated)
+ifneq ($(call zhuyin-outdated,$(ZHUYIN_DATA)),)
+$(ZHUYIN_BUILT): FORCE
+endif
+ifneq ($(call zhuyin-outdated,$(RIME_DATA)),)
 $(RIME_BUILT): FORCE
 endif
 
@@ -228,13 +247,26 @@ define zhuyin-repo
 	tar xzf $(DEPS)/$(1)-$(2).tar.gz -C $(ZHUYIN_DATA)/$(1) --strip-components 1 $(1)-$(2)/LICENSE $(1)-$(2)/AUTHORS
 endef
 
-# Zhuyin's data in ZHUYIN_DATA, as the app carries it.
+# Zhuyin's data in ZHUYIN_DATA, as the app carries it. The word list's own header (its title, copyright and licence) is
+# its notice: libchewing-data has no licence file.
 $(ZHUYIN_BUILT):
 	rm -rf $(ZHUYIN_DATA) && mkdir -p $(ZHUYIN_DATA)
 	$(call zhuyin-repo,rime-bopomofo,$(RIME_BOPOMOFO_COMMIT),$(RIME_BOPOMOFO_SHA256),bopomofo.schema.yaml zhuyin.yaml)
 	$(call zhuyin-repo,rime-terra-pinyin,$(RIME_TERRA_PINYIN_COMMIT),$(RIME_TERRA_PINYIN_SHA256),terra_pinyin.dict.yaml)
 	$(call zhuyin-repo,rime-stroke,$(RIME_STROKE_COMMIT),$(RIME_STROKE_SHA256),stroke.schema.yaml stroke.dict.yaml)
 	$(call zhuyin-repo,rime-essay,$(RIME_ESSAY_COMMIT),$(RIME_ESSAY_SHA256),essay.txt)
+	[ -f $(CHEWING_DATA) ] || curl -fsSL -o $(CHEWING_DATA) https://github.com/chewing/libchewing-data/archive/$(CHEWING_DATA_COMMIT).tar.gz
+	echo "$(CHEWING_DATA_SHA256)  $(CHEWING_DATA)" | shasum -a 256 -c -
+	mkdir -p $(ZHUYIN_DATA)/libchewing-data
+	tar xzf $(CHEWING_DATA) -C $(ZHUYIN_DATA)/libchewing-data --strip-components 3 \
+		libchewing-data-$(CHEWING_DATA_COMMIT)/dict/chewing/tsi.csv
+	python3 -B Scripts/merge-zhuyin-words.py --spelling $(ZHUYIN_DATA)/zhuyin.yaml --essay $(ZHUYIN_DATA)/essay.txt \
+		--words $(ZHUYIN_DATA)/libchewing-data/tsi.csv --source "libchewing-data $(CHEWING_DATA_COMMIT)" \
+		--date $(ZHUYIN_MERGE_VERSION) $(ZHUYIN_DATA)/$(ZHUYIN_DICT) $(ZHUYIN_DATA)/$(ZHUYIN_DICT).new
+	mv $(ZHUYIN_DATA)/$(ZHUYIN_DICT).new $(ZHUYIN_DATA)/$(ZHUYIN_DICT)
+	grep '^# dc:' $(ZHUYIN_DATA)/libchewing-data/tsi.csv >$(ZHUYIN_DATA)/libchewing-data/NOTICE
+	rm $(ZHUYIN_DATA)/libchewing-data/tsi.csv
+	touch $@
 
 # $(call raw-file,OWNER/NAME,COMMIT,FILE,SHA256,FOLDER): FILE of the repository at COMMIT (downloaded once, into DEPS),
 # checked, into FOLDER.
@@ -782,6 +814,7 @@ pr-rules:
 	python3 -B Scripts/test_ci_checkout.py
 	python3 -B Scripts/test_ci_workflows.py
 	python3 -B Scripts/test_mac_build_lock.py
+	python3 -B Scripts/test_merge_zhuyin_words.py
 	python3 -B .github/review/test_review.py
 
 pipeline-check:

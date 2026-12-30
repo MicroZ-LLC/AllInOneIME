@@ -49,6 +49,7 @@ put rime-aux-code/moqima-tables/LICENSE
 put rime-aux-code/rime-wubi/LICENSE
 put rime-aux-code/rime-wubi/AUTHORS
 put rime-zhuyin/rime-bopomofo/LICENSE
+put rime-zhuyin/libchewing-data/NOTICE
 put rime-zhuyin/rime-essay/AUTHORS
 put rime-wubi/LICENSE
 put rime-wubi/AUTHORS
