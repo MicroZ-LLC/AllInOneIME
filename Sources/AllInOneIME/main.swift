@@ -182,7 +182,7 @@ func register() -> Int32 {
         printError("run --register from inside AllInOneIME.app")
         return 1
     }
-    let status = InputSourceRegistrar.register(bundleURL: url)
+    let status = InputSourceRegistrar.registerAfterRemovingStaleLists(bundleURL: url)
     guard status == 0 else {
         printError("TISRegisterInputSource failed: \(status)")
         return 1
