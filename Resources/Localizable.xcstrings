@@ -41805,53 +41805,6 @@
         }
       }
     },
-    "Hold Shift for a second, and what you type goes in translated" : {
-      "comment" : "按住 Shift 1 秒，打的字就译好上屏",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umschalttaste eine Sekunde halten, und was du tippst, wird übersetzt eingefügt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén Mayúsculas un segundo y lo que escribas se insertará traducido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenez Maj une seconde, et ce que vous tapez est inséré traduit"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shiftを1秒長押しすると、入力した文が翻訳されて入ります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shift를 1초 길게 누르면 입력한 글이 번역되어 들어갑니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segure Shift por um segundo, e o que você digitar entra traduzido"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住 Shift 1 秒，打的字就譯好輸入"
-          }
-        }
-      }
-    },
     "demo.translate.languages" : {
       "comment" : "中 → 英",
       "localizations" : {
@@ -41901,6 +41854,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中 → 英"
+          }
+        }
+      }
+    },
+    "Hold Shift for 2 seconds, and what you type goes in translated" : {
+      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
           }
         }
       }

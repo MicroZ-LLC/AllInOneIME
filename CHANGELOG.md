@@ -11,9 +11,10 @@ English | [中文](CHANGELOG.zh-CN.md)
 - More answers as you type, with Autocomplete on: `300 EUR` gives your region's currency, `my email is` the email you
   signed in with, `link:` the link you copied last. `15% of 230`, `480 split 3 ways`, `9am to 5pm` and
   `days until Christmas` work too.
-- **A switch for Translate as You Type.** Settings → Typing → Input languages → "Translate as You Type (hold Shift 1
-  second)", on by default (`translateAsYouType` in `config.json`). Turn it off, and holding Shift does nothing. The ⓘ
-  beside it plays a short demo of how it works.
+- **A switch for Translate as You Type.** Settings → Typing → Input languages → "Translate as You Type (hold Shift 2
+  seconds)", on by default (`translateAsYouType` in `config.json`). Turn it off, and holding Shift does nothing. The ⓘ
+  beside it plays a short demo of how it works. It also takes a hold of 2 seconds now, not 1, so it comes on by
+  accident less often.
 - Lock the keyboard from the magic key too: press it, type `lock keyboard` or `clean keyboard` and press ⏎. `lock` is
   enough; `clean` or `keyboard` alone doesn't lock.
 
@@ -22,6 +23,7 @@ English | [中文](CHANGELOG.zh-CN.md)
 - Settings → Commands puts the commands you can remove (plugins, your own, `@translate`, `@improve`) apart from the
   built-in ones you can't. Point at one and a small red trash can shows at its corner; it asks before anything is
   removed, now for `@translate` and `@improve` too. A plugin that didn't load can be removed there as well.
+- The switches in Settings' smaller windows, such as **Add Command…**, are violet like every other, not the system's blue.
 
 ### Fixed
 
@@ -29,6 +31,8 @@ English | [中文](CHANGELOG.zh-CN.md)
 - Files left over from an update (about 90 MB each) are deleted within about an hour, not only when AllInOneIME next starts.
 - Report Issue's "Recent problems" no longer lists places in the app's code from a crash whose version of the app isn't known.
 - You can sign out of AllInOneIME Cloud also when the service can't be reached: Settings shows **Sign Out** for as long as this Mac is signed in. Before, it was missing then.
+- A sandboxed app you had used before AllInOneIME was installed could crash when you switched to AllInOneIME in it. Installing
+  or updating now clears the outdated list of input sources such an app keeps. Reopen an app that was open meanwhile.
 
 ## 0.8.0 (2026-12-28)
 
