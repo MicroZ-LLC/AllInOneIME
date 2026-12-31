@@ -3,8 +3,16 @@ import AppKit
 import QuartzCore
 
 extension GhostView {
-    static func fading(_ text: String, _ attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
+    private static func struckOut(_ text: String, _ attributes: [NSAttributedString.Key: Any]) -> NSMutableAttributedString {
         let string = NSMutableAttributedString(string: text, attributes: attributes)
+        for wrong in TypingFixLine.struckOut(in: text) {
+            string.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(wrong, in: text))
+        }
+        return string
+    }
+
+    static func fading(_ text: String, _ attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let string = struckOut(text, attributes)
         guard let ink = attributes[.foregroundColor] as? NSColor, CandidateView.seesThrough else { return string }
         let count = text.count
         for (index, at) in text.indices.enumerated() {
