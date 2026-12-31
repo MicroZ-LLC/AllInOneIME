@@ -28,7 +28,7 @@ extension AllInOneIMEInputController {
         if end != nil {
             log.notice("inserted at the caret, selection not told (typed out, \(text.utf16.count, privacy: .public) UTF-16 units)")
         }
-        if !waits, end != nil, placingApp(target).insertsOverItsSelection, keysReach(target, duringKey: duringKey) {
+        if !waits, end != nil, collapsesFirst(in: target, duringKey: duringKey) {
             onceSelectionCollapses(in: target) { $0.typeOut(text, into: target) }
             return true
         }
@@ -39,14 +39,8 @@ extension AllInOneIMEInputController {
     @MainActor
     func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
         log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
-        if placingApp(target).insertsOverItsSelection, keysReach(target, duringKey: marking) {
-            onceSelectionCollapses(in: target) { controller in
-                if controller.commit(text, isByKey: false).goesAsOneChange(in: controller.placingApp(target)) {
-                    controller.putAsOneChange(text, duringKey: false, in: target)
-                } else {
-                    controller.insert(text, into: target)
-                }
-            }
+        if collapsesFirst(in: target, duringKey: marking) {
+            onceSelectionCollapses(in: target) { $0.putAtCaret(text, in: target) }
             return true
         }
         guard marking else {
@@ -54,6 +48,20 @@ extension AllInOneIMEInputController {
             return false
         }
         return put(text, KeyResultWay(text, range: end), range: end, in: target)
+    }
+
+    @MainActor
+    private func collapsesFirst(in target: IMKTextInput, duringKey: Bool) -> Bool {
+        placingApp(target).insertsOverItsSelection && keysReach(target, duringKey: duringKey)
+    }
+
+    @MainActor
+    private func putAtCaret(_ text: String, in target: IMKTextInput) {
+        if commit(text, isByKey: false).goesAsOneChange(in: placingApp(target)) {
+            putAsOneChange(text, duringKey: false, in: target)
+        } else {
+            insert(text, into: target)
+        }
     }
 
     @MainActor
