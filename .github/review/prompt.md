@@ -60,4 +60,17 @@ The JSON the schema asks for:
 
 A finding of category `correctness` or `privacy` with high confidence and high or medium severity blocks the merge,
 so use high confidence only for problems you could defend line by line. Don't report style, naming or formatting
-unless AGENTS.md asks for it. Be brief; a clean change gets an empty `findings`.
+unless AGENTS.md asks for it.
+
+Report every problem in this one answer. The author fixes what you list, so a problem you noticed but left out costs a
+whole new round. Two or three findings are not a target and there is no upper limit:
+
+1. Go through the changed files one by one, each against all five points above, and note every problem before you
+   write the answer. Don't stop at the first ones.
+2. For each problem, look for its cause elsewhere in the change: the other callers, states, orders of events (a late
+   answer, a switch turned off meanwhile, a restart) and forms of input that reach the same code. Name all of them in
+   that one finding's `detail`, with their lines, and say what one fix would cover them all.
+3. Then read the diff once more for what you haven't covered.
+
+Keep each `detail` short. Don't pad: a doubtful problem gets low confidence, and a clean change gets an empty
+`findings`.
