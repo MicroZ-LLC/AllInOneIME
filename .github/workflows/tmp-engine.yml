@@ -1,0 +1,37 @@
+# Temporary: builds the speech engine as one program and lets it hear a sentence. Removed before any pull request.
+name: Speech engine trial
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: speech-engine
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: cmake --version; Scripts/tmp-engine.sh build/AllInOneIMESpeech 2>&1 | tail -15; ls -l build/AllInOneIMESpeech; otool -L build/AllInOneIMESpeech; gzip -9 -c build/AllInOneIMESpeech | wc -c; codesign -dv build/AllInOneIMESpeech
+      - run: |
+          from=https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b
+          for f in Qwen3-ASR-0.6B-Q8_0.gguf mmproj-Qwen3-ASR-0.6B-Q8_0.gguf; do curl -fsSL -o $f $from/$f; done
+          say -o said.aiff "Please open the pull request before Friday"; afconvert -f WAVE -d LEF32@16000 -c 1 said.aiff said.wav; ls -l
+          cat > hear.py <<'P'
+          import struct, subprocess, time
+          b = open('said.wav', 'rb').read(); i = b.index(b'data'); audio = b[i+8:]
+          t = time.time()
+          p = subprocess.Popen(['build/AllInOneIMESpeech', 'Qwen3-ASR-0.6B-Q8_0.gguf', 'mmproj-Qwen3-ASR-0.6B-Q8_0.gguf'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+          def reply():
+              k, n = struct.unpack('<II', p.stdout.read(8)); return k, p.stdout.read(n).decode(), round(time.time() - t, 2)
+          print(reply())
+          for _ in range(2):
+              p.stdin.write(struct.pack('<II', 2, len(audio)) + audio); p.stdin.flush(); print(reply())
+          p.stdin.close(); print('exit', p.wait())
+          P
+          python3 hear.py 2>words || { tail -30 words; exit 1; }
+          grep -iE 'metal|backend|error' words | head
