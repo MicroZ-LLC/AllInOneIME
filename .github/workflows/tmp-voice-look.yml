@@ -1,0 +1,63 @@
+# Temporary: this branch's build and pictures. Removed before any pull request.
+name: Voice look trial
+on:
+  push:
+    branches: [claude/project-thread-0f6snm]
+concurrency:
+  group: voice-look-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          cat > Tests/AllInOneIMEMacTests/VoiceShotsTests.swift <<'S'
+          import AppKit
+          import Testing
+          @testable import AllInOneIMEMac
+          @MainActor struct VoiceShotsTests {
+              @Test func shots() async throws {
+                  for dark in [false, true] {
+                      let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 60), styleMask: .borderless, backing: .buffered, defer: false)
+                      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                      let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 440, height: 60))
+                      window.contentView = view
+                      let raw = "嗯，那个，我们周四下午三点开会", out = "我们周四下午三点开会。"
+                      let looks: [(String, VoiceLook, Int, Double)] = [("1idle", VoiceLook(), 60, 0), ("2open", VoiceLook(stage: .hearing), 60, 0.3), ("3hear", VoiceLook(stage: .hearing, text: raw), 60, 0.9),
+                          ("4long", VoiceLook(stage: .hearing, text: raw + raw), 60, 0.5), ("5settle", VoiceLook(stage: .settling, text: raw), 60, 0), ("6placed", VoiceLook(stage: .placed, text: out), 40, 0), ("7fold", VoiceLook(stage: .placed, text: out), 60, 0), ("8kept", VoiceLook(stage: .kept, text: out), 60, 0)]
+                      for (name, look, frames, level) in looks {
+                          view.level = { level }
+                          view.look = look
+                          for _ in 0..<frames { view.advance(by: 1.0 / 60, moves: true) }
+                          try await Task.sleep(for: .seconds(1.5))
+                          let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 880, pixelsHigh: 120, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                          let context = try #require(NSGraphicsContext(bitmapImageRep: rep)).cgContext
+                          context.scaleBy(x: 2, y: 2)
+                          context.setFillColor(CGColor(gray: dark ? 0.1 : 0.97, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 440, height: 60))
+                          context.setStrokeColor(CGColor(gray: dark ? 0.4 : 0.7, alpha: 1))
+                          context.addPath(CGPath(roundedRect: CGRect(x: 220 - view.line.width / 2, y: 10, width: view.line.width, height: 40), cornerWidth: 18, cornerHeight: 18, transform: nil)); context.strokePath()
+                          view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+                          (view.layer?.presentation() ?? view.layer)?.render(in: context)
+                          try FileManager.default.createDirectory(atPath: "shots", withIntermediateDirectories: true)
+                          try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "shots/\(dark ? "dark" : "light")-\(name).png"))
+                      }
+                  }
+              }
+          }
+          S
+          swift test --filter 'VoiceLine|VoiceShots|PanelLight' 2>&1 | tail -80
+          test "${PIPESTATUS[0]}" = 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
+      - if: always()
+        run: rm -f Tests/AllInOneIMEMacTests/VoiceShotsTests.swift; make swiftlint ratchet no-comments
