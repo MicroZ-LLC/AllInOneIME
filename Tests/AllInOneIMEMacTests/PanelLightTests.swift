@@ -15,6 +15,7 @@ struct PanelLightTests {
     @Test(arguments: [true, false]) func theCaretStandsOutOnThePanel(dark: Bool) {
         for ground in PanelGround.behindText(dark: dark, seesThrough: true) {
             #expect(MagicKeyPalette.contrast(PanelLight.caret(dark: dark), ground) >= 3)
+            #expect(MagicKeyPalette.contrast(PanelLight.hearingCaret(dark: dark), ground) >= 3)
         }
     }
 
