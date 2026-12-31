@@ -27,8 +27,8 @@ extension SelfTest {
 
     static func voiceMode(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL, userConfig: Data?) -> Int32 {
         section("voice mode: on a recording or a stand-in, never the microphone")
-        guard #available(macOS 26.0, *), VoiceInput.isSupported else {
-            skip("voice mode", "SpeechAnalyzer not available on this macOS")
+        guard #available(macOS 26.0, *) else {
+            skip("voice mode", "needs macOS 26")
             return summary()
         }
         let mode = VoiceModeController.shared, closed = UserDefaults.standard.object(forKey: VoiceModeController.closedKey)

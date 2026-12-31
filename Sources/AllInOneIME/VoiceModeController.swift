@@ -18,6 +18,7 @@ final class VoiceModeController: ObservableObject {
     private var observer: NSObjectProtocol?
     private var awayObservers: [NSObjectProtocol] = []
 
+    private var hearsMicrophone: Bool { clip == nil && standIn == nil }
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private var nothingHeard: String { tr("没有听到说话", "Didn't hear anything") }
 
@@ -143,12 +144,12 @@ extension VoiceModeController {
     }
 
     private func listen(_ id: Int) {
-        guard #available(macOS 26.0, *), VoiceInput.isSupported else {
+        guard #available(macOS 26.0, *), !hearsMicrophone || VoiceInput.isSupported else {
             return mode.failed(UIText.describe(VoiceError.unsupportedSystem), id: id, now: now)
         }
         let config = LiveConfig.current
         let language = AllInOneIMEInputController.activeController?.composer.inputLanguage ?? config.defaultInput
-        if clip == nil, standIn == nil, let obstacle = obstacle(language) { return mode.failed(obstacle, id: id, now: now) }
+        if hearsMicrophone, let obstacle = obstacle(language) { return mode.failed(obstacle, id: id, now: now) }
         let hears: ModelDictation.Text = { [weak self] in self?.hears($0, id: id) }
         let ends: ModelDictation.Finish = { [weak self] in self?.finished($0, id: id, language: language) }
         let session = (standIn?(id, hears, ends) as? any Dictating) ?? Dictation.session(
