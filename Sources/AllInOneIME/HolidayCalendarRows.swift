@@ -6,8 +6,9 @@ struct HolidayCalendarRows: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var holidays = HolidayCalendars.shared
 
+    var on: Bool { model.config.calendarHolidays && holidays.access != .notDetermined }
+
     var body: some View {
-        let on = model.config.calendarHolidays && (holidays.access ?? .allowed) == .allowed
         BlockSection {
             BlockToggle(isOn: Binding(get: { on }, set: turn)) {
                 titled(tr("倒数用「日历」里的节假日", "Count down to holidays in Calendar"), note)
@@ -46,9 +47,9 @@ struct HolidayCalendarRows: View {
            "Typing “days until Christmas” also knows the holidays of the countries you subscribe to in Calendar. Only the calendars turned on below are read, on this Mac only.")
     }
 
-    private func look() {
+    func look() {
         guard model.persists, model.config.calendarHolidays || holidays.access == .denied else { return }
-        followModel()
+        holidays.followConfig()
         holidays.refresh()
     }
 

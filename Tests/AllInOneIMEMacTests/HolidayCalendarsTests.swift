@@ -49,6 +49,12 @@ struct HolidayCalendarsTests {
 
     @Test func aDayAfterTheLastReadTheNextAnswerReadsAgain() throws { try expect("DAYS sameDay=1 later=2 again=2 holidays=true") }
 
+    @Test func permissionTakenAwayLeavesTheSwitchOnForTheUserToTurnOff() throws {
+        try expect("REVOKED on=true holidays=false off=true allowedAgain=false")
+    }
+
+    @Test func lookingAtSettingsFollowsTheSettingsFileNotAnOlderCopy() throws { try expect("STALE holidays=false") }
+
     static let childSource = #"""
 
         final class FakeCalendars: @unchecked Sendable {
@@ -60,7 +66,7 @@ struct HolidayCalendarsTests {
                 calendars = titles.map { HolidayCalendar(id: $0, title: $0) }
             }
 
-            func allow() { lock.withLock { allowed = true } }
+            func allow(_ now: Bool = true) { lock.withLock { allowed = now } }
 
             var count: (reads: Int, asks: Int) { lock.withLock { (reads, asks) } }
 
@@ -108,6 +114,8 @@ struct HolidayCalendarsTests {
                 pump(0.5)
                 let kept = try? Config.load(from: Config.defaultURL)
                 say("TICKS school=\(kept?.readsHolidays(from: school) == true) holidays=\(kept?.readsHolidays(from: holidays) == true)")
+                revoked(model)
+                stale(model)
                 showRows(model, FakeCalendars(["Birthdays of friends"]), "ALLOWED")
             }
 
@@ -248,6 +256,30 @@ struct HolidayCalendarsTests {
                 pump(0.5)
                 let (sameDay, later, again) = (reads(after: 5), reads(after: 30), reads(after: 31))
                 say("DAYS sameDay=\(sameDay) later=\(later) again=\(again) holidays=\(made.holidays != nil)")
+            }
+
+            static func revoked(_ model: SettingsModel) {
+                let fake = FakeCalendars(), rows = showRows(model, fake, "ALLOWED")
+                fake.allow(false)
+                rows.look()
+                pump(0.5)
+                let (on, holidays) = (rows.on, rows.holidays.holidays != nil)
+                rows.turn(false)
+                fake.allow()
+                rows.look()
+                pump(0.5)
+                say("REVOKED on=\(on) holidays=\(holidays) off=\(!model.config.calendarHolidays) allowedAgain=\(rows.holidays.holidays != nil)")
+            }
+
+            static func stale(_ model: SettingsModel) {
+                var file = model.config
+                file.calendarHolidays = false
+                let made = HolidayCalendars(reader: FakeCalendars().reader, config: { [file] in file })
+                model.config.calendarHolidays = true
+                made.followConfig()
+                HolidayCalendarRows(model: model, holidays: made).look()
+                pump(0.5)
+                say("STALE holidays=\(made.holidays != nil)")
             }
 
             @discardableResult

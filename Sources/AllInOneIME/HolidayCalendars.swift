@@ -11,7 +11,7 @@ final class HolidayCalendars: ObservableObject {
     private(set) var holidays: CalendarHolidays?
 
     private let reader: HolidayCalendarReader
-    private let config: @MainActor () -> Config
+    private let config: @MainActor () -> Config?
     private let now: @MainActor () -> Date
     private var observers: [NSObjectProtocol] = []
     private var followed: Config?
@@ -19,9 +19,14 @@ final class HolidayCalendars: ObservableObject {
     private var reading = false
     private var readsAgain = false
 
-    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config = { HolidayCalendars.whileOn(LiveConfig.current) },
+    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config? = HolidayCalendars.settled,
          now: @escaping @MainActor () -> Date = { Date() }) {
         (self.reader, self.config, self.now) = (reader, config, now)
+    }
+
+    static func settled() -> Config? {
+        let latest = LiveConfig.latest
+        return latest.settled ? whileOn(latest.config ?? .default) : nil
     }
 
     static func whileOn(_ config: Config) -> Config {
@@ -41,10 +46,12 @@ final class HolidayCalendars: ObservableObject {
     }
 
     nonisolated static func configParsed() {
-        Task { @MainActor in if LiveConfig.latest.settled { shared.followConfig() } }
+        Task { @MainActor in shared.followConfig() }
     }
 
-    func followConfig() { follow(config()) }
+    func followConfig() {
+        if let config = config() { follow(config) }
+    }
 
     func follow(_ config: Config) {
         let before = followed
