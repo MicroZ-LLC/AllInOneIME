@@ -62,10 +62,10 @@ struct HolidayCalendarReader: Sendable {
         guard access == .allowed, config.readsHolidays else { return HolidayCalendarReading(access: access) }
         let store = currentStore()
         let subscribed = store.calendars(for: .event).filter { $0.isSubscribed || $0.type == .subscription }
-        let read = subscribed.filter { config.readsHolidays(from: HolidayCalendar($0)) }
-        let holidays = read.isEmpty ? nil : CalendarHolidays(entries(of: read, in: store, now: now))
-        let calendars = subscribed.map(HolidayCalendar.init).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        return HolidayCalendarReading(access: access, calendars: calendars, holidays: holidays)
+        return HolidayCalendarReading(config, subscribed: subscribed.map(HolidayCalendar.init)) { read in
+            let ids = Set(read.map(\.id))
+            return entries(of: subscribed.filter { ids.contains($0.calendarIdentifier) }, in: store, now: now)
+        }
     }
 
     private static func entries(of calendars: [EKCalendar], in store: EKEventStore, now: Date) -> [CalendarHolidays.Entry] {
@@ -77,6 +77,14 @@ struct HolidayCalendarReader: Sendable {
             return CalendarHolidays.Entry(calendar: calendar.calendarIdentifier, title: title, from: start, through: max(start, end - 1),
                                           timeZone: timeZone)
         }
+    }
+}
+
+extension HolidayCalendarReading {
+    init(_ config: Config, subscribed: [HolidayCalendar], entries: ([HolidayCalendar]) -> [CalendarHolidays.Entry]) {
+        let read = subscribed.filter(config.readsHolidays(from:))
+        self.init(access: .allowed, calendars: subscribed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending },
+                  holidays: read.isEmpty ? nil : CalendarHolidays(entries(read)))
     }
 }
 

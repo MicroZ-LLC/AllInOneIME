@@ -35,6 +35,12 @@ struct HolidayCalendarsTests {
 
     @Test func withoutAHolidayCalendarItSaysHowToMakeOne() throws { try expect("ALLOWED asks=1 on=true told=false calendars=true none=true") }
 
+    @Test func onlyTheCalendarsTurnedOnAreAskedForTheirEvents() throws {
+        try expect("ASKED unchosen=US Holidays none=nothing chosen=School,US Holidays off=nothing listed=School,US Holidays")
+    }
+
+    @Test func signedOutNothingIsRead() throws { try expect("SIGNEDOUT before=true after=false") }
+
     static let childSource = #"""
 
         final class FakeCalendars: @unchecked Sendable {
@@ -75,6 +81,8 @@ struct HolidayCalendarsTests {
                 model.config.turnAutocomplete(true)
                 following(model)
                 outside(model)
+                asked()
+                signedOut(model)
                 late(model)
                 during(model)
                 showRows(model, FakeCalendars(allowed: false), "REFUSED", none: false)
@@ -121,6 +129,38 @@ struct HolidayCalendarsTests {
                 let gone = follows { model.config.calendarHolidays = false }
                 say("OUTSIDE on=\(on) same=\(same) autocompleteOff=\(off) back=\(back) off=\(gone)")
                 model.config.typeOutMistakes.toggle()
+            }
+
+            static func asked() {
+                let subscribed = ["US Holidays", "School"].map { HolidayCalendar(id: $0, title: $0) }
+                var config = Config.default, listed = ""
+                config.calendarHolidays = true
+                func asks(_ chosen: [String: Bool]) -> String {
+                    config.holidayCalendars = chosen
+                    var asked: [String] = []
+                    let read = HolidayCalendarReading(config, subscribed: subscribed) { calendars in
+                        asked += calendars.map(\.title)
+                        return []
+                    }
+                    listed = read.calendars.map(\.title).joined(separator: ",")
+                    return asked.isEmpty ? "nothing" : asked.sorted().joined(separator: ",")
+                }
+                let (unchosen, none, chosen) = (asks([:]), asks(["US Holidays": false]), asks(["School": true]))
+                config.calendarHolidays = false
+                say("ASKED unchosen=\(unchosen) none=\(none) chosen=\(chosen) off=\(asks([:])) listed=\(listed)")
+            }
+
+            static func signedOut(_ model: SettingsModel) {
+                let cloudState = AutocompleteSwitch.cloudState
+                model.config.calendarHolidays = true
+                model.save()
+                AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
+                AutocompleteSwitch.lookUp(LiveConfig.current)
+                pump(1)
+                let before = HolidayCalendars.liveConfig.readsHolidays
+                AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
+                say("SIGNEDOUT before=\(before) after=\(HolidayCalendars.liveConfig.readsHolidays)")
+                AutocompleteSwitch.cloudState = cloudState
             }
 
             static func late(_ model: SettingsModel) {

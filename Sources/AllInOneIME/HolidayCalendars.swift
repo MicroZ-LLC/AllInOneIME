@@ -18,9 +18,15 @@ final class HolidayCalendars: ObservableObject {
     private var reading = false
     private var readsAgain = false
 
-    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config = { LiveConfig.current },
+    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config = { HolidayCalendars.liveConfig },
          now: @escaping @MainActor () -> Date = { Date() }) {
         (self.reader, self.config, self.now) = (reader, config, now)
+    }
+
+    static var liveConfig: Config {
+        var config = LiveConfig.current
+        if config.readsHolidays, !AutocompleteSwitch.shown(config).on { config.autocomplete = false }
+        return config
     }
 
     func follow() {

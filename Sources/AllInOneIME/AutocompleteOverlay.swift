@@ -235,7 +235,7 @@ enum AutocompleteSwitch {
     private static var found: Found?
     private static var looking: ProviderSettings?
     private static var looks = 0
-    static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
+    static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil); HolidayCalendars.configParsed() }
 
     static func lookUp(_ config: Config) {
         let service = config.settings(for: .hosted)
