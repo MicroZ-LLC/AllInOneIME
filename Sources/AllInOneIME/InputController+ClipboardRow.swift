@@ -15,8 +15,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func takePastedOver(in client: IMKTextInput) -> NSRange? {
-        guard let over = pastedOver else { return nil }
-        pastedOver = nil
+        guard let over = placing.takePastedOver() else { return nil }
         let caret = client.selectedRange()
         guard over.fieldSession == fieldSession, caret.location == NSMaxRange(over.range), caret.length == 0,
               client.attributedSubstring(from: over.range)?.string == over.text else {

@@ -277,7 +277,7 @@ extension Obs {
             selected.text = "hello"
             selected.selection = NSRange(location: 0, length: 5)
         }
-        controller.untoldSelection.command = true
+        controller.placing.untold.command = true
         say("untoldEndWeChat", controller.untoldSelectionEnd(in: weChatField, key: true).map(ObsField.shown) ?? "nil")
         say("untoldEndElectron", controller.untoldSelectionEnd(in: electronField, key: true).map(ObsField.shown) ?? "nil")
     }

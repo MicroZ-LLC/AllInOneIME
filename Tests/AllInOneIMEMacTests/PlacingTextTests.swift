@@ -157,7 +157,7 @@ enum PlacingTextHarness {
                 OffMain.pump(0.1)
                 guard field.text == "ok woxiangchifan then" else { return false }
                 if start == .untold { field.selection = NSRange(location: 3, length: 13) }
-            case .history: controller.pastedOver = (NSRange(location: 3, length: 13), "woxiangchifan", controller.fieldSession)
+            case .history: controller.placing.pastedOver = (NSRange(location: 3, length: 13), "woxiangchifan", controller.fieldSession)
             default: break
             }
             return true

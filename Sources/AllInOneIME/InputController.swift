@@ -55,7 +55,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var clientOverride: IMKTextInput?
     private var keyComposes = false
     var draftInPanelBeforeKey = false
-    var untoldSelection = UntoldSelection()
+    var placing = PlacingState()
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     var openItem: (String) -> Void = { path in
         MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
@@ -94,11 +94,6 @@ final class AllInOneIMEInputController: IMKInputController {
         var takenOut = false
         var caret: (back: Int, after: String?)?
     }
-    var clipboardWasShown = false
-    var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
-    var selectionMarked: (range: NSRange, text: String)?
-    var pendingReplace: Task<Void, Never>?
-    var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     private var keepAlive: AllInOneIMEInputController?
     var ghostToken = 0
     var ghostInPanel = false, ghostPanelText = ""
@@ -371,7 +366,7 @@ final class AllInOneIMEInputController: IMKInputController {
         let key = MacKeyEvents.key(event)
         let context = fieldContext(in: target) { session.fieldWants(for: key, given: $0) }
         if !context.secure, !composer.isComposing { translateModeFollow(services.loadSettings()) }
-        if !session.clipboardShown { pastedOver = nil }
+        if !session.clipboardShown { placing.pastedOver = nil }
         if !context.secure, session.isPasteAnywhere(key) { session.clipboardPanelAllowed = clipboardPanelFits(in: target) }
         let composing = composer.isComposing && !session.keepsDraft
         draftInPanelBeforeKey = composer.draftInPanel && !session.keepsDraft
@@ -527,7 +522,7 @@ final class AllInOneIMEInputController: IMKInputController {
         if rowByKey == true, !keepKey, let target { markKeyAddingNothing(in: target, composes: keyComposes) }
         if keepKey, let target, case let .selection(range, text)? = markBeforeCaret(in: target, for: "a key the rows took"),
            opensHistory {
-            pastedOver = (range, text, fieldSession)
+            placing.pastedOver = (range, text, fieldSession)
         }
         if tookKey, let target { keepFromTerminal(target) }
         keepAlive = session.waitsForPage ? self : nil

@@ -46,7 +46,7 @@ extension AllInOneIMEInputController {
             switch draftKeyMark(in: target) {
             case let .selection(range, text)?:
                 markRow(text, replacing: range, in: target, for: "the key that starts a command on the selection")
-                selectionMarked = (range, text)
+                placing.selectionMarked = (range, text)
             case .space?:
                 markRow(" ", replacing: nil, in: target, for: "a key that composes a command on the selection", takenOut: true)
             default:
@@ -58,7 +58,7 @@ extension AllInOneIMEInputController {
                 log.notice("a key that composes beside a selection a code editor doesn't tell: nothing marked, the selection kept")
                 return
             }
-            if end != nil { untoldSelection.markedAfter = true }
+            if end != nil { placing.untold.markedAfter = true }
             markRow(" ", replacing: end, in: target, for: "a key that composes", takenOut: true)
         } else {
             markBeforeCaret(in: target, for: "a row put in by a key, adding nothing")
@@ -95,7 +95,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func commit(_ text: String, isByKey: Bool, movesCaret: Bool = false) -> Commit {
-        Commit(text: text, isByKey: isByKey, isHistoryRow: clipboardWasShown && !session.clipboardShown, movesCaret: movesCaret)
+        Commit(text: text, isByKey: isByKey, isHistoryRow: placing.clipboardWasShown && !session.clipboardShown, movesCaret: movesCaret)
     }
 
     @MainActor
@@ -128,29 +128,27 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func untoldSelectionEnd(in target: IMKTextInput, key: Bool) -> NSRange? {
-        let untold = untoldSelection.command || (untoldSelection.pending && !composer.selectionPending)
+        let untold = placing.untold.command || (placing.untold.pending && !composer.selectionPending)
         guard untold || writesCommandWithoutSelection, placingApp(target).mayHideItsSelection else { return nil }
         let range = target.selectedRange()
         guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
-        guard range.length > 0 else { return !key && untoldSelection.markedAfter ? range : nil }
+        guard range.length > 0 else { return !key && placing.untold.markedAfter ? range : nil }
         return Self.selectsNothing(range, in: target) ? nil : NSRange(location: NSMaxRange(range), length: 0)
     }
 
     @MainActor
     func noteUntoldSelection() {
-        untoldSelection.command = writesCommandWithoutSelection
-        untoldSelection.pending = composer.selectionPending
-        clipboardWasShown = session.clipboardShown
-        if !untoldSelection.command { untoldSelection.markedAfter = false }
+        placing.untold.command = writesCommandWithoutSelection
+        placing.untold.pending = composer.selectionPending
+        placing.clipboardWasShown = session.clipboardShown
+        if !placing.untold.command { placing.untold.markedAfter = false }
     }
 
     @MainActor @discardableResult
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?, duringKey: Bool, marking: Bool) -> Bool {
         cancelPendingReplace("another result in place of the selection")
-        untoldSelection = UntoldSelection()
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
-        let marked = selectionMarked
-        selectionMarked = nil
+        let marked = placing.takeSelectionMarked()
         guard let target else { return false }
         let way = Replacement(text: text, range: range, isByKey: marking)
             .way(isMarked: marked.map { stands($0, at: range, in: target) } ?? false,
@@ -188,8 +186,8 @@ extension AllInOneIMEInputController {
         let wait = Self.followWait(marked.count)
         selectBackwards(marked.count)
         let session = fieldSession
-        afterReplace = []
-        pendingReplace = Task { @MainActor [weak self] in
+        placing.afterReplace = []
+        placing.replacing = Task { @MainActor [weak self] in
             let selected = await Self.selection(of: target, within: wait) { $0 == range }
             guard let self, !Task.isCancelled else { return }
             guard self.fieldSession == session else {
@@ -252,10 +250,10 @@ extension AllInOneIMEInputController {
         let what = result != nil ? "a key that puts a result in place of the selection, or after it"
             : atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection"
         markRow(read ?? " ", replacing: inPlace ? range : nil, in: target, for: what, takenOut: !keeps)
-        afterReplace = []
+        placing.afterReplace = []
         if let result {
             let at = keeps || range.length == 0 ? range : Self.notFound
-            afterReplace?.append { controller in
+            placing.afterReplace?.append { controller in
                 controller.insertInPlace(result, of: at, in: target)
                 if let replaced { controller.learnIfNotReplaced(result, replaced, in: target) }
             }
@@ -271,13 +269,12 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func onceReplaced(_ waits: Bool, _ then: @escaping @MainActor (AllInOneIMEInputController) -> Void) {
-        if waits, afterReplace != nil { afterReplace?.append(then) } else { then(self) }
+        if waits, placing.afterReplace != nil { placing.afterReplace?.append(then) } else { then(self) }
     }
 
     @MainActor
     func endReplace(inserted: Bool) {
-        let then = afterReplace ?? []
-        (pendingReplace, afterReplace) = (nil, nil)
+        let then = placing.endReplacing()
         guard inserted else {
             if !then.isEmpty { log.notice("a result to type out in place of the selection: not typed (the selection stayed, or the field lost the focus)") }
             return
@@ -287,16 +284,16 @@ extension AllInOneIMEInputController {
 
     @MainActor @discardableResult
     func cancelPendingReplace(_ why: StaticString) -> Bool {
-        guard let task = pendingReplace else { return false }
+        guard let task = placing.replacing else { return false }
         task.cancel()
-        (pendingReplace, afterReplace) = (nil, nil)
+        _ = placing.endReplacing()
         log.notice("a result in place of the selection: given up (\(why, privacy: .public)); nothing put in, the text kept")
         return true
     }
 
     @MainActor
     func keyWhileReplacing(_ event: NSEvent) -> Bool? {
-        guard pendingReplace != nil else { return nil }
+        guard placing.replacing != nil else { return nil }
         let shiftOnly = Self.modifiers(event.modifierFlags).subtracting(.capsLock) == .shift
         if event.keyCode == VirtualKey.left, shiftOnly { return false }
         cancelPendingReplace("a key")
@@ -381,10 +378,4 @@ extension AllInOneIMEInputController {
         KeyGuard.shared.markedInstead()
         return true
     }
-}
-
-struct UntoldSelection {
-    var command = false
-    var pending = false
-    var markedAfter = false
 }

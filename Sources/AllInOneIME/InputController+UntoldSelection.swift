@@ -70,8 +70,8 @@ extension AllInOneIMEInputController {
         let session = fieldSession, app = target.bundleIdentifier(), isInPageTerminal = Self.isInPageTerminal
         let clicks = ClicksSeen()
         let stopWatching = Self.watchClicks { clicks.any = true }
-        afterReplace = [put]
-        pendingReplace = Task { @MainActor [weak self] in
+        placing.afterReplace = [put]
+        placing.replacing = Task { @MainActor [weak self] in
             defer { stopWatching() }
             let inTerminal = await Task.detached { isInPageTerminal(app) }.value
             @MainActor func isSameField() -> Bool { self.map { $0.fieldSession == session && $0.keysReach(target) } == true && !clicks.any }
