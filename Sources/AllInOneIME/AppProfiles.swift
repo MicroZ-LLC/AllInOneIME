@@ -12,7 +12,11 @@ enum RecentApps {
 
     static var apps: [String] { defaults.stringArray(forKey: key) ?? [] }
 
-    static var listed: [String] { apps.filter { ListedApp.isApp(at: AppNames.url(for: $0)) } }
+    static func listed() async -> [String] { await onlyApps(in: apps) }
+
+    private nonisolated static func onlyApps(in ids: [String]) async -> [String] {
+        ids.filter { ListedApp.isApp(at: NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)) }
+    }
 
     static func record(_ app: String) {
         guard AppProfile.isBundleID(app), !app.hasPrefix("com.allinoneime."), apps.first != app else { return }
@@ -108,9 +112,10 @@ struct AddAppMenu: View {
     @ObservedObject var model: SettingsModel
     let has: (AppProfile) -> Bool
     let add: (String) -> Void
+    @State private var listed: [String] = []
 
     var body: some View {
-        let recent = RecentApps.listed.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
+        let recent = listed.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
         Menu(tr("添加 App…", "Add App…")) {
             if !recent.isEmpty {
                 Section(tr("最近打过字的", "Typed in lately")) {
@@ -126,6 +131,7 @@ struct AddAppMenu: View {
             Button(tr("从「应用程序」里选…", "Choose from Applications…")) { chooseApp() }
         }
         .fixedSize().accessibilityLabel(tr("添加 App…", "Add App…"))
+        .task(id: RecentApps.apps) { listed = await RecentApps.listed() }
     }
 
     private func chooseApp() {

@@ -86,6 +86,7 @@ struct PanelWidgetsStateTests {
         let report = try report()
         #expect(report["esc.closes"] == "true", "Esc right after the click on the icon leaves the panel open: \(report["output"] ?? "")")
         #expect(report["esc.searchField"] == "true", "Esc in the search field doesn't reach the field: \(report["output"] ?? "")")
+        #expect(report["esc.clearsTheSearchFirst"] == "true", "a search left from before isn't cleared first: \(report["output"] ?? "")")
         #expect(report["esc.letGo"] == "true", "Esc stays taken from the other apps once the panel is closed: \(report["output"] ?? "")")
     }
 
@@ -182,6 +183,14 @@ final class HeldEscape: EscapeKey {
     panel.show(below: icon)
     panel.closeDropDown()
     say("esc.letGo", escape.pressed == nil)
+    panel.taskQuery = "x"
+    panel.show(below: icon)
+    let listed = pump(5) { if case let .list(rows) = panel.tasks { !rows.isEmpty } else { false } }
+    escape.pressed?()
+    let clearedFirst = panel.taskQuery.isEmpty && panel.droppedDown
+    escape.pressed?()
+    print("esc.search: \(listed) \(clearedFirst) \(panel.droppedDown)")
+    say("esc.clearsTheSearchFirst", listed && clearedFirst && !panel.droppedDown)
 }
 
 @MainActor func enhanced(_ on: Bool) {

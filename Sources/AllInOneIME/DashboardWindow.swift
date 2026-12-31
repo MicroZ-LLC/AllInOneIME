@@ -55,6 +55,15 @@ final class DashboardHostingView: NSHostingView<FloatingPanelView> {
 }
 
 extension FloatingPanel {
+    func escape() {
+        if searchesTasks { taskQuery = "" } else { closeDropDown() }
+    }
+
+    private var searchesTasks: Bool {
+        guard case let .list(rows) = tasks else { return false }
+        return !rows.isEmpty && !taskQuery.isEmpty
+    }
+
     func closingOnEscape() -> FloatingPanel {
         prepareWindow = { $0.escapeKey = EscapeHotKey() }
         return self

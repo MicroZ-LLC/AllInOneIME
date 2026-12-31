@@ -733,7 +733,7 @@ final class FloatingPanel: ObservableObject {
 extension FloatingPanel {
     private func makeWindow() -> DashboardWindow {
         let window = DashboardWindow()
-        window.onExit = { [weak self] in self?.closeDropDown() }
+        window.onExit = { [weak self] in self?.escape() }
         let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
         host.sizingOptions = []
         window.contentView = host
