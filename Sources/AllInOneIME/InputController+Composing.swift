@@ -54,7 +54,7 @@ extension AllInOneIMEInputController {
             }
         } else if composes {
             let end = untoldSelectionEnd(in: target, key: true)
-            if end != nil, CodeEditors.contains(target.bundleIdentifier()) {
+            if end != nil, placingApp(target).isCodeEditor {
                 log.notice("a key that composes beside a selection a code editor doesn't tell: nothing marked, the selection kept")
                 return
             }
@@ -112,10 +112,8 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func untoldSelectionEnd(in target: IMKTextInput, key: Bool) -> NSRange? {
-        let app = target.bundleIdentifier()
         let untold = untoldSelection.command || (untoldSelection.pending && !composer.selectionPending)
-        guard untold || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
-              !Self.isTerminal(target) else { return nil }
+        guard untold || writesCommandWithoutSelection, placingApp(target).mayHideItsSelection else { return nil }
         let range = target.selectedRange()
         guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
         guard range.length > 0 else { return !key && untoldSelection.markedAfter ? range : nil }
@@ -188,15 +186,15 @@ extension AllInOneIMEInputController {
             return commitRow()
         }
         target.insertText(text, replacementRange: range)
-        guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
+        guard range.location != NSNotFound, let app = target.bundleIdentifier(), placingApp(target).selectsAReplacement else { return }
         let session = fieldSession
         ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app)) { [weak self] in self?.fieldSession == session }
     }
 
     @MainActor
-    func undoesTypedTextByWord(_ target: IMKTextInput) -> Bool {
+    func placingApp(_ target: IMKTextInput) -> PlacingApp {
         let app = target.bundleIdentifier()
-        return CodeEditors.contains(app) && chromiumApp(app)
+        return PlacingApp(app: app, isTerminal: Self.isTerminal(app: app), isChromium: chromiumApp)
     }
 
     @MainActor
@@ -351,9 +349,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func marksRow(in client: IMKTextInput?) -> Bool {
-        guard !atTap, let client, !hasMarkedText else { return false }
-        let app = client.bundleIdentifier()
-        guard !Self.isTerminal(app: app), chromiumApp(app) else { return false }
+        guard !atTap, let client, !hasMarkedText, placingApp(client).typesTheKeyUnlessMarked else { return false }
         KeyGuard.shared.markedInstead()
         return true
     }

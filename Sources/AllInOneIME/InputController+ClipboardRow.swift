@@ -28,8 +28,8 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func insertLines(_ text: String, into target: IMKTextInput) {
-        guard text.contains(where: \.isNewline), !services.secureInputActive(), let app = target.bundleIdentifier(), chromiumApp(app),
-              !CodeEditors.contains(app), !Self.isTerminal(target), !FieldInfo(app: app).tellsNoField else {
+        guard text.contains(where: \.isNewline), !services.secureInputActive(), let app = target.bundleIdentifier(),
+              placingApp(target).leavesTheCaretShortOfLines else {
             return insert(text, into: target)
         }
         commitRow()
@@ -43,7 +43,7 @@ extension AllInOneIMEInputController {
     @MainActor
     func putsAsOneChange(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
         let isHistoryRow = clipboardWasShown && !session.clipboardShown
-        guard undoesTypedTextByWord(target), text.utf16.count > 1, !Composer.actsInTerminal(text),
+        guard placingApp(target).undoesTypedTextByWord, text.utf16.count > 1, !Composer.actsInTerminal(text),
               isHistoryRow || text.contains(where: \.isWhitespace) else { return false }
         commitRow()
         markRow(" ", replacing: nil, in: target, for: "text put in a code editor as one change", thenPutting: text)
@@ -53,7 +53,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func replacesAsOneChange(_ range: NSRange, with text: String, in target: IMKTextInput) -> Bool {
-        guard undoesTypedTextByWord(target), target.selectedRange() == range else { return false }
+        guard placingApp(target).undoesTypedTextByWord, target.selectedRange() == range else { return false }
         return !Composer.actsInTerminal(text) || !holdsOnlyItsSelection(range, in: target)
     }
 

@@ -28,7 +28,7 @@ extension AllInOneIMEInputController {
         if end != nil {
             log.notice("inserted at the caret, selection not told (typed out, \(text.utf16.count, privacy: .public) UTF-16 units)")
         }
-        if !waits, end != nil, insertsOverItsSelection(target), keysReach(target, duringKey: duringKey) {
+        if !waits, end != nil, placingApp(target).insertsOverItsSelection, keysReach(target, duringKey: duringKey) {
             onceSelectionCollapses(in: target) { $0.typeOut(text, into: target) }
             return true
         }
@@ -39,7 +39,7 @@ extension AllInOneIMEInputController {
     @MainActor
     func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
         log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
-        if insertsOverItsSelection(target), keysReach(target, duringKey: marking) {
+        if placingApp(target).insertsOverItsSelection, keysReach(target, duringKey: marking) {
             onceSelectionCollapses(in: target) { controller in
                 if !controller.putsAsOneChange(text, marking: false, in: target) { controller.insert(text, into: target) }
             }
@@ -51,9 +51,6 @@ extension AllInOneIMEInputController {
         }
         return putInAfterKey(text, range: end, in: target)
     }
-
-    @MainActor
-    private func insertsOverItsSelection(_ target: IMKTextInput) -> Bool { CodeEditors.contains(target.bundleIdentifier()) }
 
     @MainActor
     private func onceSelectionCollapses(in target: IMKTextInput, _ put: @escaping @MainActor (AllInOneIMEInputController) -> Void) {
