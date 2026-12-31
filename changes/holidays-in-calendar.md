@@ -1,6 +1,6 @@
 ---
 section: Added
-guide: features/autocomplete
+guide: features/autocomplete, features/holiday-countdown
 ---
 
 ## en

@@ -50,8 +50,10 @@ final class HolidayCalendars: ObservableObject {
     }
 
     func refreshIfOn() {
-        followed = config()
-        if config().readsHolidays { refresh() } else { forget() }
+        let config = config()
+        if config.holidayCalendars != followed?.holidayCalendars { holidays = nil }
+        followed = config
+        if config.readsHolidays { refresh() } else { forget() }
     }
 
     func refresh() {

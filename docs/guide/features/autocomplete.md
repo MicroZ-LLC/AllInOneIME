@@ -28,13 +28,7 @@ Type one of these at the end of a line, then press `Tab` to put the violet answe
 
 `Tab` always adds the answer after what you typed: `3+5=8`, `5 miles (8 km)`. A space typed after it is fine: the answer stays, with no second space.
 
-## Count down to the holidays of any country
-
-1. In the Mac's **Calendar** app, choose **File → New Holiday Calendar** and pick a country or region.
-2. With Autocomplete on, open **Settings → Typing → Autocomplete (Beta)** and turn on **Count down to holidays in Calendar**. Allow access when macOS asks.
-3. Type `days until ` and the holiday's name as Calendar shows it, such as `days until Juneteenth`.
-
-macOS calls it full access, as it offers no smaller one. Only the subscribed calendars turned on there are read, never your own, and only on this Mac. The ones named for holidays are turned on by themselves; turn off any you don't want. While it is off, the days that are built in still work.
+To count to the holidays of any country, see [Count down to holidays](holiday-countdown.md).
 
 ## Turn a promise into a reminder
 

@@ -35,6 +35,10 @@ struct HolidayCalendarsTests {
 
     @Test func withoutAHolidayCalendarItSaysHowToMakeOne() throws { try expect("ALLOWED asks=1 on=true told=false calendars=true none=true") }
 
+    @Test func aCalendarTurnedOffGivesNoAnswerWhileTheOthersAreReadAgain() throws {
+        try expect("UNTICKED before=true during=false after=true")
+    }
+
     @Test func onlyTheCalendarsTurnedOnAreAskedForTheirEvents() throws {
         try expect("ASKED unchosen=US Holidays none=nothing chosen=School,US Holidays off=nothing listed=School,US Holidays")
     }
@@ -85,6 +89,7 @@ struct HolidayCalendarsTests {
                 signedOut(model)
                 late(model)
                 during(model)
+                unticked(model)
                 showRows(model, FakeCalendars(allowed: false), "REFUSED", none: false)
                 let shown = showRows(model, FakeCalendars(), "ALLOWED")
                 let (holidays, school) = (HolidayCalendar(id: "US Holidays", title: "US Holidays"), HolidayCalendar(id: "School", title: "School"))
@@ -183,6 +188,20 @@ struct HolidayCalendarsTests {
                 }
                 pump(1.5)
                 say("DURING reads=\(fake.count.reads) holidays=\(made.holidays != nil)")
+            }
+
+            static func unticked(_ model: SettingsModel) {
+                let made = fresh(FakeCalendars(delay: 0.5), model)
+                model.config.calendarHolidays = true
+                made.refreshIfOn()
+                pump(1)
+                let before = made.holidays != nil
+                model.config.holidayCalendars = ["School": false]
+                made.refreshIfOn()
+                let during = made.holidays != nil
+                pump(1)
+                say("UNTICKED before=\(before) during=\(during) after=\(made.holidays != nil)")
+                model.config.holidayCalendars = [:]
             }
 
             @discardableResult
