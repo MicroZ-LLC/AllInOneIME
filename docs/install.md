@@ -81,6 +81,6 @@ cd AllInOneIME
 make install
 ```
 
-`make install` downloads librime and the app's Zhuyin, Wubi and shape code data and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
+`make install` downloads librime and the app's shape code data and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
 The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise add Chinese in Settings → Typing, which downloads the pack, as with the released app.
 `make status` shows the installed version (`version:`) and whether it's in your input sources (`listed:`). To uninstall: `make uninstall`.

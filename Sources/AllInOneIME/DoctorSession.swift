@@ -129,7 +129,7 @@ enum DoctorSession {
             case .downloading: state = .downloading
             case .notInstalled, .failed: state = packs.isInstalled(pack) ? .installed : .missing
             }
-            if state == .installed, RimeDirectories.override == nil { state = .of(pack, in: packs.store, for: config) }
+            if state == .installed, RimeDirectories.override == nil { state = .of(pack, in: packs.store, for: config, rimeUserFolder: RimeDirectories.user) }
             facts.packs[language] = state
         }
         facts.skippedExtensions = LiveExtensions.current(config).skipped.prefix(10).map {

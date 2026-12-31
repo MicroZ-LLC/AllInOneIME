@@ -16,14 +16,8 @@ They are not stored in this repository.
 | librime-lua (plugin, in the release build) | 68f9c36 | BSD-3-Clause | https://github.com/hchunhui/librime-lua |
 | librime-octagram (plugin, in the release build) | dfcc151 | BSD-3-Clause | https://github.com/lotem/librime-octagram |
 | librime-predict (plugin, in the release build) | 920bd41 | BSD-3-Clause | https://github.com/rime/librime-predict |
-| Chinese language pack, `zh-pinyin` (rime-ice, Quick, the Cangjie shape codes: nothing of it in the app or on the disk image) | as published | GPL-3.0 and LGPL-3.0, listed in its repository's [NOTICES.md](https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md) | https://github.com/MicroZ-LLC/AllInOneIME-languages |
+| Chinese language pack, `zh-pinyin` (rime-ice, Quick, the Cangjie shape codes, Zhuyin, Wubi: nothing of it in the app or on the disk image) | as published | GPL-3.0 and LGPL-3.0, listed in its repository's [NOTICES.md](https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md) | https://github.com/MicroZ-LLC/AllInOneIME-languages |
 | OpenCC conversion data for Traditional characters (`s2twp.json`, `s2hk.json`, `s2tw.json`, and for Zhuyin and Quick `t2tw.json`, `t2hk.json`, `t2s.json`, with their `.ocd2` dictionaries, in the app's `Contents/SharedSupport/opencc`), from librime's own build of its dependencies (`rime-deps-de4700e-macOS-universal.tar.bz2`) | 556ed22, as pinned by librime 1.16.1 | Apache-2.0 | https://github.com/BYVoid/OpenCC |
-| rime-bopomofo 注音 (Zhuyin's `bopomofo` schema and `zhuyin.yaml`, in the app's `Contents/SharedSupport/rime-zhuyin`) | 6085c9a | LGPL-3.0 | https://github.com/rime/rime-bopomofo |
-| rime-terra-pinyin 地球拼音 (`terra_pinyin.dict.yaml`, the dictionary Zhuyin types from, in `rime-zhuyin`; modified: Taiwan's words and readings added, below) | 723e51b | LGPL-3.0 | https://github.com/rime/rime-terra-pinyin |
-| libchewing-data 新酷音 (its word list `tsi.csv`: words, readings and weights added to `terra_pinyin.dict.yaml`) | c44e81a (v2026.3.22) | LGPL-2.1-or-later, used under the LGPL-3.0 | https://github.com/chewing/libchewing-data |
-| rime-stroke 五筆畫 (`stroke.schema.yaml`, `stroke.dict.yaml`: Zhuyin's reverse lookup by strokes, in `rime-zhuyin`) | 1e8fff9 | LGPL-3.0 | https://github.com/rime/rime-stroke |
-| rime-essay 八股文 (`essay.txt`, the word list that weighs the words of both dictionaries, and of Quick's, in `rime-zhuyin`) | 054920d | LGPL-3.0 | https://github.com/rime/rime-essay |
-| rime-wubi 五笔 86 (Wubi's `wubi86` schema and its dictionary `wubi86.dict.yaml`, in the app's `Contents/SharedSupport/rime-wubi`) | 152a0d3 | LGPL-3.0 | https://github.com/rime/rime-wubi |
 | rime-lua-aux-code 辅助码 (its filter `lua/aux_code.lua`, unmodified, with the app's other Lua in `Contents/SharedSupport/rime-lua`; never its updater; and its tables of shape codes in `Contents/SharedSupport/rime-aux-code/aux_code`: `flypy_full.txt` 鹤形, its own, and those below but Cangjie's, which is in the Chinese language pack) | f978003 | MIT | https://github.com/HowcanoeWang/rime-lua-aux-code |
 | moqima-tables 墨奇码 (`moqi_aux_code.txt`, as rime-lua-aux-code has it, in `rime-aux-code/aux_code`) | rime-lua-aux-code's f978003; license at 6d8ba8f | MIT | https://github.com/gaboolic/moqima-tables |
 | rime-wubi 五笔 86 (`wubi86-code.txt`, rime-lua-aux-code's table of the Wubi 86 codes from rime-wubi's dictionary, in `rime-aux-code/aux_code`) | rime-lua-aux-code's f978003; license at 152a0d3 | LGPL-3.0 | https://github.com/rime/rime-wubi |
@@ -565,38 +559,6 @@ language pack (zh-pinyin), with its LICENSE; the NOTICES.md named above says wha
 is linked into the pack's `lua/` beside rime-ice's; what AllInOneIME changes of rime-ice's schemas, it changes in a patch of
 its own in the Rime user folder (`rime_ice.custom.yaml`).
 
-## rime-bopomofo, rime-terra-pinyin, rime-stroke, rime-essay and libchewing-data (Zhuyin)
-
-These are licensed under the GNU Lesser General Public License v3.0 (not the license of AllInOneIME itself), which
-incorporates the GNU General Public License v3.0 (its text, which the LGPL-3.0 asks to go with it, is `Contents/Resources/licenses/GPL-3.0.txt` in the app and `LICENSE-GPL-3.0.txt` on the disk image: see the end of this file). Their copyright holders, as
-each repository's AUTHORS file lists them: rime-bopomofo, Gong Chen (佛振); rime-terra-pinyin, Gong Chen and Kunki
-Chiu, with data refined from Chewing (新酷音, LGPL), OpenCC (Apache-2.0), Android Pinyin IME (Apache-2.0) and
-moedict.tw (萌典, CC0 1.0); rime-stroke, 四季的風, 雪齋, Kunki Chou and 宋天, redistributed under the LGPL after the
-licensing statement of the CNS11643 database; rime-essay, Gong Chen, Kunki Chiu and ksqsf, with data refined from the
-same sources. The files Zhuyin uses are in the app bundle under `Contents/SharedSupport/rime-zhuyin`, each repository's
-LICENSE and AUTHORS beside them in `rime-zhuyin/<repository>/`; the license's text is also
-`LICENSE-Zhuyin-data-LGPL-3.0.txt` on the disk image. Their source is at the commits listed above. All but one are
-unmodified (what AllInOneIME changes of the schema, it changes in a patch of its own in the Rime user folder,
-`bopomofo.custom.yaml`).
-
-`terra_pinyin.dict.yaml` is modified by AllInOneIME (since 2026-12-30; the date is in its header): words, readings and
-weights from libchewing-data's word list (Copyright (c) libchewing Core Team; the GNU Lesser General Public License,
-version 2.1 or any later version, of which AllInOneIME takes version 3.0) are added, with a few readings and weights of
-AllInOneIME's own for how Taiwan writes and says them. The modified dictionary is a text file of its own in the app, under
-the LGPL-3.0; `Scripts/merge-zhuyin-words.py` in this repository makes it from the two sources above (`make deps`), and
-the word list's own notice is beside it in `rime-zhuyin/libchewing-data/NOTICE`.
-
-## rime-wubi (Wubi 86)
-
-Its schema and dictionary are licensed under the GNU Lesser General Public License v3.0 (not the license of AllInOneIME
-itself), which incorporates the GNU General Public License v3.0 (its text, which the LGPL-3.0 asks to go with it, is `Contents/Resources/licenses/GPL-3.0.txt` in the app and `LICENSE-GPL-3.0.txt` on the disk image: see the end of this file). Their copyright
-holders, as its AUTHORS file lists them: the dictionary, `wubi86.dict.yaml`, derived from ibus-table by acevery (Yu
-Yuwei), based on the original work of 王永民 (Wang Yongmin, public domain); the schema, `wubi86.schema.yaml`, Gong Chen.
-The files Wubi uses are included unmodified in the app bundle under `Contents/SharedSupport/rime-wubi` (what AllInOneIME
-changes, it changes in a patch of its own in the Rime user folder, `wubi86.custom.yaml`), with rime-wubi's LICENSE and
-AUTHORS beside them; the license's text is also `LICENSE-Wubi-data-LGPL-3.0.txt` on the disk image. Their source is at
-the commit listed above.
-
 ## rime-wubi (shape codes)
 
 The table of shape codes from it, `wubi86-code.txt` (made by rime-lua-aux-code's contributors from rime-wubi's
@@ -605,14 +567,15 @@ repository is. Its copyright holders, as the repository's AUTHORS file lists the
 by acevery (Yu Yuwei), based on the original work of 王永民 (Wang Yongmin, public domain); the schema, Gong Chen. It is
 included unmodified in the app bundle under `Contents/SharedSupport/rime-aux-code/aux_code` (what AllInOneIME changes, it
 changes in the patch of its own in the Rime user folder), rime-wubi's LICENSE and AUTHORS beside it in
-`rime-aux-code/rime-wubi/`; the license's text is also `LICENSE-Zhuyin-data-LGPL-3.0.txt` on the disk image. Its source is
+`rime-aux-code/rime-wubi/`; the license's text is also `LICENSE-Wubi-data-LGPL-3.0.txt` on the disk image (and
+`LICENSE-Zhuyin-data-LGPL-3.0.txt`, the same text). Its source is
 rime-lua-aux-code at the commit listed above. Two more tables of rime-lua-aux-code are not in the app: the Cangjie one,
 `cangjie5_quick_code.txt`, comes with the Chinese language pack, and the 自然码 one (from copperay/ZRM_Aux-code, which has
 no license and says "禁止商用", no commercial use) is not included anywhere.
 
 ## The GNU General Public License v3.0's text (required by LGPL-3.0)
 
-The LGPL-3.0, under which Zhuyin's and Wubi's data and the Wubi 86 shape codes' table are in the app, incorporates the
+The LGPL-3.0, under which the Wubi 86 shape codes' table is in the app, incorporates the
 GNU General Public License v3.0 and asks that a copy of both go with the work. The GPL-3.0's text is therefore in the
 app as `Contents/Resources/licenses/GPL-3.0.txt` (required by LGPL-3.0; the FSF's text, unmodified:
 https://www.gnu.org/licenses/gpl-3.0.txt) and on the disk image as `LICENSE-GPL-3.0.txt`. It is a license document
@@ -686,8 +649,6 @@ FSL-1.1-ALv2   SharedSupport/rime-lua/allinoneime_removed.lua    AllInOneIME (th
 MIT            SharedSupport/rime-lua/aux_code.lua               HowcanoeWang/rime-lua-aux-code
 MIT            SharedSupport/rime-aux-code/                      HowcanoeWang/rime-lua-aux-code, gaboolic/moqima-tables; LGPL-3.0: rime/rime-wubi's table
 Apache-2.0     SharedSupport/opencc/                             BYVoid/OpenCC (librime's rime-deps)
-LGPL-3.0       SharedSupport/rime-zhuyin/                        rime/rime-bopomofo, rime-terra-pinyin (modified), rime-stroke, rime-essay; chewing/libchewing-data
-LGPL-3.0       SharedSupport/rime-wubi/                          rime/rime-wubi
 # rime-ice (GPL-3.0): the Chinese language pack's, never the app's. By name, every top-level item of its release zip
 # (rime-ice 2026.06.30's full.zip) but its LICENSE (the GPL-3.0's text: rule (c)), and what librime builds from it
 # (build/); by content, every file of the zip (Scripts/rime-ice-files.sha256).

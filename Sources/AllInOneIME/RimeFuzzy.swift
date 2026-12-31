@@ -58,6 +58,7 @@ enum RimeFuzzy {
     @MainActor
     static func follow(_ config: Config?) {
         guard let config, Config.selfTestURL == nil, RimeService.shared.isStarted else { return }
+        LanguagePackManager.shared.downloadWhatChineseLacks(for: config)
         let characters = written.changed(config)
         let scheme = config.typedPinyin, shapeCode = config.typedShapeCode
         guard characters != nil || scheme != writtenScheme || shapeCode != writtenShapeCode else { return }

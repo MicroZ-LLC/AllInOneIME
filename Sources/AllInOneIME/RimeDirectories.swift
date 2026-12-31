@@ -12,12 +12,6 @@ enum RimeDirectories {
     static var code: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-lua")
     }
-    static var zhuyin: URL? {
-        Bundle.main.sharedSupportURL?.appendingPathComponent("rime-zhuyin")
-    }
-    static var wubi: URL? {
-        Bundle.main.sharedSupportURL?.appendingPathComponent("rime-wubi")
-    }
     static var auxCode: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-aux-code")
     }

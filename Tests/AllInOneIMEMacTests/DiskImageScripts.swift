@@ -27,8 +27,8 @@ struct DiskImageLicencesTests {
         let staged = try DiskImageScripts.copies().filter { $0.name == "Scripts/stage-dmg-files.sh" }.flatMap { $0.copies }
         for (source, name) in [("$repo/LICENSE", "LICENSE.txt"),
                                ("$repo/Resources/licenses/GPL-3.0.txt", "LICENSE-GPL-3.0.txt"),
-                               ("$thirdparty/rime-zhuyin/rime-bopomofo/LICENSE", "LICENSE-Zhuyin-data-LGPL-3.0.txt"),
-                               ("$thirdparty/rime-wubi/LICENSE", "LICENSE-Wubi-data-LGPL-3.0.txt"),
+                               ("$thirdparty/rime-aux-code/rime-wubi/LICENSE", "LICENSE-Zhuyin-data-LGPL-3.0.txt"),
+                               ("$thirdparty/rime-aux-code/rime-wubi/LICENSE", "LICENSE-Wubi-data-LGPL-3.0.txt"),
                                ("$repo/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md")] {
             #expect(staged.contains(#"cp "\#(source)" "$stage/\#(name)""#), "the disk image needs \(name)")
         }

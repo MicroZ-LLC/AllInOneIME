@@ -23,6 +23,7 @@ final class LanguagePackManager: ObservableObject {
     private var startedSilently = false
     private var waitsForQuiet = false
     private var whyOff = ""
+    private var lookedFor: [String] = []
     private nonisolated static let silentPacks = [LanguagePack.chinesePinyin, .koreanHangul, .hindiPhonetic]
     private nonisolated static let quietCheck: Duration = .seconds(60)
 
@@ -123,10 +124,23 @@ final class LanguagePackManager: ObservableObject {
     func launch() {
         settleLastSwitch()
         updateAfterTheStart()
-        if isInstalled(.chinesePinyin) { return RimeStartup.start(askedByUser: false) }
+        if isInstalled(.chinesePinyin) {
+            RimeStartup.start(askedByUser: false)
+            return downloadWhatChineseLacks(for: LiveConfig.currentIfValid)
+        }
         guard LanguagePackMigration.wantsChinese(rimeUserFolder: RimeDirectories.user) else { return }
         keepChineseInSettings()
         log.notice("Chinese pack missing for a user who had Chinese: downloading it")
+        download(.chinesePinyin)
+    }
+
+    func downloadWhatChineseLacks(for config: Config?) {
+        guard let config, RimeDirectories.override == nil, !Self.isOff(.chinesePinyin) else { return }
+        let needed = LanguagePack.chinesePinyin.filesNeeded(by: config)
+        guard needed != lookedFor else { return }
+        lookedFor = needed
+        guard store.installed(.chinesePinyin) != nil, store.lacksFiles(.chinesePinyin, for: config) else { return }
+        log.notice("the Chinese pack lacks what \(config.typedPinyin.rawValue, privacy: .public) types from: updating it")
         download(.chinesePinyin)
     }
 
@@ -360,19 +374,9 @@ enum RimeStartup {
             log.error("could not link the Rime scripts: \(String(describing: error), privacy: .public)")
         }
         do {
-            try store.linkData(.chinesePinyin, from: RimeDirectories.zhuyin, names: PinyinScheme.zhuyinData)
+            try store.linkData(.chinesePinyin, from: nil, names: PinyinScheme.zhuyinData + PinyinScheme.wubiData + PinyinScheme.quickData)
         } catch {
-            log.error("could not link Zhuyin's data: \(String(describing: error), privacy: .public)")
-        }
-        do {
-            try store.linkData(.chinesePinyin, from: RimeDirectories.wubi, names: PinyinScheme.wubiData)
-        } catch {
-            log.error("could not link Wubi's data: \(String(describing: error), privacy: .public)")
-        }
-        do {
-            try store.linkData(.chinesePinyin, from: nil, names: PinyinScheme.quickData)
-        } catch {
-            log.error("could not unlink Quick's data: \(String(describing: error), privacy: .public)")
+            log.error("could not unlink the data an earlier app carried: \(String(describing: error), privacy: .public)")
         }
         do {
             try store.linkData(.chinesePinyin, from: RimeDirectories.auxCode, names: ShapeCode.appTables)

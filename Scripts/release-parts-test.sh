@@ -48,11 +48,6 @@ for name in $(value AUX_CODE_TABLES) $(value AUX_CODE_PACK_TABLE); do put "rime-
 put rime-aux-code/moqima-tables/LICENSE
 put rime-aux-code/rime-wubi/LICENSE
 put rime-aux-code/rime-wubi/AUTHORS
-put rime-zhuyin/rime-bopomofo/LICENSE
-put rime-zhuyin/libchewing-data/NOTICE
-put rime-zhuyin/rime-essay/AUTHORS
-put rime-wubi/LICENSE
-put rime-wubi/AUTHORS
 # The icons are made of older files.
 find "$app/Resources" -type f -exec touch -t 202001010000 {} +
 find "$app/Scripts" -type f -exec touch -t 201901010000 {} +
@@ -154,8 +149,8 @@ same() { if cmp -s "$parts/dmg-stage/$1" "$app/$2"; then ok "$1 is $2"; else bad
 same "Read Me 安装说明.txt" Resources/DMG-ReadMe.txt
 same LICENSE.txt LICENSE
 same LICENSE-GPL-3.0.txt Resources/licenses/GPL-3.0.txt
-same LICENSE-Zhuyin-data-LGPL-3.0.txt ThirdParty/rime-zhuyin/rime-bopomofo/LICENSE
-same LICENSE-Wubi-data-LGPL-3.0.txt ThirdParty/rime-wubi/LICENSE
+same LICENSE-Zhuyin-data-LGPL-3.0.txt ThirdParty/rime-aux-code/rime-wubi/LICENSE
+same LICENSE-Wubi-data-LGPL-3.0.txt ThirdParty/rime-aux-code/rime-wubi/LICENSE
 same THIRD_PARTY_NOTICES.md THIRD_PARTY_NOTICES.md
 same .VolumeIcon.icns Resources/AppIcon.icns
 mkdir "$work/stage" && mv "$third" "$work/shared"

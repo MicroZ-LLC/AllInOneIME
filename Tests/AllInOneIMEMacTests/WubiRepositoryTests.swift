@@ -22,16 +22,15 @@ struct WubiRepositoryTests {
         #expect(PinyinScheme.others.contains(.wubi))
     }
 
-    @Test func theAppCarriesRimeWubisDataAndItsLicense() throws {
+    @Test func thePackCarriesWubisDataAndTheAppOnlyItsShapeCodes() throws {
         let makefile = try read("Makefile")
         #expect(makefile.contains("WUBI_FILES := " + PinyinScheme.wubiData.joined(separator: " ")))
-        #expect(makefile.contains("RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07"))
-        #expect(makefile.contains("RIME_WUBI_SCHEMA_SHA256 :=") && makefile.contains("RIME_WUBI_DICT_SHA256   :="))
-        #expect(makefile.contains(#"ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi""#))
-        #expect(try read("Scripts/stage-dmg-files.sh").contains(#"cp "$thirdparty/rime-wubi/LICENSE" "$stage/LICENSE-Wubi-data-LGPL-3.0.txt""#))
+        #expect(makefile.contains("ZHUYIN_FILES := " + PinyinScheme.zhuyinData.joined(separator: " ")))
+        #expect(!makefile.contains("SharedSupport/rime-wubi") && !makefile.contains("SharedSupport/rime-zhuyin"))
+        #expect(try read("Scripts/stage-dmg-files.sh").contains(#"cp "$thirdparty/rime-aux-code/rime-wubi/LICENSE" "$stage/LICENSE-Wubi-data-LGPL-3.0.txt""#))
         #expect(try read("Resources/DMG-ReadMe.txt").contains("LICENSE-Wubi-data-LGPL-3.0.txt"))
         let notices = try read("THIRD_PARTY_NOTICES.md")
-        #expect(notices.contains("## rime-wubi (Wubi 86)") && notices.contains("wubi86.custom.yaml"))
+        #expect(notices.contains("## rime-wubi (shape codes)") && !notices.contains("Contents/SharedSupport/rime-wubi"))
         #expect(notices.contains("LICENSE-Wubi-data-LGPL-3.0.txt"))
     }
 

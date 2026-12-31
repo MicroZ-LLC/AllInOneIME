@@ -70,27 +70,10 @@ RIME_DEPS_SHA256  := 087e753056f092f644cc4a470f64ecf2cd9de18e684b220e0588f86f6b9
 OPENCC_FILES      := s2twp.json s2hk.json s2tw.json STPhrases.ocd2 STCharacters.ocd2 TWPhrases.ocd2 TWVariants.ocd2 HKVariants.ocd2 \
                      t2tw.json t2hk.json t2s.json TSPhrases.ocd2 TSCharacters.ocd2
 
-# Zhuyin (Settings → Common → Chinese → Typing), LGPL-3.0, each repository at a pinned commit: rime-bopomofo's
-# `bopomofo` schema (the Standard/Daqian keys) and its spelling rules (zhuyin.yaml), the dictionary it types from
-# (rime-terra-pinyin's terra_pinyin.dict.yaml), the dictionary its reverse lookup by strokes reads (rime-stroke's) and the
-# word list that weighs the words of both (rime-essay's essay.txt). The app carries them (Contents/SharedSupport/
-# rime-zhuyin, linked into the Chinese pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where
-# Zhuyin is picked (a couple of seconds). Each repository's LICENSE and AUTHORS go with them (rime-zhuyin/<repository>/).
-# Into the dictionary go Taiwan's words and readings: libchewing-data's word list (新酷音, LGPL-2.1-or-later), added by
-# Scripts/merge-zhuyin-words.py. ZHUYIN_MERGE_VERSION is the day that script, or what it is given, last changed: the
-# dictionary's header names it and CHEWING_DATA_COMMIT, and a dictionary with others is made again.
-RIME_BOPOMOFO_COMMIT     := 6085c9a38a4a728047862b33d67eee18aa86f3b9
-RIME_BOPOMOFO_SHA256     := 5fc0719e8fe9b2eb8aa05c505ffb2b39d972e637951531182dd7d745a83bda51
-RIME_TERRA_PINYIN_COMMIT := 723e51bc266cf9464530c1ddedb856aa18e3da34
-RIME_TERRA_PINYIN_SHA256 := 34dd53684366f2e6b6598fa019ab68171aaa738da064768fab0d4349530f5841
-RIME_STROKE_COMMIT       := 1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48
-RIME_STROKE_SHA256       := 1347a57ab4cf269be9b1c49ce50facfe60617207f2780604fe82914070da8a80
-RIME_ESSAY_COMMIT        := 054920de4f54c9e5994276a96a4fc2a35cb51aa3
-RIME_ESSAY_SHA256        := 3339b40aae91b0216d393aeccc6a8f7daad56a1f3a5e1ffcf464c80690d1b6ce
-CHEWING_DATA_COMMIT      := c44e81aef24b06f1509f19e1be54c99812d0c43f
-CHEWING_DATA_SHA256      := 8a3847b7f4b2d5493b0abbbffcd409c1844703e10b6a31572abc1a3ceb5017b3
-ZHUYIN_MERGE_VERSION     := 2026-12-30
+# Zhuyin's and Wubi's data, which the tests read (`PinyinScheme.zhuyinData`, `wubiData`): the Chinese pack's since its
+# 1.2.0, never the app's. librime compiles them where one of them is picked (a couple of seconds).
 ZHUYIN_FILES := bopomofo.schema.yaml zhuyin.yaml terra_pinyin.dict.yaml stroke.schema.yaml stroke.dict.yaml essay.txt
+WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
 
 # Shape codes (辅助码, Settings → Common → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
 # commit, its filter (lua/aux_code.lua; never its updater, which downloads) and the tables of it the app may carry: 墨奇
@@ -109,16 +92,6 @@ MOQIMA_TABLES_COMMIT := 6d8ba8f1c57466f358e682baefe11bbd0fe389ab
 RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07
 RIME_WUBI_LICENSE_SHA256 := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
 RIME_WUBI_AUTHORS_SHA256 := 4e4ca0e3ae6763a7cd5913f92c3b28091a7ec97d5cf4fc96c8f1a294e43f2839
-
-# Wubi 86 (Settings → Common → Chinese → Typing), LGPL-3.0: rime-wubi's `wubi86` schema and its dictionary, unmodified, at
-# the commit the shape codes' table is from (RIME_WUBI_COMMIT), each file checked against its sha256, LICENSE and AUTHORS
-# beside them (the same files as the table's). The app carries them (Contents/SharedSupport/rime-wubi, linked into the
-# Chinese pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where Wubi is picked (a couple of
-# seconds). What the schema takes from other repositories (rime-prelude's punctuation, rime-pinyin-simp's dictionary for
-# its reverse lookup after "z") its patch takes from rime-ice's data instead (`PinyinScheme.ownPatch`): nothing more.
-WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
-RIME_WUBI_SCHEMA_SHA256 := cdb5aac1a9aa071552d5fdffdfe5a6618b429b19358b8b1e003130e835d5a166
-RIME_WUBI_DICT_SHA256   := f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a
 
 # The Chinese language pack, which the tests type with. It is not in the app: users download it in Settings → Common. The
 # repository MicroZ-LLC/AllInOneIME-languages builds, checks and publishes the packs (its README says how); this one only
@@ -142,18 +115,16 @@ RIME_BUILT := $(RIME_DATA)/pack.json
 OPENCC_DATA := $(DEPS)/opencc
 # The last of them: a folder from before one was added is unpacked again.
 OPENCC_BUILT := $(OPENCC_DATA)/$(lastword $(OPENCC_FILES))
-ZHUYIN_DATA  := $(DEPS)/rime-zhuyin
-# The last file its rule writes.
-ZHUYIN_BUILT := $(ZHUYIN_DATA)/rime-essay/AUTHORS
-ZHUYIN_DICT  := terra_pinyin.dict.yaml
-CHEWING_DATA := $(DEPS)/libchewing-data-$(CHEWING_DATA_COMMIT).tar.gz
-WUBI_DATA  := $(DEPS)/rime-wubi
-WUBI_BUILT := $(WUBI_DATA)/AUTHORS
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 
-# Two folders the tests read, made from the pack: Quick's data and the Cangjie table, and that table beside the app's.
+# The folders the tests read, made from the pack: Zhuyin's data, Wubi's, Quick's with the Cangjie table, and that table
+# beside the app's.
+ZHUYIN_DATA   := $(DEPS)/rime-zhuyin
+ZHUYIN_BUILT  := $(ZHUYIN_DATA)/rime-essay/AUTHORS
+WUBI_DATA     := $(DEPS)/rime-wubi
+WUBI_BUILT    := $(WUBI_DATA)/AUTHORS
 QUICK_DATA    := $(DEPS)/rime-quick
 QUICK_BUILT   := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
@@ -163,10 +134,10 @@ CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 all: app
 
 # What ships in the app. A build needs nothing else.
-APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
+APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(AUX_CODE_BUILT)
 
 # That, and the Chinese pack, for the tests.
-deps: $(APP_DEPS) $(RIME_BUILT) $(QUICK_BUILT) $(CANGJIE_BUILT)
+deps: $(APP_DEPS) $(RIME_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(QUICK_BUILT) $(CANGJIE_BUILT)
 
 $(RIME_LIB):
 	mkdir -p $(DEPS)
@@ -192,22 +163,11 @@ ifneq ($(PACK_HERE),$(PACK_VERSION) rime-ice $(RIME_ICE_LISTED))
 $(RIME_BUILT): FORCE
 endif
 
-# $(call zhuyin-outdated,FOLDER): prints something when FOLDER's Zhuyin dictionary isn't the one this Makefile makes.
-zhuyin-outdated = $(shell head -n 1 $(1)/$(ZHUYIN_DICT) 2>/dev/null | grep -q '^\# Rime dictionary' \
-	&& ! grep -qF '($(ZHUYIN_MERGE_VERSION)): words, readings and weights added from libchewing-data $(CHEWING_DATA_COMMIT)' \
-		$(1)/$(ZHUYIN_DICT) && echo outdated)
-ifneq ($(call zhuyin-outdated,$(ZHUYIN_DATA)),)
-$(ZHUYIN_BUILT): FORCE
-endif
-ifneq ($(call zhuyin-outdated,$(RIME_DATA)),)
-$(RIME_BUILT): FORCE
-endif
-
-# The pack in RIME_DATA, with the app's Zhuyin and Wubi files, which the Rime tests and the self-test read there. It is
+# The pack in RIME_DATA, which the Rime tests and the self-test read. It is
 # made in a folder beside RIME_DATA and takes its place at the end, so a run that stops keeps the old one. tar keeps the
-# files' times: librime compares them with those in the prebuilt tables. pack.json alone gets a new time, for the two
+# files' times: librime compares them with those in the prebuilt tables. pack.json alone gets a new time, for the
 # folders made from the pack.
-$(RIME_BUILT): | $(ZHUYIN_BUILT) $(WUBI_BUILT)
+$(RIME_BUILT):
 	[ -f $(DEPS)/$(PACK_ARCHIVE) ] || { curl -fsSL -o $(DEPS)/$(PACK_ARCHIVE).part $(PACK_URL) \
 		&& mv $(DEPS)/$(PACK_ARCHIVE).part $(DEPS)/$(PACK_ARCHIVE); }
 	echo "$(PACK_SHA256)  $(DEPS)/$(PACK_ARCHIVE)" | shasum -a 256 -c - \
@@ -219,7 +179,6 @@ $(RIME_BUILT): | $(ZHUYIN_BUILT) $(WUBI_BUILT)
 	@upstream=$$($(call pack-field,upstream,$(RIME_DATA).new/pack.json)); [ "$$upstream" = "rime-ice $(RIME_ICE_LISTED)" ] \
 		|| { echo "error: the pack is made from $$upstream, but Scripts/rime-ice-files.sha256 lists the files of rime-ice $(RIME_ICE_LISTED)." >&2; \
 			echo "Run Scripts/rime-ice-sha256.sh on the zip that versions.mk of MicroZ-LLC/AllInOneIME-languages names, and write its output to that file." >&2; exit 1; }
-	cp $(addprefix $(ZHUYIN_DATA)/,$(ZHUYIN_FILES)) $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)) $(RIME_DATA).new/
 	touch $(RIME_DATA).new/pack.json
 	rm -rf $(RIME_DATA).old
 	[ ! -e $(RIME_DATA) ] || mv $(RIME_DATA) $(RIME_DATA).old
@@ -237,36 +196,15 @@ $(QUICK_BUILT): $(RIME_BUILT)
 $(CANGJIE_BUILT): $(RIME_BUILT) $(AUX_CODE_BUILT)
 	cp $(RIME_DATA)/aux_code/$(@F) $@
 
-# $(call zhuyin-repo,NAME,COMMIT,SHA256,FILES): rime/NAME's archive at COMMIT, checked; its FILES into ZHUYIN_DATA, its
-# LICENSE and AUTHORS into ZHUYIN_DATA/NAME.
-define zhuyin-repo
-	[ -f $(DEPS)/$(1)-$(2).tar.gz ] || curl -fsSL -o $(DEPS)/$(1)-$(2).tar.gz https://github.com/rime/$(1)/archive/$(2).tar.gz
-	echo "$(3)  $(DEPS)/$(1)-$(2).tar.gz" | shasum -a 256 -c -
-	mkdir -p $(ZHUYIN_DATA)/$(1)
-	tar xzf $(DEPS)/$(1)-$(2).tar.gz -C $(ZHUYIN_DATA) --strip-components 1 $(addprefix $(1)-$(2)/,$(4))
-	tar xzf $(DEPS)/$(1)-$(2).tar.gz -C $(ZHUYIN_DATA)/$(1) --strip-components 1 $(1)-$(2)/LICENSE $(1)-$(2)/AUTHORS
-endef
-
-# Zhuyin's data in ZHUYIN_DATA, as the app carries it. The word list's own header (its title, copyright and licence) is
-# its notice: libchewing-data has no licence file.
-$(ZHUYIN_BUILT):
+# Zhuyin's data in ZHUYIN_DATA and Wubi's in WUBI_DATA, from the pack: their files, each repository's LICENSE and AUTHORS.
+$(ZHUYIN_BUILT): $(RIME_BUILT)
 	rm -rf $(ZHUYIN_DATA) && mkdir -p $(ZHUYIN_DATA)
-	$(call zhuyin-repo,rime-bopomofo,$(RIME_BOPOMOFO_COMMIT),$(RIME_BOPOMOFO_SHA256),bopomofo.schema.yaml zhuyin.yaml)
-	$(call zhuyin-repo,rime-terra-pinyin,$(RIME_TERRA_PINYIN_COMMIT),$(RIME_TERRA_PINYIN_SHA256),terra_pinyin.dict.yaml)
-	$(call zhuyin-repo,rime-stroke,$(RIME_STROKE_COMMIT),$(RIME_STROKE_SHA256),stroke.schema.yaml stroke.dict.yaml)
-	$(call zhuyin-repo,rime-essay,$(RIME_ESSAY_COMMIT),$(RIME_ESSAY_SHA256),essay.txt)
-	[ -f $(CHEWING_DATA) ] || curl -fsSL -o $(CHEWING_DATA) https://github.com/chewing/libchewing-data/archive/$(CHEWING_DATA_COMMIT).tar.gz
-	echo "$(CHEWING_DATA_SHA256)  $(CHEWING_DATA)" | shasum -a 256 -c -
-	mkdir -p $(ZHUYIN_DATA)/libchewing-data
-	tar xzf $(CHEWING_DATA) -C $(ZHUYIN_DATA)/libchewing-data --strip-components 3 \
-		libchewing-data-$(CHEWING_DATA_COMMIT)/dict/chewing/tsi.csv
-	python3 -B Scripts/merge-zhuyin-words.py --spelling $(ZHUYIN_DATA)/zhuyin.yaml --essay $(ZHUYIN_DATA)/essay.txt \
-		--words $(ZHUYIN_DATA)/libchewing-data/tsi.csv --source "libchewing-data $(CHEWING_DATA_COMMIT)" \
-		--date $(ZHUYIN_MERGE_VERSION) $(ZHUYIN_DATA)/$(ZHUYIN_DICT) $(ZHUYIN_DATA)/$(ZHUYIN_DICT).new
-	mv $(ZHUYIN_DATA)/$(ZHUYIN_DICT).new $(ZHUYIN_DATA)/$(ZHUYIN_DICT)
-	grep '^# dc:' $(ZHUYIN_DATA)/libchewing-data/tsi.csv >$(ZHUYIN_DATA)/libchewing-data/NOTICE
-	rm $(ZHUYIN_DATA)/libchewing-data/tsi.csv
-	touch $@
+	cp $(addprefix $(RIME_DATA)/,$(ZHUYIN_FILES)) $(ZHUYIN_DATA)/
+	cp -R $(addprefix $(RIME_DATA)/,rime-bopomofo rime-terra-pinyin rime-stroke libchewing-data rime-essay) $(ZHUYIN_DATA)/
+
+$(WUBI_BUILT): $(RIME_BUILT)
+	rm -rf $(WUBI_DATA) && mkdir -p $(WUBI_DATA)
+	cp $(addprefix $(RIME_DATA)/,$(WUBI_FILES)) $(RIME_DATA)/rime-wubi/LICENSE $(RIME_DATA)/rime-wubi/AUTHORS $(WUBI_DATA)/
 
 # $(call raw-file,OWNER/NAME,COMMIT,FILE,SHA256,FOLDER): FILE of the repository at COMMIT (downloaded once, into DEPS),
 # checked, into FOLDER.
@@ -281,14 +219,6 @@ endef
 # $(call aux-code-license,OWNER/NAME,COMMIT,FILE,SHA256): FILE of the repository at COMMIT, checked, into
 # AUX_CODE_DATA/NAME.
 aux-code-license = $(call raw-file,$(1),$(2),$(3),$(4),$(AUX_CODE_DATA)/$(notdir $(1)))
-
-# Wubi's data in WUBI_DATA, as the app carries it.
-$(WUBI_BUILT):
-	rm -rf $(WUBI_DATA) && mkdir -p $(WUBI_DATA)
-	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),wubi86.schema.yaml,$(RIME_WUBI_SCHEMA_SHA256),$(WUBI_DATA))
-	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),wubi86.dict.yaml,$(RIME_WUBI_DICT_SHA256),$(WUBI_DATA))
-	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),LICENSE,$(RIME_WUBI_LICENSE_SHA256),$(WUBI_DATA))
-	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256),$(WUBI_DATA))
 
 # The shape codes' filter and the app's tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), then their sources'
 # licenses (AUX_CODE_BUILT is the last).
@@ -386,7 +316,7 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# reads for a question about AllInOneIME (UserGuide in the core).
 	cp Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md LICENSE THIRD_PARTY_NOTICES.md \
 		"$(APP)/Contents/Resources/"
-	# The GPL-3.0's text, which the LGPL-3.0 of Zhuyin's and Wubi's data asks to go with it (a license document: nothing
+	# The GPL-3.0's text, which the LGPL-3.0 of the Wubi 86 shape codes' table asks to go with it (a license document: nothing
 	# in the app is GPL; Scripts/check-bundle-licenses.sh allows this one copy).
 	mkdir -p "$(APP)/Contents/Resources/licenses" && cp Resources/licenses/GPL-3.0.txt "$(APP)/Contents/Resources/licenses/"
 	# The logos of Settings → AI's choices (made from the SVGs beside them: Scripts/make-ai-logos.swift).
@@ -417,11 +347,6 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# its Apache-2.0 notice is in THIRD_PARTY_NOTICES.md.
 	mkdir -p "$(APP)/Contents/SharedSupport/opencc"
 	cp $(addprefix $(OPENCC_DATA)/,$(OPENCC_FILES)) "$(APP)/Contents/SharedSupport/opencc/"
-	# Zhuyin's data (LGPL-3.0, each repository's LICENSE and AUTHORS in a folder of its name), linked into the Chinese
-	# pack (`LanguagePackStore.linkData`); its notice is in THIRD_PARTY_NOTICES.md.
-	ditto $(ZHUYIN_DATA) "$(APP)/Contents/SharedSupport/rime-zhuyin"
-# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way. Not Quick's: it comes with the Chinese pack.
-	ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi"
 	# Hardened runtime: library validation then only loads code signed by the same team, and
 	# DYLD_* injection is ignored. Ad-hoc signing (no identity) can't use it. The entitlements
 	# allow, under the hardened runtime, microphone access (voice input), Apple events (Terminal for
@@ -749,7 +674,7 @@ test-screen: deps
 # A language pack from a library, installed and typed with (Scripts/test-pack.sh): the languages repository runs it at
 # release tags before it publishes a pack. PACK_LIBRARY: the library's address; PACK_KEY: its public key, base64.
 test-pack: deps
-	$(TEST_AWS) $(TEST_THREADS) Scripts/test-pack.sh "$(PACK_LIBRARY)" "$(PACK_KEY)" "$(PACK_ID)" "$(ZHUYIN_FILES)" "$(WUBI_FILES)"
+	$(TEST_AWS) $(TEST_THREADS) Scripts/test-pack.sh "$(PACK_LIBRARY)" "$(PACK_KEY)" "$(PACK_ID)"
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
 # SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/oversized-files.txt), both against this repository's
@@ -814,7 +739,6 @@ pr-rules:
 	python3 -B Scripts/test_ci_checkout.py
 	python3 -B Scripts/test_ci_workflows.py
 	python3 -B Scripts/test_mac_build_lock.py
-	python3 -B Scripts/test_merge_zhuyin_words.py
 	python3 -B .github/review/test_review.py
 
 pipeline-check:
