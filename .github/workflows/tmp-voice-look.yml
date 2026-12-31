@@ -56,9 +56,4 @@ jobs:
           swift test --filter 'VoiceLine|VoiceShots|PanelLight' 2>&1 | tail -80
           test "${PIPESTATUS[0]}" = 0
       - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots
-      - if: always()
-        run: rm -f Tests/AllInOneIMEMacTests/VoiceShotsTests.swift; make swiftlint ratchet no-comments
+        run: for f in shots/*.png; do echo "SHOT $(basename "$f") $(base64 -i "$f" | tr -d '\n')"; done
