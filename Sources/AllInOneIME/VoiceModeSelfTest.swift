@@ -68,7 +68,9 @@ extension SelfTest {
 
     @available(macOS 26.0, *)
     private static func testFailing(_ mode: VoiceModeController, in directory: URL) {
-        mode.standIn = { StandInDictation(id: $0, hears: { _ in }, ends: { _ in $2(.failure(VoiceError.unsupportedSystem)) }) }
+        mode.standIn = { id, _, ends in
+            StandInDictation(id: id, hears: { _ in }, ends: { _ in ends(.failure(VoiceError.unsupportedSystem)) })
+        }
         mode.press()
         mode.press()
         let failed = pump(timeout: 3) { if case .failed = mode.mode.phase { true } else { false } }
