@@ -1,6 +1,5 @@
 import AllInOneIMECore
 import AllInOneIMEMac
-import ApplicationServices
 import Foundation
 
 enum PasswordFieldAsking {
@@ -14,23 +13,6 @@ enum PasswordFieldAsking {
                 answered.resume(returning: isSecure(app))
             }
         }
-    }
-}
-
-extension FrontContextReader {
-    static let pageAnswerBudget: TimeInterval = 4
-
-    static func isPasswordInPage(of app: String?) -> Bool? {
-        guard AXIsProcessTrusted(), !SecureInput.isOn, let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return nil }
-        PageContextReader.wake(pid: pid)
-        defer { PageContextReader.release(pid: pid) }
-        let deadline = ProcessInfo.processInfo.systemUptime + pageAnswerBudget
-        PageContextReader.boundCalls()
-        guard let application = FocusedField.application(pid), let focused = builtFocus(application, by: deadline), !SecureInput.isOn else {
-            log.notice("typed pinyin: the page doesn't tell whether it's a password field")
-            return nil
-        }
-        return passwordState(focused, by: deadline)
     }
 }
 

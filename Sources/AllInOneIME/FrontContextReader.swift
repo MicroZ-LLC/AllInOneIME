@@ -75,6 +75,21 @@ enum FrontContextReader {
         return context
     }
 
+    static let pageAnswerBudget: TimeInterval = 4
+
+    static func isPasswordInPage(of app: String?) -> Bool? {
+        guard AXIsProcessTrusted(), !SecureInput.isOn, let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return nil }
+        PageContextReader.wake(pid: pid)
+        defer { PageContextReader.release(pid: pid) }
+        let deadline = ProcessInfo.processInfo.systemUptime + pageAnswerBudget
+        PageContextReader.boundCalls()
+        guard let application = FocusedField.application(pid), let focused = builtFocus(application, by: deadline), !SecureInput.isOn else {
+            log.notice("typed pinyin: the page doesn't tell whether it's a password field")
+            return nil
+        }
+        return passwordState(focused, by: deadline)
+    }
+
     static func passwordState(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool? {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return nil }
