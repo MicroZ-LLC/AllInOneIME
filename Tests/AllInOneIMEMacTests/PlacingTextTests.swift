@@ -63,7 +63,7 @@ enum PlacingTextHarness {
     @MainActor
     enum PlacingRound {
         static let native = ["com.apple.TextEdit", "com.apple.dt.Xcode", "com.apple.Terminal"]
-        static let electron = ["com.tinyspeck.slackmacgap", "com.microsoft.VSCode"]
+        static let electron = ["com.tinyspeck.slackmacgap", "com.microsoft.VSCode", "co.zeit.hyper"]
         static let texts = [("letter", "x"), ("words", "two words"), ("lines", "one\ntwo")]
         static let selected = 3..<16
         static var app = ""

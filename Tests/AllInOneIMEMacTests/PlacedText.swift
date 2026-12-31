@@ -11,7 +11,7 @@ enum PlacedText {
     }
 
     static let apps = ["com.apple.TextEdit", "com.apple.dt.Xcode", "com.apple.Terminal", "com.google.Chrome", "com.tinyspeck.slackmacgap",
-                       "com.microsoft.VSCode", "com.tencent.xinWeChat"]
+                       "com.microsoft.VSCode", "com.tencent.xinWeChat", "co.zeit.hyper"]
 
     static func recorded(for app: String) -> [String: Trace] { [:] }
 }
