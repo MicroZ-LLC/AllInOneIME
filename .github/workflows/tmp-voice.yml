@@ -34,7 +34,7 @@ jobs:
       - if: always()
         run: |
           failed=0
-          for suite in VoiceLine VoiceKeyEventsTests AuditCVoiceAudioQueueTests SpeechHelperTests; do
+          for suite in VoiceLine PanelLight VoiceKeyEventsTests AuditCVoiceAudioQueueTests SpeechHelperTests; do
             echo "SUITE $suite"
             swift test --skip-build --filter "$suite" > "$suite.log" 2>&1 & run=$!
             for second in $(seq 180); do kill -0 $run 2>/dev/null || break; sleep 1; done

@@ -47,7 +47,7 @@ struct PanelLightTests {
         }
     }
 
-    @Test(arguments: [PanelLight.Ground.dark, .light, .darkPage, .lightPage]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
+    @Test(arguments: [PanelLight.Ground.dark, .light, .darkPage, .lightPage, .darkHearing, .lightHearing]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
         let made = try #require(PanelLightPictures.make(on: ground))
         #expect(made.specks.count == 2 && made.beam.height == Int(PanelBeam.height * PanelLightPictures.pixels))
     }

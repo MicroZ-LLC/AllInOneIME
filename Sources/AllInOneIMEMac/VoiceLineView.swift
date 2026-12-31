@@ -11,6 +11,7 @@ public final class VoiceLineView: NSView {
 
     private(set) var line = VoiceLine()
     let light = PanelLightView(frame: .zero)
+    let hearingLight = PanelLightView(frame: .zero)
     let words = VoiceWordsView(frame: .zero)
     let caret = CALayer()
     private let caretSpot = NSView()
@@ -24,7 +25,7 @@ public final class VoiceLineView: NSView {
     override public init(frame: NSRect) {
         super.init(frame: frame)
         for view in [self, caretSpot] { view.wantsLayer = true }
-        [light, words, caretSpot].forEach(addSubview)
+        [light, hearingLight, words, caretSpot].forEach(addSubview)
         caretSpot.layer?.addSublayer(caret)
         (caret.shadowOpacity, caret.shadowRadius, caret.shadowOffset) = (0.9, 4, .zero)
         light.displayOptionsChanged = { [weak self] in self?.wake() }
@@ -119,13 +120,16 @@ public final class VoiceLineView: NSView {
     }
 
     private func shine(from x: Double, to end: Double, middle: Double) {
-        let display = display()
-        light.isHidden = !display.seesThrough
-        guard !light.isHidden else { return light.still() }
+        let display = display(), isHearing = look.stage == .hearing
+        light.isHidden = !display.seesThrough || isHearing
+        hearingLight.isHidden = !display.seesThrough || !isHearing
         let area = NSRect(x: x - Self.lead, y: middle - VoiceLine.height / 2, width: end - x + Self.lead, height: VoiceLine.height)
         let caret = CGRect(x: Self.lead - 1, y: (VoiceLine.height - Self.caretHeight) / 2, width: 2, height: Self.caretHeight)
         let reach = PanelLight.Reach(strength: Self.stepped(line.strength), length: Self.stepped(line.length))
-        light.show(PanelLightView.Place(caret: caret, reach: reach, ground: ground), in: area, typed: look.text, moves: display.moves)
+        for (light, ground) in [(light, ground), (hearingLight, PanelLight.Ground.hearing(dark: isDark))] {
+            let place = PanelLightView.Place(caret: caret, reach: reach, ground: ground)
+            light.show(place, in: area, typed: look.text, moves: display.moves && !light.isHidden)
+        }
     }
 
     private static func stepped(_ share: Double) -> Double { (share * 50).rounded() / 50 }
