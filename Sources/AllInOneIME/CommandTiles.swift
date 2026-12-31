@@ -19,7 +19,11 @@ struct CommandTileLook {
 }
 
 struct CommandTiles: View {
-    private struct TileUnderHeading: Hashable { var id: String }
+    private struct Place: Hashable {
+        var heading: CommandShelf.Heading
+        var tile: CommandShelf.Tile
+        var underHeading = false
+    }
 
     let shelf: CommandShelf
     let chosen: CommandShelf.Tile?
@@ -44,12 +48,13 @@ struct CommandTiles: View {
 
     static func reveal(_ section: CommandShelf.Section, in shelf: CommandShelf, _ proxy: ScrollViewProxy) {
         if section == shelf.sections.first { return proxy.scrollTo(top, anchor: .top) }
-        if let tile = section.tiles.first { reveal(tile, proxy) }
+        if let tile = section.tiles.first { reveal(tile, in: shelf, proxy) }
     }
 
-    static func reveal(_ tile: CommandShelf.Tile, _ proxy: ScrollViewProxy) {
-        proxy.scrollTo(tile.id)
-        DispatchQueue.main.async { proxy.scrollTo(TileUnderHeading(id: tile.id)) }
+    static func reveal(_ tile: CommandShelf.Tile, in shelf: CommandShelf, _ proxy: ScrollViewProxy) {
+        guard let heading = shelf.sections.first(where: { $0.tiles.contains(tile) })?.heading else { return }
+        proxy.scrollTo(Place(heading: heading, tile: tile))
+        DispatchQueue.main.async { proxy.scrollTo(Place(heading: heading, tile: tile, underHeading: true)) }
     }
 
     static func section(for spot: SettingsSpot?, in shelf: CommandShelf) -> CommandShelf.Section? {
@@ -60,8 +65,11 @@ struct CommandTiles: View {
 
     private func part(_ section: CommandShelf.Section) -> some View {
         Section {
-            ForEach(section.tiles) { tile in
-                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
+            ForEach(section.tiles.map { Place(heading: section.heading, tile: $0) }, id: \.self) { place in
+                view(of: place.tile).id(place).background {
+                    Color.clear.padding(.top, -Self.headingHeight - Self.spacing)
+                        .id(Place(heading: place.heading, tile: place.tile, underHeading: true))
+                }
             }
         } header: {
             heading(section).frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
@@ -78,8 +86,7 @@ struct CommandTiles: View {
     }
 
     private func view(of tile: CommandShelf.Tile) -> some View {
-        CommandTile(look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, remove: remove(tile)) { choose(tile) }
-            .id(tile.id)
+        CommandTile(id: tile.id, look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, remove: remove(tile)) { choose(tile) }
     }
 }
 
