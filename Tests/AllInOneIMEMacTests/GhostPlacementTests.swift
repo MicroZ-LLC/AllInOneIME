@@ -20,6 +20,14 @@ struct GhostPlacementTests {
         #expect(edge?.maxX == 1440)
     }
 
+    @Test func underTheLineWhenTextFollows() {
+        func below(_ caret: CGRect) -> CGRect? {
+            GhostPlacement.frame(size: size, caret: caret, visible: screen, field: nil, chrome: chrome, minimumText: few, below: true)
+        }
+        #expect(below(caret) == CGRect(x: 101, y: 482, width: 300, height: 16))
+        #expect(below(CGRect(x: 100, y: 5, width: 0, height: 18)) == CGRect(x: 101, y: 25, width: 300, height: 16), "above it at the screen's end")
+    }
+
     @Test func aNarrowFieldCutsItAtTheFieldsEdge() {
         let field = CGRect(x: 40, y: 490, width: 200, height: 40)
         let cut = frame(field: field)

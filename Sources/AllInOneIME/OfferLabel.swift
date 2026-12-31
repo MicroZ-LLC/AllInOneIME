@@ -82,7 +82,8 @@ extension GhostOverlay {
         let caret = NSRect(x: place.x, y: place.line.minY, width: 0, height: place.line.height)
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: caret.midY)) } ?? NSScreen.main
         guard let frame = GhostPlacement.frame(size: label.size, caret: caret, visible: screen?.visibleFrame, field: field,
-                                               chrome: label.chrome, minimumText: label.minimumTextWidth) else {
+                                               chrome: label.chrome, minimumText: label.minimumTextWidth,
+                                               below: offer.textFollows) else {
             hide()
             return false
         }
