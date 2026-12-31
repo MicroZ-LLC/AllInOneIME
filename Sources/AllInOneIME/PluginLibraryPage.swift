@@ -60,6 +60,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             if let now, !contents.shelf.tiles.contains(now) { (query, filter) = ("", .all) }
         }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
+        .onAppear { model.loadLibrary() }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
         .confirmationDialog(tr("移除这个插件？", "Remove this plugin?"),

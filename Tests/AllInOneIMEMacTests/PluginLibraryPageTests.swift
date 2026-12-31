@@ -6,15 +6,30 @@ struct PluginLibraryPageTests {
 
     private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
 
-    @Test func theLibraryIsFetchedOnlyOnBrowseLibrary() throws {
+    @Test func theLibraryIsFetchedWhenTheCommandsPageOpens() throws {
+        let lines = try lines()
+        let opened = try #require(lines.firstIndex(of: "COMMANDS"), "\(lines)")
+        let shown = try #require(lines.firstIndex { $0.hasPrefix("OPENED ") }, "\(lines)")
+        #expect(!lines[..<opened].contains { $0.hasPrefix("ASKED /index") }, "asked before the page opened: \(lines)")
+        #expect(lines[opened..<shown].contains { $0.hasPrefix("ASKED /index") }, "Available stays without the library's plugins: \(lines)")
+        #expect(lines[shown] == "OPENED error=false browse=true", "a failed fetch nobody asked for shows, or can't be tried again: \(lines)")
+        let reopened = try #require(lines.firstIndex(of: "AGAIN"), "\(lines)"), tried = try #require(lines.firstIndex(of: "TRIED"), "\(lines)")
+        #expect(lines[reopened..<tried].contains { $0.hasPrefix("ASKED /index") }, "back online, the page doesn't try again: \(lines)")
+        let refused = try #require(lines.firstIndex(of: "AFTER failed=true"), "\(lines)")
+        let back = try #require(lines.firstIndex(of: "BACK"), "\(lines)")
+        let stayed = try #require(lines.firstIndex(of: "STAYED"), "\(lines)")
+        #expect(lines[refused..<back].contains { $0.hasPrefix("ASKED /index") }, "a failed click stops the page from trying again: \(lines)")
+        #expect(!lines[back..<stayed].contains { $0.hasPrefix("ASKED /index") }, "asked again though the list is there: \(lines)")
+    }
+
+    @Test func theLibraryIsFetchedOnAClick() throws {
         let lines = try lines()
         let clicked = try #require(lines.firstIndex(of: "BROWSING"), "\(lines)")
-        #expect(lines[..<clicked].contains("OPENING"), "\(lines)")
-        #expect(!lines[..<clicked].contains { $0.hasPrefix("ASKED /index") }, "asked before the click: \(lines)")
         #expect(lines[clicked...].contains { $0.hasPrefix("ASKED /index") }, "not asked on the click: \(lines)")
         let again = try #require(lines.firstIndex { $0.hasPrefix("REFRESHING fetched=") && $0 != "REFRESHING fetched=nil" }, "no button after a fetch: \(lines)")
         #expect(lines[again...].contains { $0.hasPrefix("ASKED /index") }, "not asked again: \(lines)")
         #expect(lines.contains("FAILURE shown=true installed=true"), "\(lines)")
+        #expect(lines.contains("REMOVED available=true"), "a removed plugin isn't in Available: \(lines)")
         #expect(lines.last == "DONE", "\(lines)")
     }
 
@@ -93,23 +108,45 @@ struct PluginLibraryPageTests {
                 SettingsWindow.shared.show(page: .common)
                 pump(1.5)
                 settings.commandsPlace.open(.builtin)
+                say("COMMANDS")
                 SettingsWindow.shared.show(page: .commands)
-                pump(1)
+                pump(2)
+                say("OPENED error=\(settings.libraryError != nil) browse=\(settings.libraryEntries == nil && settings.libraryFetchTitle != nil)")
                 PluginSamples.shown = [plugin("offline", .script)]
                 settings.refreshPluginsInBackground()
                 pump(0.5)
-                say("OPENING")
-                settings.commandsPlace.open(.plugins)
+                SettingsWindow.shared.show(page: .common)
+                pump(0.5)
+                say("AGAIN")
+                SettingsWindow.shared.show(page: .commands)
                 pump(2)
+                say("TRIED")
+                settings.commandsPlace.open(.plugins)
                 say("BROWSING")
                 settings.refreshLibrary()
                 pump(2)
-                settings.showLibrary([], status: [:])
+                SettingsWindow.shared.show(page: .common)
+                pump(0.5)
+                say("AFTER failed=\(settings.libraryError != nil)")
+                SettingsWindow.shared.show(page: .commands)
+                pump(2)
+                settings.showLibrary([PluginIndex.Entry(name: "offline", version: "1.0.0", base: "offline/", files: [:])], status: [:])
+                say("BACK")
+                SettingsWindow.shared.show(page: .common)
+                pump(0.5)
+                SettingsWindow.shared.show(page: .commands)
+                pump(1)
+                say("STAYED")
                 let fetched = settings.libraryFetchTitle ?? "nil"
                 say("REFRESHING fetched=\(fetched)")
                 settings.refreshLibrary()
                 pump(2)
                 say("FAILURE shown=\(settings.libraryError != nil) installed=\(settings.plugins.count == 1)")
+                PluginSamples.shown = []
+                settings.refreshPluginsInBackground()
+                pump(0.5)
+                let commands = CommandsContents(model: settings, query: "", filter: .all).shelf
+                say("REMOVED available=\(commands.sections.first { $0.heading == .available }?.tiles.contains(.plugin("offline")) == true)")
 
                 let offline = plugin("offline", .script), online = plugin("online", .script, hosts: ["example.com"])
                 let prompt = plugin("prompt", .prompt), link = plugin("link", .link)

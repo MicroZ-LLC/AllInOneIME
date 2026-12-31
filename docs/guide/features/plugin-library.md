@@ -11,8 +11,8 @@ You want a new `@` command, or want to remove one you do not use.
 ## Install a plugin
 
 1. Open **Settings → Commands**.
-2. Under **Available**, click **Browse Library…**.
-3. Click a tile. It shows at the top, with an **Example** if the plugin has one.
+2. Under **Available**, click a tile. If you see **Browse Library…** there, click that first.
+3. The plugin shows at the top, with an **Example** if the plugin has one.
 4. Read the line that says where your text goes.
 5. Click **Install**.
 
@@ -49,5 +49,5 @@ Plugins such as `@zone`, `@timestamp`, `@uuid`, `@json` and `@base64` need no ne
 ## Tips
 
 - Plugins from the library are reviewed and signed.
-- The library is fetched only when you click **Browse Library…** or **Refresh Library**.
+- The list of plugins is fetched when you open this page. Offline, it shows **Browse Library…** to try again.
 - For a sum you need no plugin: type it right after `@`, such as `@23*17`.
