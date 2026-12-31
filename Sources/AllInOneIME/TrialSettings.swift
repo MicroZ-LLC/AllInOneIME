@@ -24,10 +24,11 @@ struct TrialsSection: View {
     var body: some View {
         if door.shows(model.config) {
             BlockSection {
-                ForEach(Trial.allCases) { trial in
+                ForEach(Trial.allCases.filter { $0 != .voiceModel || SpeechHelper.isBuiltIn }) { trial in
                     BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { set(trial, on: $0) })) {
                         explained(trial.title, trial.note)
                     }
+                    if trial == .voiceModel, model.config.tries(.voiceModel) { SpeechModelRow() }
                 }
             } header: {
                 Text(tr("试验功能", "Trial Features"))
@@ -48,6 +49,7 @@ extension Trial {
         case .scriptMaker: tr("让 AI 写命令", "Let AI write commands")
         case .pinyinOffer: tr("忘切中文时按 Tab 转换", "Tab turns pinyin into Chinese")
         case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
+        case .voiceModel: tr("说话中英混着也听得准", "Better at mixed Chinese and English")
         }
     }
 
@@ -62,6 +64,9 @@ extension Trial {
         case .reselect:
             tr("选中 1 到 4 个中文字，按魔法键，重新列出候选。",
                "Select 1 to 4 Chinese characters and press the magic key to see the candidates again.")
+        case .voiceModel:
+            tr("语音输入改用 Qwen3-ASR，黑话库里的词也认得。在这台 Mac 上识别，不上传。",
+               "Voice typing uses Qwen3-ASR and knows the words in your jargon list. Recognized on this Mac, never uploaded.")
         }
     }
 }

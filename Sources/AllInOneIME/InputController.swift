@@ -622,8 +622,8 @@ final class AllInOneIMEInputController: IMKInputController {
             return
         }
         cancelVoiceSession()
-        let session = DictationSession(
-            id: id, language: language, chinese: services.loadSettings().typedChinese,
+        let session = Dictation.session(
+            id: id, language: language, settings: services.loadSettings(), jargon: services.jargon,
             onText: { [weak self] text in self?.received(.voice(.text(text, id: id))) },
             onFinish: { [weak self] result in
                 self?.voiceDidFinish(result, id: id, language: language)
@@ -635,7 +635,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func stopVoice(id: Int) {
-        guard #available(macOS 26.0, *), let session = voiceSession as? DictationSession, session.id == id else { return }
+        guard #available(macOS 26.0, *), let session = voiceSession as? any Dictating, session.id == id else { return }
         session.stop()
         scheduleVoiceFallback(id: id, heard: composer.voice.text, waited: 0)
     }
@@ -657,7 +657,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func cancelVoiceSession(id: Int? = nil) {
-        guard #available(macOS 26.0, *), let session = voiceSession as? DictationSession,
+        guard #available(macOS 26.0, *), let session = voiceSession as? any Dictating,
               id == nil || session.id == id else { return }
         session.cancel()
         voiceSession = nil
@@ -665,7 +665,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func voiceDidFinish(_ result: Result<String, Error>, id: Int, language: Language) {
-        if #available(macOS 26.0, *), (voiceSession as? DictationSession)?.id == id { voiceSession = nil }
+        if #available(macOS 26.0, *), (voiceSession as? any Dictating)?.id == id { voiceSession = nil }
         switch result {
         case let .success(text):
             log.notice("voice \(id) finished (\(text.count) chars)")

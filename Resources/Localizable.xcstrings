@@ -8514,6 +8514,53 @@
         }
       }
     },
+    "Better at mixed Chinese and English" : {
+      "comment" : "说话中英混着也听得准",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Besser bei gemischtem Chinesisch und Englisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejor con chino e inglés mezclados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meilleur avec le chinois et l’anglais mélangés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語と英語が混ざっても正確に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어와 영어를 섞어 말해도 정확하게"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhor com chinês e inglês misturados"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "說話中英夾雜也聽得準"
+          }
+        }
+      }
+    },
     "Branch" : {
       "comment" : "分支",
       "localizations" : {
@@ -13434,6 +13481,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預設"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "comment" : "删除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除"
           }
         }
       }
@@ -35166,6 +35260,53 @@
         }
       }
     },
+    "Speech model (about 1 GB)" : {
+      "comment" : "语音模型（约 1 GB）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachmodell (etwa 1 GB)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo de voz (alrededor de 1 GB)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle vocal (environ 1 Go)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声モデル（約1 GB）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 모델(약 1GB)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo de voz (cerca de 1 GB)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音模型（約 1 GB）"
+          }
+        }
+      }
+    },
     "Speech model download failed: " : {
       "comment" : "语音模型下载失败：",
       "localizations" : {
@@ -36625,6 +36766,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那則提醒事項已不存在"
+          }
+        }
+      }
+    },
+    "That wasn't recognized. Say it again" : {
+      "comment" : "没听出来，再说一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das wurde nicht erkannt. Sag es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se reconoció. Dilo otra vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas reconnu. Répétez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聞き取れませんでした。もう一度話してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알아듣지 못했습니다. 다시 말해 주세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi reconhecido. Fale de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒聽出來，再說一次"
           }
         }
       }
@@ -42694,6 +42882,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "語音輸入"
+          }
+        }
+      }
+    },
+    "Voice typing uses Qwen3-ASR and knows the words in your jargon list. Recognized on this Mac, never uploaded." : {
+      "comment" : "语音输入改用 Qwen3-ASR，黑话库里的词也认得。在这台 Mac 上识别，不上传。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Spracheingabe nutzt Qwen3-ASR und kennt die Wörter deiner Jargonliste. Erkannt wird auf diesem Mac, nichts wird hochgeladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La entrada por voz usa Qwen3-ASR y conoce las palabras de tu lista de jerga. Se reconoce en este Mac y no se sube nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La saisie vocale utilise Qwen3-ASR et connaît les mots de votre liste de jargon. Reconnaissance sur ce Mac, rien n’est envoyé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力に Qwen3-ASR を使い、用語集の言葉も認識します。この Mac で認識し、アップロードしません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 입력에 Qwen3-ASR을 사용하고 용어집의 단어도 알아듣습니다. 이 Mac에서 인식하며 업로드하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A digitação por voz usa o Qwen3-ASR e conhece as palavras da sua lista de jargões. Reconhecido neste Mac, nunca enviado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音輸入改用 Qwen3-ASR，黑話庫裡的詞也認得。在這台 Mac 上辨識，不上傳。"
           }
         }
       }

@@ -124,6 +124,15 @@ PACK_SHA256  := ef44ed9f1b007d2a3c87dfabbace07d1401c1b1f93e878856d8c0148ac358e67
 PACK_ARCHIVE := zh-pinyin-$(PACK_VERSION).tar.xz
 PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/zh-pinyin-$(PACK_VERSION)/$(PACK_ARCHIVE)
 
+# llama.cpp (MIT), which runs the speech model of voice input's trial: its official release build for Apple silicon, and
+# the same version's source for the headers SpeechHelper/main.cpp is built with. The model isn't here: SpeechModel in the
+# core fetches it once the trial is on.
+LLAMA_VERSION       := b13849
+LLAMA_SHA256        := 81251262d9be4205a412143862b05153ebc55dad0ac7e9593fe5a5957c3aab04
+LLAMA_SOURCE_SHA256 := 6f6edb47440543c691c1e92ca986102caa2c4ca9d60f30937302e057fe2118a1
+LLAMA_LIBS          := libllama.1.dylib libmtmd.1.dylib libggml.1.dylib libggml-base.1.dylib libggml-cpu.1.dylib \
+	libggml-blas.1.dylib libggml-metal.1.dylib libggml-rpc.1.dylib
+
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
 # say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (the Chinese pack) and
 # Scripts/stage-dmg-files.sh read the same variable, in the environment or on make's command line (make passes it on). DEPS is
@@ -144,6 +153,9 @@ WUBI_BUILT := $(WUBI_DATA)/AUTHORS
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
+LLAMA_DIST     := $(DEPS)/llama
+# The helper, which its rule builds last.
+SPEECH_HELPER  := $(LLAMA_DIST)/AllInOneIMESpeech
 
 # Two folders the tests read, made from the pack: Quick's data and the Cangjie table, and that table beside the app's.
 QUICK_DATA    := $(DEPS)/rime-quick
@@ -155,7 +167,7 @@ CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 all: app
 
 # What ships in the app. A build needs nothing else.
-APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
+APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT) $(SPEECH_HELPER)
 
 # That, and the Chinese pack, for the tests.
 deps: $(APP_DEPS) $(RIME_BUILT) $(QUICK_BUILT) $(CANGJIE_BUILT)
@@ -168,6 +180,25 @@ $(RIME_LIB):
 	rm -rf $(DEPS)/librime && mkdir -p $(DEPS)/librime
 	tar xjf $(DEPS)/$(LIBRIME_TARBALL) -C $(DEPS)/librime
 	touch $@
+
+$(SPEECH_HELPER): SpeechHelper/main.cpp
+	mkdir -p $(DEPS)
+	[ -f $(DEPS)/llama-$(LLAMA_VERSION).tar.gz ] || curl -fsSL -o $(DEPS)/llama-$(LLAMA_VERSION).tar.gz \
+		https://github.com/ggml-org/llama.cpp/releases/download/$(LLAMA_VERSION)/llama-$(LLAMA_VERSION)-bin-macos-arm64.tar.gz
+	echo "$(LLAMA_SHA256)  $(DEPS)/llama-$(LLAMA_VERSION).tar.gz" | shasum -a 256 -c -
+	[ -f $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz ] || curl -fsSL -o $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz \
+		https://github.com/ggml-org/llama.cpp/archive/refs/tags/$(LLAMA_VERSION).tar.gz
+	echo "$(LLAMA_SOURCE_SHA256)  $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz" | shasum -a 256 -c -
+	rm -rf $(LLAMA_DIST) && mkdir -p $(LLAMA_DIST)/lib $(LLAMA_DIST)/release $(LLAMA_DIST)/source
+	tar xzf $(DEPS)/llama-$(LLAMA_VERSION).tar.gz -C $(LLAMA_DIST)/release --strip-components 1
+	tar xzf $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz -C $(LLAMA_DIST)/source --strip-components 1
+	for lib in $(LLAMA_LIBS); do cp -L $(LLAMA_DIST)/release/$$lib $(LLAMA_DIST)/lib/$$lib || exit 1; done
+	xcrun clang++ -std=c++17 -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=14.0 \
+		-I$(LLAMA_DIST)/source/include -I$(LLAMA_DIST)/source/ggml/include -I$(LLAMA_DIST)/source/tools/mtmd \
+		-o $@ SpeechHelper/main.cpp $(LLAMA_DIST)/lib/libllama.1.dylib $(LLAMA_DIST)/lib/libmtmd.1.dylib \
+		$(LLAMA_DIST)/lib/libggml.1.dylib $(LLAMA_DIST)/lib/libggml-base.1.dylib \
+		-Wl,-rpath,@executable_path/../Frameworks/speech
+	rm -rf $(LLAMA_DIST)/release $(LLAMA_DIST)/source
 
 # $(call pack-field,NAME,FILE): prints a field of a pack.json.
 pack-field = sed -n 's/.*"$(1)" *: *"\([^"]*\)".*/\1/p' $(2)
@@ -367,6 +398,9 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	printf 'APPL????' > "$(APP)/Contents/PkgInfo"
 	cp $(RIME_LIB) "$(APP)/Contents/Frameworks/"
 	cp -R $(RIME_DIST)/lib/rime-plugins "$(APP)/Contents/Frameworks/"
+	mkdir -p "$(APP)/Contents/Helpers" "$(APP)/Contents/Frameworks/speech"
+	cp $(SPEECH_HELPER) "$(APP)/Contents/Helpers/"
+	cp $(addprefix $(LLAMA_DIST)/lib/,$(LLAMA_LIBS)) "$(APP)/Contents/Frameworks/speech/"
 # The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
 # the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
 # filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
@@ -406,12 +440,14 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	fi
 	if [ -n "$(SIGN_HASH)" ]; then \
 		codesign --force --options runtime $(TIMESTAMP) --sign $(SIGN_HASH) "$(APP)"/Contents/Frameworks/rime-plugins/*.dylib \
-			"$(APP)/Contents/Frameworks/librime.1.dylib" && \
+			"$(APP)/Contents/Frameworks/librime.1.dylib" "$(APP)"/Contents/Frameworks/speech/*.dylib \
+			"$(APP)/Contents/Helpers/AllInOneIMESpeech" && \
 		codesign --force --options runtime $(TIMESTAMP) --entitlements "$(ENTITLEMENTS)" \
 			$(if $(PROFILE),--generate-entitlement-der) --sign $(SIGN_HASH) "$(APP)"; \
 	else \
 		echo "warning: no '$(SIGN_IDENTITY)' signing identity; ad-hoc signing without hardened runtime"; \
-		codesign --force --sign - "$(APP)"/Contents/Frameworks/rime-plugins/*.dylib "$(APP)/Contents/Frameworks/librime.1.dylib" && \
+		codesign --force --sign - "$(APP)"/Contents/Frameworks/rime-plugins/*.dylib "$(APP)/Contents/Frameworks/librime.1.dylib" \
+			"$(APP)"/Contents/Frameworks/speech/*.dylib "$(APP)/Contents/Helpers/AllInOneIMESpeech" && \
 		codesign --force --sign - "$(APP)"; \
 	fi
 	codesign --verify --strict --deep "$(APP)"
