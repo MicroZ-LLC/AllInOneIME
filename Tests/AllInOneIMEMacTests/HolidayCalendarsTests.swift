@@ -1,0 +1,150 @@
+import Foundation
+import Testing
+
+struct HolidayCalendarsTests {
+    static let output = Result { try SettingsOffMainTests.run("holidays") }
+
+    private func expect(_ line: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let lines = try Self.output.get().split(separator: "\n").map(String.init)
+        #expect(lines.contains(line), "\(lines)", sourceLocation: sourceLocation)
+        #expect(lines.last == "DONE", "\(lines)", sourceLocation: sourceLocation)
+    }
+
+    @Test func nothingIsReadOrAskedWhileTheSwitchIsOff() throws { try expect("OFF reads=0 asks=0 holidays=false") }
+
+    @Test func turnedOnItReadsAndTurnedOffItForgets() throws {
+        try expect("ON reads=1 holidays=true calendars=2")
+        try expect("OFFAGAIN reads=1 holidays=false calendars=0")
+    }
+
+    @Test func aReadThatEndsAfterTheSwitchWentOffIsThrownAway() throws { try expect("LATE holidays=false calendars=0") }
+
+    @Test func aChangeDuringAReadIsReadAfterIt() throws { try expect("DURING reads=2 holidays=true") }
+
+    @Test func refusedPermissionLeavesTheSwitchOffAndSaysWhereToAllowIt() throws {
+        try expect("REFUSED asks=1 on=false told=true calendars=false")
+    }
+
+    @Test func allowedItTurnsOnAndListsTheCalendars() throws { try expect("ALLOWED asks=1 on=true told=false calendars=true none=false") }
+
+    @Test func aCalendarTurnedOnOrOffIsKept() throws { try expect("TICKS school=true holidays=false") }
+
+    @Test func withoutAHolidayCalendarItSaysHowToMakeOne() throws { try expect("ALLOWED asks=1 on=true told=false calendars=true none=true") }
+
+    static let childSource = #"""
+
+        final class FakeCalendars: @unchecked Sendable {
+            private let lock = NSLock()
+            private var (allowed, delay, reads, asks) = (true, TimeInterval(0), 0, 0)
+            private let calendars: [HolidayCalendar]
+            init(allowed: Bool = true, delay: TimeInterval = 0, _ titles: [String] = ["US Holidays", "School"]) {
+                (self.allowed, self.delay) = (allowed, delay)
+                calendars = titles.map { HolidayCalendar(id: $0, title: $0) }
+            }
+
+            var count: (reads: Int, asks: Int) { lock.withLock { (reads, asks) } }
+
+            var reader: HolidayCalendarReader {
+                HolidayCalendarReader(ask: { [self] in
+                    lock.withLock { asks += 1 }
+                    return allowed
+                }, read: { [self] _, now in
+                    lock.withLock { reads += 1 }
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard allowed else { return HolidayCalendarReading(access: .denied) }
+                    let day = CalendarHolidays.Entry(calendar: "US Holidays", title: "Juneteenth", from: now, through: now, timeZone: .gmt)
+                    return HolidayCalendarReading(access: .allowed, calendars: calendars, holidays: CalendarHolidays([day]))
+                })
+            }
+        }
+
+        struct HolidayPlace: View {
+            let model: SettingsModel, holidays: HolidayCalendars
+            var body: some View { Form { HolidayCalendarRows(model: model, holidays: holidays) }.formStyle(.grouped) }
+        }
+
+        @MainActor
+        enum HolidayCalendarsChild {
+            static let pump = SettingsOffMainChild.pump, say = SettingsOffMainChild.say
+
+            static func run(_ model: SettingsModel) {
+                following(model)
+                late(model)
+                during(model)
+                showRows(model, FakeCalendars(allowed: false), "REFUSED", none: false)
+                let shown = showRows(model, FakeCalendars(), "ALLOWED")
+                let (holidays, school) = (HolidayCalendar(id: "US Holidays", title: "US Holidays"), HolidayCalendar(id: "School", title: "School"))
+                shown.reads(holidays).wrappedValue = false
+                shown.reads(school).wrappedValue = true
+                pump(0.5)
+                let kept = try? Config.load(from: Config.defaultURL)
+                say("TICKS school=\(kept?.readsHolidays(from: school) == true) holidays=\(kept?.readsHolidays(from: holidays) == true)")
+                showRows(model, FakeCalendars(["Birthdays of friends"]), "ALLOWED")
+            }
+
+            static func fresh(_ fake: FakeCalendars, _ model: SettingsModel) -> HolidayCalendars {
+                HolidayCalendars(reader: fake.reader, config: { model.config })
+            }
+
+            static func following(_ model: SettingsModel) {
+                let fake = FakeCalendars(), made = fresh(fake, model)
+                model.config.calendarHolidays = false
+                made.refreshIfOn()
+                pump(0.3)
+                say("OFF reads=\(fake.count.reads) asks=\(fake.count.asks) holidays=\(made.holidays != nil)")
+                model.config.calendarHolidays = true
+                made.refreshIfOn()
+                pump(0.5)
+                say("ON reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+                model.config.calendarHolidays = false
+                made.refreshIfOn()
+                pump(0.3)
+                say("OFFAGAIN reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+            }
+
+            static func late(_ model: SettingsModel) {
+                let made = fresh(FakeCalendars(delay: 0.5), model)
+                model.config.calendarHolidays = true
+                made.refreshIfOn()
+                pump(0.1)
+                model.config.calendarHolidays = false
+                made.refreshIfOn()
+                pump(1)
+                say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+            }
+
+            static func during(_ model: SettingsModel) {
+                let fake = FakeCalendars(delay: 0.3), made = fresh(fake, model)
+                model.config.calendarHolidays = true
+                for _ in 0..<3 {
+                    made.refreshIfOn()
+                    pump(0.05)
+                }
+                pump(1.5)
+                say("DURING reads=\(fake.count.reads) holidays=\(made.holidays != nil)")
+            }
+
+            @discardableResult
+            static func showRows(_ model: SettingsModel, _ fake: FakeCalendars, _ name: String, none: Bool = true) -> HolidayCalendarRows {
+                model.config.calendarHolidays = false
+                model.save()
+                let made = fresh(fake, model), rows = HolidayCalendarRows(model: model, holidays: made)
+                let size = NSSize(width: 640, height: 480)
+                let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless],
+                                      backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.alphaValue = 0
+                window.contentView = NSHostingView(rootView: HolidayPlace(model: model, holidays: made).frame(width: size.width, height: size.height))
+                pump(0.3)
+                rows.turn(true)
+                pump(1)
+                let words = SignOutOfflineChild.nodes(window).flatMap(SignOutOfflineChild.words)
+                let shows = { (text: String) in words.contains { $0.contains(text) } }
+                say("\(name) asks=\(fake.count.asks) on=\(model.config.calendarHolidays) told=\(shows(tr("打开系统设置", "Open System Settings"))) "
+                    + "calendars=\(made.calendars.contains { shows($0.title) })" + (none ? " none=\(shows(tr("打开「日历」", "Open Calendar")))" : ""))
+                window.contentView = nil
+                return rows
+            }
+        }
+        """#
+}

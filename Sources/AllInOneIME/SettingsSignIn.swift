@@ -37,6 +37,7 @@ extension SettingsView {
             .settingsRow(.autocomplete, shown: model.spot)
         }
         .disabled(!model.canSave)
+        HolidayCalendarRows(model: model)
     }
 
     @ViewBuilder func signInButtons(choosing: Bool) -> some View {

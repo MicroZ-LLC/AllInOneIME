@@ -141,6 +141,9 @@ screen in signed test builds, on 2026-12-29 and 2026-12-30: `300 EUR`, `300 USD 
 `my email is ` in TextEdit. The other new kinds, an answer after a space for the rest, and apps that tell their text late
 are only covered by the unit tests so far.
 
+The days until a holiday in the Mac's Calendar app (Settings → Typing, off by default) show in the same apps. This is read
+from the code: it has not been tried on screen yet.
+
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 
 Messages that go along with a request to AllInOneIME Cloud:

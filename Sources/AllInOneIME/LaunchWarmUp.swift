@@ -22,6 +22,7 @@ enum LaunchWarmUp {
         }
         let config = LiveConfig.current
         AutocompleteSwitch.lookUp(config)
+        HolidayCalendars.shared.follow()
         DispatchQueue.global(qos: .utility).async {
             let url = config.jargonURL
             let date = FileDate.followingLink(url.path)

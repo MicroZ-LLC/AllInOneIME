@@ -123,7 +123,7 @@ struct SettingsOffMainTests {
         let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
         try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
         let signOut = scratch.appendingPathComponent("SignOutOfflineChild.swift")
-        try (SignOutOfflineTests.childSource + CloudAutocompleteSignInHarness.standIns).write(to: signOut, atomically: true, encoding: .utf8)
+        try (SignOutOfflineTests.childSource + CloudAutocompleteSignInHarness.standIns + HolidayCalendarsTests.childSource).write(to: signOut, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
                                                sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path, signOut.path] + others,
@@ -207,6 +207,8 @@ struct SettingsOffMainTests {
                     PluginLibraryChild.run(model)
                 case "signOut":
                     SignOutOfflineChild.run(model)
+                case "holidays":
+                    HolidayCalendarsChild.run(model)
                 case "watched":
                     watched(model)
                 case "folders":

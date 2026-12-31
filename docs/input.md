@@ -187,6 +187,16 @@ end of the line.
   with a currency, once a day at most (after a failure, again after an hour at the earliest), and is kept on this Mac. A table older than seven days is not used. Bank and card
   rates differ.
 
+- **Holidays of other countries** (new, off by default): turn on **Settings → Typing → Count down to holidays in Calendar**, and
+  the holiday calendars you subscribe to in the Mac's Calendar app count too: `days until Juneteenth`, `离海の日还有`. Add a
+  country in Calendar with File → New Holiday Calendar. macOS asks for access as you turn it on, not before.
+  - A name works as Calendar shows it, in any letter case, in simplified or traditional characters. Entries for days off
+    around a holiday (`国庆节（休）`) are not counted as the holiday.
+  - When two countries hold a holiday of the same name on different days, the day of the Mac's region counts; when that
+    isn't known, nothing shows.
+  - Subscribed calendars whose name says holidays are turned on by themselves. The others are listed under the switch, off.
+  - While it is off, or a name isn't in your calendars, the days built in are used.
+
 Ten answers of one kind in a row not taken in an app stop that kind there. Turn Autocomplete off and on to start over.
 
 ### A promise offers a reminder (new)

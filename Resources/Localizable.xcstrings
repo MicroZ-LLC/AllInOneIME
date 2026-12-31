@@ -8761,6 +8761,53 @@
         }
       }
     },
+    "Calendar has no holiday calendar yet. In Calendar, choose File → New Holiday Calendar and pick a country or region." : {
+      "comment" : "「日历」里还没有节假日日历。在「日历」的「文件」菜单里新建节假日日历，选国家或地区。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Kalender gibt es noch keinen Feiertagskalender. Lege dort im Menü „Ablage“ einen neuen Feiertagskalender an und wähle ein Land oder eine Region."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendario aún no tiene ningún calendario de festivos. Crea uno en el menú Archivo de Calendario y elige un país o una región."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendrier ne contient pas encore de calendrier de jours fériés. Créez-en un dans le menu Fichier de Calendrier et choisissez un pays ou une région."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダーに祝日カレンダーがまだありません。カレンダーの「ファイル」メニューで新しい祝日カレンダーを作り、国または地域を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더에 아직 공휴일 캘린더가 없습니다. 캘린더의 파일 메뉴에서 새 공휴일 캘린더를 만들고 국가나 지역을 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Calendário ainda não tem um calendário de feriados. Crie um no menu Arquivo do Calendário e escolha um país ou região."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「行事曆」裡還沒有節假日行事曆。在「行事曆」的「檔案」選單裡新增節假日行事曆，選國家或地區。"
+          }
+        }
+      }
+    },
     "Can we push the deadline" : {
       "comment" : "这周五晚上我们",
       "localizations" : {
@@ -12870,6 +12917,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法更新到 %@"
+          }
+        }
+      }
+    },
+    "Count down to holidays in Calendar" : {
+      "comment" : "倒数用「日历」里的节假日",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage bis zu Feiertagen aus Kalender zählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contar los días hasta los festivos de Calendario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compter les jours jusqu’aux jours fériés de Calendrier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダーの祝日までの日数を数える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더의 공휴일까지 남은 날 세기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contar os dias até os feriados do Calendário"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒數用「行事曆」裡的節假日"
           }
         }
       }
@@ -21211,6 +21305,53 @@
         }
       }
     },
+    "No access to Calendar. Allow AllInOneIME full access in System Settings → Privacy & Security → Calendars." : {
+      "comment" : "没有权限读「日历」。在 系统设置 → 隐私与安全性 → 日历 里允许 AllInOneIME 完全访问。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zugriff auf Kalender. Erlaube AllInOneIME den vollen Zugriff in Systemeinstellungen → Datenschutz & Sicherheit → Kalender."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin acceso a Calendario. Permite a AllInOneIME el acceso total en Ajustes del Sistema → Privacidad y seguridad → Calendarios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas d’accès à Calendrier. Autorisez l’accès complet à AllInOneIME dans Réglages Système → Confidentialité et sécurité → Calendriers."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダーへのアクセス権がありません。システム設定 → プライバシーとセキュリティ → カレンダーで、AllInOneIMEにフルアクセスを許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더에 접근할 수 없습니다. 시스템 설정 → 개인정보 보호 및 보안 → 캘린더에서 AllInOneIME에 전체 접근을 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem acesso ao Calendário. Permita o acesso total do AllInOneIME em Ajustes do Sistema → Privacidade e Segurança → Calendários."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有權限讀「行事曆」。在 系統設定 → 隱私權與安全性 → 行事曆 裡允許 AllInOneIME 完整取用。"
+          }
+        }
+      }
+    },
     "No access to Reminders" : {
       "comment" : "没有读取提醒事项的权限",
       "localizations" : {
@@ -24685,6 +24826,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開「Apple Intelligence 與 Siri」設定⋯"
+          }
+        }
+      }
+    },
+    "Open Calendar" : {
+      "comment" : "打开「日历」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Calendario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Calendrier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダーを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir o Calendário"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開「行事曆」"
           }
         }
       }
@@ -39210,6 +39398,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近打過字的"
+          }
+        }
+      }
+    },
+    "Typing “days until Christmas” also knows the holidays of the countries you subscribe to in Calendar. Only the calendars turned on below are read, on this Mac only." : {
+      "comment" : "打 离春节还有 这样的话时，也认你在「日历」里订阅的各国节假日。只读下面勾上的日历，只在这台 Mac 上看。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei „days until Christmas“ werden auch die Feiertage der Länder erkannt, die du in Kalender abonniert hast. Gelesen werden nur die unten eingeschalteten Kalender, nur auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al escribir «days until Christmas» también se reconocen los festivos de los países a los que te suscribes en Calendario. Solo se leen los calendarios activados abajo, y solo en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand vous tapez « days until Christmas », les jours fériés des pays auxquels vous êtes abonné dans Calendrier sont aussi reconnus. Seuls les calendriers activés ci-dessous sont lus, sur ce Mac uniquement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「days until Christmas」のように入力すると、カレンダーで照会している国の祝日もわかります。読むのは下でオンにしたカレンダーだけで、このMacの中だけで使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“days until Christmas”처럼 입력하면 캘린더에서 구독하는 나라의 공휴일도 알아봅니다. 아래에서 켠 캘린더만 이 Mac에서만 읽습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao digitar “days until Christmas”, os feriados dos países que você assina no Calendário também são reconhecidos. Só os calendários ativados abaixo são lidos, e só neste Mac."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 離春節還有 這樣的話時，也認你在「行事曆」裡訂閱的各國節假日。只讀下面勾選的行事曆，只在這台 Mac 上看。"
           }
         }
       }

@@ -32,6 +32,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>为 @agent 和你自己加的「在终端运行」命令打开终端窗口；用 @note 时把文字存进「备忘录」（AllInOneIME 文件夹）；用 @imessage 确认发送后，让「信息」把消息发出去。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>打「离春节还有」这样的话时，用你在「日历」里订阅的节假日算天数。只读节假日日历，不读你的日程，不会上传。</string>
 	<key>NSContactsUsageDescription</key>
 	<string>用 @imessage 时按名字、拼音、手机号或邮箱找收件人。只读取姓名、电话和邮箱，不会上传。</string>
 	<key>NSHumanReadableCopyright</key>

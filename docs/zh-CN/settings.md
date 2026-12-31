@@ -132,6 +132,8 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `appProfiles` | 单个 App 的设置，按 bundle ID，每一项都可以不写：`noAI`、`suggestionsInsert`（同下，或者 `"source"`；同步）和 `suggestions`（`false`：那里不出建议的行，即「在这些 App 里」的「关闭」；只属于这台 Mac，不同步），设置里显示这几项；以前的版本留下、照样生效的：`inputLanguage`（语言代码，代码输入是 `"code"`）、`typeOut`、`translateAlways`、`autocomplete`（只属于这台 Mac，不同步）；`rewriteStyles` 留着但不再使用（见「按 App 设置」） | `{}` |
 | `autocomplete` | 续写：光标后出浅紫色的字，按 Tab 上屏；不管 `provider` 是什么，问的总是 AllInOneIME 云，要登录，还要有 `cloudAutocompleteMac`（见「续写」）；不同步 | `false` |
 | `cloudAutocompleteMac` | 不管你的 AI 是哪个，打开续写就写下它：这台 Mac 的一个 ID（散列值）。没有它，或写的是另一台 Mac 的，续写就什么都不发，直到你重新打开。关掉续写会去掉它；不在续写的开关那里、而在别处登录 AllInOneIME，也会去掉它；换服务不会。手动把 `autocomplete` 改成 `false` 时，也要删掉这一行。只属于这台 Mac，不同步 | 不写 |
+| `calendarHolidays` | 倒数用「日历」里的节假日（设置 → 打字，在续写下面）：`离…还有` 也认你在「日历」里订阅的节假日；要 macOS 的权限，在那里打开时才问；这台 Mac 自己的，不同步 | 不写（关） |
+| `holidayCalendars` | 读哪些订阅的日历，按日历在这台 Mac 上的 ID：`true` 或 `false`。没列出的，名字里写着节假日就读；这台 Mac 自己的，不同步 | 不写 |
 | `suggestions` | 建议（设置 →「命令」、输入法菜单）：`false` 关掉所有建议的行，插件的、建议命令的和代码输入的；只属于这台 Mac，不同步（见「建议和代码输入」） | 不写（开） |
 | `suggestionsInsert` | 没有单独设置的 App 里，建议的行插入什么（设置 →「命令」→「脚本、来源和建议」→「插入」）：`"title"`、`"titleAndLink"` 或 `"markdownLink"`；`"id"` 照样有效，但不能再选；不写：按来源定的；随设置同步 | 不写 |
 | `clipboardHistory` | 剪贴板历史（设置 →「打字」）：`false` 关掉它（⌃V 和 0.6.8 以前一样），并删掉已经记下的历史；只属于这台 Mac，不同步（见「剪贴板历史」） | 不写（开） |
@@ -239,7 +241,7 @@ iCloud 云盘：不用另外登录，也不经过我们的服务器。需要打�
   每个密钥仍然只发给它保存时对应的主机。同步密钥时，`allinoneime-cli` 和 0.6.5 以前的版本读不到钥匙串里的这些密钥。没有描述文件的版本（开发版）把密钥留在登录钥匙串里，
   不能同步：那一行会写明。
 - 从不同步：AllInOneIME Cloud 的登录，AWS 凭证（在 `~/.aws` 里），扩展来源（会运行代码：每台 Mac 自己决定），扩展文件夹和插件（每台 Mac 上的路径），
-  输入法在这台 Mac 上学到的（见「隐私」）和最近用过的 App，窗口状态，续写（开关、在这台 Mac 上打开过（`cloudAutocompleteMac`）和每个 App 的设置：每台 Mac 自己的），建议的开关（「命令」里的和每个 App 的），
+  输入法在这台 Mac 上学到的（见「隐私」）和最近用过的 App，窗口状态，续写（开关、在这台 Mac 上打开过（`cloudAutocompleteMac`）和每个 App 的设置：每台 Mac 自己的），从「日历」读的节假日（`calendarHolidays`、`holidayCalendars`），建议的开关（「命令」里的和每个 App 的），
   打开了的插件补全和插件的偏好设置（`completionSources`、`pluginPreferences`），从另一台 Mac 来、还在等你允许的自定义命令
   （`unconfirmedCommands`），剪贴板历史和它的设置（`clipboardHistory`、`clipboardHistoryLimit`），你的名字（`yourName`），还有同步开关本身（每台 Mac 自己的）。建议的行插入什么、代码输入的语言会随设置同步。
 - 关掉同步就不再同步，这台 Mac 和 iCloud 里的东西都原样保留。⋯ 菜单里的「**从 iCloud 移除…**」把同步的全部从 iCloud 移除：确认时列出要移除的
