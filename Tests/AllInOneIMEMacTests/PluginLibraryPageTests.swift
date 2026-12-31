@@ -33,6 +33,13 @@ struct PluginLibraryPageTests {
         #expect(lines.last == "DONE", "\(lines)")
     }
 
+    @Test func aTileIsDrawnAnewWhenItsPluginIsInstalledOrRemoved() throws {
+        let lines = try lines()
+        #expect(lines.contains(#"TILES before=["offline, Local plugin"] removed=["offline"] again=["offline, Local plugin"]"#),
+                "a tile keeps its old look in its new group: \(lines)")
+        #expect(lines.contains("CHOSEN then=1 left=0"), "a tile that moved stays chosen: \(lines)")
+    }
+
     @Test func aScriptRunsOffTheMainThreadAndOnlyTheLastAnswerShows() throws {
         let lines = try lines()
         #expect(lines.contains("TYPED runs=1 onMain=false result=ran 12"), "\(lines)")
@@ -103,6 +110,24 @@ struct PluginLibraryPageTests {
                 }, log)
             }
 
+            static func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+
+            static func nodes(_ node: NSObject) -> [NSObject] {
+                [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes)
+            }
+
+            static func offlineTiles(selected: Bool = false) -> [String] {
+                let enhanced = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+                _ = NSApp.perform(enhanced, with: true as NSNumber, with: "AXEnhancedUserInterface")
+                defer { _ = NSApp.perform(enhanced, with: false as NSNumber, with: "AXEnhancedUserInterface") }
+                SettingsOffMainChild.pump(0.3)
+                return NSApp.windows.filter(\.isVisible).flatMap(nodes).filter { node in
+                    (ax(node, "accessibilityRole") as? String) == NSAccessibility.Role.button.rawValue
+                        && (!selected || (node as? any NSAccessibilityProtocol)?.isAccessibilitySelected() == true)
+                }
+                .compactMap { ax($0, "accessibilityLabel") as? String }.filter { $0.hasPrefix("offline") }
+            }
+
             static func run(_ settings: SettingsModel) {
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
                 SettingsWindow.shared.show(page: .common)
@@ -142,6 +167,22 @@ struct PluginLibraryPageTests {
                 settings.refreshLibrary()
                 pump(2)
                 say("FAILURE shown=\(settings.libraryError != nil) installed=\(settings.plugins.count == 1)")
+                let before = offlineTiles()
+                PluginSamples.shown = []
+                settings.refreshPluginsInBackground()
+                pump(0.5)
+                let removed = offlineTiles()
+                PluginSamples.shown = [plugin("offline", .script)]
+                settings.refreshPluginsInBackground()
+                pump(0.5)
+                let again = offlineTiles()
+                say("TILES before=\(before) removed=\(removed) again=\(again)")
+                settings.commandsPlace.choose(.plugin("offline"), searching: false)
+                pump(0.3)
+                let chosen = offlineTiles(selected: true).count
+                settings.commandsPlace.choose(.builtin("translate"), searching: false)
+                pump(0.3)
+                say("CHOSEN then=\(chosen) left=\(offlineTiles(selected: true).count)")
                 PluginSamples.shown = []
                 settings.refreshPluginsInBackground()
                 pump(0.5)
