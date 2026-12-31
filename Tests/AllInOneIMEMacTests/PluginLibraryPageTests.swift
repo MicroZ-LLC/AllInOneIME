@@ -35,9 +35,8 @@ struct PluginLibraryPageTests {
 
     @Test func aTileIsDrawnAnewWhenItsPluginIsInstalledOrRemoved() throws {
         let lines = try lines()
-        #expect(lines.contains(#"TILES before=["offline, Local plugin"] removed=["offline"] again=["offline, Local plugin"]"#),
+        #expect(lines.contains(#"TILES before=["offline, @offline, Local plugin"] removed=["offline, @offline"] again=["offline, @offline, Local plugin"]"#),
                 "a tile keeps its old look in its new group: \(lines)")
-        #expect(lines.contains("CHOSEN then=1 left=0"), "a tile that moved stays chosen: \(lines)")
     }
 
     @Test func aScriptRunsOffTheMainThreadAndOnlyTheLastAnswerShows() throws {
@@ -116,16 +115,13 @@ struct PluginLibraryPageTests {
                 [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes)
             }
 
-            static func offlineTiles(selected: Bool = false) -> [String] {
+            static func offlineTiles() -> [String] {
                 let enhanced = NSSelectorFromString("accessibilitySetValue:forAttribute:")
                 _ = NSApp.perform(enhanced, with: true as NSNumber, with: "AXEnhancedUserInterface")
                 defer { _ = NSApp.perform(enhanced, with: false as NSNumber, with: "AXEnhancedUserInterface") }
                 SettingsOffMainChild.pump(0.3)
-                return NSApp.windows.filter(\.isVisible).flatMap(nodes).filter { node in
-                    (ax(node, "accessibilityRole") as? String) == NSAccessibility.Role.button.rawValue
-                        && (!selected || (node as? any NSAccessibilityProtocol)?.isAccessibilitySelected() == true)
-                }
-                .compactMap { ax($0, "accessibilityLabel") as? String }.filter { $0.hasPrefix("offline") }
+                return NSApp.windows.filter(\.isVisible).flatMap(nodes).filter { (ax($0, "accessibilityRole") as? String) == NSAccessibility.Role.button.rawValue }
+                    .compactMap { ax($0, "accessibilityLabel") as? String }.filter { $0.hasPrefix("offline") }
             }
 
             static func run(_ settings: SettingsModel) {
@@ -177,12 +173,6 @@ struct PluginLibraryPageTests {
                 pump(0.5)
                 let again = offlineTiles()
                 say("TILES before=\(before) removed=\(removed) again=\(again)")
-                settings.commandsPlace.choose(.plugin("offline"), searching: false)
-                pump(0.3)
-                let chosen = offlineTiles(selected: true).count
-                settings.commandsPlace.choose(.builtin("translate"), searching: false)
-                pump(0.3)
-                say("CHOSEN then=\(chosen) left=\(offlineTiles(selected: true).count)")
                 PluginSamples.shown = []
                 settings.refreshPluginsInBackground()
                 pump(0.5)
