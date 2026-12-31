@@ -105,9 +105,23 @@ struct VoiceLineViewTests {
         view.display = { VoiceDisplay(seesThrough: seesThrough, moves: false) }
         view.look = VoiceLook(stage: .hearing, text: "好")
         view.advance(by: 1.0 / 60, moves: false)
-        #expect(view.light.isHidden == !seesThrough)
+        #expect(view.light.isHidden && view.hearingLight.isHidden == !seesThrough)
         #expect(view.caret.backgroundColor != nil && view.words.width > 0)
-        if seesThrough { #expect(abs(view.light.frame.minX + 16 - (200 - view.line.width / 2 + view.line.caretX)) < 0.01) }
+        if seesThrough { #expect(abs(view.hearingLight.frame.minX + 16 - (200 - view.line.width / 2 + view.line.caretX)) < 0.01) }
+    }
+
+    @Test func theLightIsRedOnlyWhileListening() {
+        let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
+        view.display = { VoiceDisplay(seesThrough: true, moves: false) }
+        for stage in [VoiceLook.Stage.hearing, .idle, .settling, .placed, .kept] {
+            view.look = VoiceLook(stage: stage, text: "好")
+            view.advance(by: 1.0 / 60, moves: false)
+            #expect(view.hearingLight.isHidden == (stage != .hearing) && view.light.isHidden == (stage == .hearing))
+        }
+        for dark in [true, false] {
+            let red = PanelLight.Ground.hearing(dark: dark)
+            for color in [red.near, red.far] { #expect(color.red > color.green + 0.3 && color.red > color.blue + 0.3) }
+        }
     }
 
     @Test func outsideAWindowNothingRuns() {
