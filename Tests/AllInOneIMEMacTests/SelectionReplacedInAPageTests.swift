@@ -192,7 +192,7 @@ enum SelectionReplacedHarness {
     import InputMethodKit
     import os
 
-    final class SelectingField: NSObject, IMKTextInput {
+    class SelectingField: NSObject, IMKTextInput {
         let app: String
         var text: String
         var selection: NSRange

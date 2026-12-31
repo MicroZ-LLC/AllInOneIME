@@ -1,0 +1,23 @@
+# Temporary: this branch's own tests on GitHub's Mac. Removed before any pull request.
+name: Placing text tests
+on:
+  push:
+    branches: [claude/project-thread-bp2odg]
+concurrency:
+  group: placing-text
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: make deps
+      - env:
+          AWS_CONFIG_FILE: /nonexistent/aws-config
+          AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+        run: swift test --filter 'PlacingTextTests'

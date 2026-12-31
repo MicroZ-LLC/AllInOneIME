@@ -186,6 +186,10 @@ enum ControllerOffMainChild {
             MainActor.assumeIsolated { ReplaceRound.run(way) }
             exit(0)
         }
+        if let way = arguments.first, way.hasPrefix("place-") {
+            MainActor.assumeIsolated { PlacingRound.run(way) }
+            exit(0)
+        }
         if let way = arguments.first, way.hasPrefix("agent-") {
             MainActor.assumeIsolated { AgentReturnRound.run(way) }
             exit(0)
@@ -205,6 +209,8 @@ enum ControllerOffMainChild {
         let placesLinesCaret = fm.fileExists(atPath: sources.appendingPathComponent("LinesCaret.swift").path)
         try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)
             + (placesLinesCaret ? "" : SelectionReplacedHarness.withoutLinesCaret)).write(to: replacing, atomically: true, encoding: .utf8)
+        let placing = scratch.appendingPathComponent("PlacingRound.swift")
+        try PlacingTextHarness.swift.write(to: placing, atomically: true, encoding: .utf8)
         let beta = scratch.appendingPathComponent("BetaChannelRound.swift")
         try (BetaChannelHarness.swift + BetaNoticeHarness.swift).write(to: beta, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
@@ -217,7 +223,7 @@ enum ControllerOffMainChild {
                 }
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
-        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path, round.path, agents.path, replacing.path, beta.path] + others,
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path, round.path, agents.path, replacing.path, placing.path, beta.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
         return executable
