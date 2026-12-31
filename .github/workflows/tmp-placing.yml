@@ -29,6 +29,7 @@ jobs:
           ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
         run: |
           set -o pipefail
+          swift package resolve
           core="$PWD/.build/checkouts/AllInOneIME-Core"
           ALLINONEIME_CORE_DIR="$core" Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test --skip "$(paste -sd'|' - < Scripts/on-screen-tests.txt)" 2>&1 | tee tests.log
       - if: always()
