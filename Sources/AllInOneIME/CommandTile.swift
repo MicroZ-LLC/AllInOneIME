@@ -3,6 +3,7 @@ import AllInOneIMEMac
 import SwiftUI
 
 struct CommandTile: View {
+    let id: String
     let look: CommandTileLook
     let isChosen: Bool
     let focused: Bool
@@ -22,6 +23,7 @@ struct CommandTile: View {
             .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
                 .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
             .accessibilityAddTraits(isChosen ? .isSelected : [])
+            .accessibilityIdentifier(id)
             .accessibilityActions { if let remove { Button(tr("移除…", "Remove…"), action: remove) } }
             .overlay(alignment: .top) {
                 if pointedAt, let remove {
