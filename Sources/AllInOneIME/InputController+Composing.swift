@@ -83,23 +83,39 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func commitText(_ text: String, marking: Bool, pastedOver: Bool, movesCaret: Bool = false, in target: IMKTextInput?) -> Bool {
-        if pastedOver, let target, let range = takePastedOver(in: target) {
-            if marking {
+        guard let target else {
+            insert(text, into: nil)
+            return false
+        }
+        let commit = self.commit(text, isByKey: marking, movesCaret: movesCaret)
+        let way = commit.way(in: placingApp(target), pastedOver: { pastedOver ? takePastedOver(in: target) : nil },
+                             untoldSelectionEnd: { untoldSelectionEnd(in: target, key: false) }, isSecure: services.secureInputActive)
+        return put(commit, way, in: target)
+    }
+
+    @MainActor
+    func commit(_ text: String, isByKey: Bool, movesCaret: Bool = false) -> Commit {
+        Commit(text: text, isByKey: isByKey, isHistoryRow: clipboardWasShown && !session.clipboardShown, movesCaret: movesCaret)
+    }
+
+    @MainActor
+    private func put(_ commit: Commit, _ way: CommitWay, in target: IMKTextInput) -> Bool {
+        let text = commit.text
+        switch way {
+        case let .over(range):
+            if commit.isByKey {
                 markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
             } else {
                 insert(text, into: target, replacing: range)
             }
-        } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
-            return putInAfter(text, end: end, marking: marking, in: target)
-        } else if let target, putsAsOneChange(text, marking: marking, in: target) {
-            return false
-        } else if marking, let target, text.utf16.count < 2 {
-            markRow(text, replacing: nil, in: target, for: "a row put in by a key")
-        } else {
-            if marking {
+        case let .afterSelection(end): return putInAfter(text, end: end, marking: commit.isByKey, in: target)
+        case .asOneChange: putAsOneChange(text, duringKey: commit.isByKey, in: target)
+        case .marked: markRow(text, replacing: nil, in: target, for: "a row put in by a key")
+        case let .inserted(caretFollowsLines):
+            if commit.isByKey {
                 log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
             }
-            if !movesCaret, let target { insertLines(text, into: target) } else { insert(text, into: target) }
+            if caretFollowsLines { insertLines(text, into: target) } else { insert(text, into: target) }
         }
         return false
     }

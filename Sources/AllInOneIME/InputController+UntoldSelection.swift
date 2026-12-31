@@ -41,7 +41,11 @@ extension AllInOneIMEInputController {
         log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
         if placingApp(target).insertsOverItsSelection, keysReach(target, duringKey: marking) {
             onceSelectionCollapses(in: target) { controller in
-                if !controller.putsAsOneChange(text, marking: false, in: target) { controller.insert(text, into: target) }
+                if controller.commit(text, isByKey: false).goesAsOneChange(in: controller.placingApp(target)) {
+                    controller.putAsOneChange(text, duringKey: false, in: target)
+                } else {
+                    controller.insert(text, into: target)
+                }
             }
             return true
         }

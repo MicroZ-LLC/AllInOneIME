@@ -28,12 +28,8 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func insertLines(_ text: String, into target: IMKTextInput) {
-        guard text.contains(where: \.isNewline), !services.secureInputActive(), let app = target.bundleIdentifier(),
-              placingApp(target).leavesTheCaretShortOfLines else {
-            return insert(text, into: target)
-        }
         commitRow()
-        let (start, session) = (target.selectedRange().location, fieldSession)
+        let (start, session, app) = (target.selectedRange().location, fieldSession, target.bundleIdentifier() ?? "")
         insert(text, into: target)
         guard start != NSNotFound else { return }
         LinesCaret(inserted: text, app: app, wakesTree: wakesTree(app), client: target, start: start,
@@ -41,14 +37,10 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func putsAsOneChange(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
-        let isHistoryRow = clipboardWasShown && !session.clipboardShown
-        guard placingApp(target).undoesTypedTextByWord, text.utf16.count > 1, !Composer.actsInTerminal(text),
-              isHistoryRow || text.contains(where: \.isWhitespace) else { return false }
+    func putAsOneChange(_ text: String, duringKey: Bool, in target: IMKTextInput) {
         commitRow()
         markRow(" ", replacing: nil, in: target, for: "text put in a code editor as one change", thenPutting: text)
-        if !marking { commitRow() }
-        return true
+        if !duringKey { commitRow() }
     }
 
     @MainActor
