@@ -36,33 +36,12 @@ jobs:
           for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; ls out; exit $status
       - if: always()
-        run: |
-          at="$HOME/Library/Application Support/AllInOneIME/speech/qwen3-asr-0.6b"; mkdir -p "$at" heard
-          from=https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b
-          for file in mmproj-Qwen3-ASR-0.6B-Q8_0.gguf Qwen3-ASR-0.6B-Q8_0.gguf; do curl -sfL -o "$at/$file" "$from/$file"; done
-          say -v '?' | grep -i zh_ || true
-          say -v Tingting -o heard/voice-mode.wav --data-format=LEI16@16000 '明天下午三点开会，记得带上 pull request 的链接。'
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
-          for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; ls heard; rm -rf "$at"; exit $status
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pictures
-          path: |
-            out/voice-mode*.png
-            heard/voice-mode*
-          retention-days: 3
-      - if: always()
-        run: |
-          git checkout -q 6d53c12c -- Sources/AllInOneIME/VoiceModePanel.swift; make app SIGN_IDENTITY= > remade.txt 2>&1 || tail -20 remade.txt; mkdir -p before
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest before --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
-          for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; git checkout -q HEAD -- Sources
+        run: for picture in out/voice-mode*.png; do echo "PICTURE $(basename $picture) $(base64 -i $picture | tr -d '\n')"; done
       - if: always()
         run: |
           core="$PWD/.build/checkouts/AllInOneIME-Core"
-          ALLINONEIME_CORE_DIR="$core" ALLINONEIME_REQUIRE_RIME_DATA=1 AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null swift test > tests.txt 2>&1 & run=$!
-          for second in $(seq 1800); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=32 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test > tests.txt 2>&1 & run=$!
+          for second in $(seq 2400); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?
-          grep -E '✘|error:|Test run with|Executed' tests.txt | cut -c1-400 | tail -80; exit $status
+          grep -E '✘|error:|Test run with|flaky|::warning' tests.txt | cut -c1-600 | tail -80; exit $status

@@ -81,7 +81,8 @@ public final class SpeechHelper: @unchecked Sendable {
             throw SpeechFailure.refused
         } catch {
             stop()
-            throw error
+            Self.log.error("the speech helper ended: \(String(describing: error), privacy: .public)")
+            throw SpeechFailure.ended
         }
     }
 

@@ -39,6 +39,11 @@ struct SpeechHelperTests {
         #expect(Date().timeIntervalSince(started) < 15)
     }
 
+    @Test func aHelperThatBreaksOffIsSaidInPlainWords() async {
+        let deaf = #"binmode STDOUT; $| = 1; close STDIN; print pack("VV", 0, 0); sleep 30;"#
+        await #expect(throws: SpeechFailure.ended) { try await helper(deaf).recognize([0], words: "a") }
+    }
+
     @Test func aHelperThatDoesNotStartFails() async {
         await #expect(throws: (any Error).self) { try await helper("exit 1").recognize([0], words: "") }
         let missing = SpeechHelper(program: URL(fileURLWithPath: "/nowhere/helper"), arguments: [])
