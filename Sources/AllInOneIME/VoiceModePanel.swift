@@ -41,14 +41,14 @@ final class VoiceModePanel: NSPanel {
         let bottom = place ?? NSScreen.main.map { CGPoint(x: $0.visibleFrame.midX, y: $0.visibleFrame.minY + Self.gap) } ?? .zero
         let screen = NSScreen.screens.first { $0.frame.contains(bottom) } ?? NSScreen.main
         guard let area = screen?.visibleFrame, size.width > 0 else { return }
-        let x = min(max(bottom.x - size.width / 2, area.minX), max(area.maxX - size.width, area.minX))
+        let x = min(max(bottom.x - content.lightWidth / 2, area.minX), max(area.maxX - size.width, area.minX))
         let y = min(max(bottom.y, area.minY), max(area.maxY - size.height, area.minY))
         setFrame(NSRect(origin: CGPoint(x: x, y: y), size: size), display: true)
     }
 
     private func move(by distance: CGVector) {
         setFrameOrigin(CGPoint(x: frame.minX + distance.dx, y: frame.minY + distance.dy))
-        place = CGPoint(x: frame.midX, y: frame.minY)
+        place = CGPoint(x: frame.minX + content.lightWidth / 2, y: frame.minY)
     }
 
     private func keepPlace() {
@@ -62,17 +62,19 @@ final class VoiceModeContent: NSView {
     let button: VoiceModeButton
     var resized: () -> Void = {}
     private let extras: VoiceModeExtrasHost
+    private var extrasWidth: CGFloat = 0
     private let controller: VoiceModeController
     private var follows: AnyCancellable?
 
     init(controller: VoiceModeController) {
         self.controller = controller
         button = VoiceModeButton(pressed: { controller.press() })
-        extras = VoiceModeExtrasHost(rootView: VoiceModeExtras(controller: controller))
+        extras = VoiceModeExtrasHost(rootView: VoiceModeExtras(controller: controller, sized: { _ in }))
         super.init(frame: .zero)
         [button, extras].forEach(addSubview)
         button.line.widthChanged = { [weak self] _ in self?.resized() }
-        extras.resized = { [weak self] in self?.resized() }
+        extras.sizingOptions = []
+        extras.rootView = VoiceModeExtras(controller: controller) { [weak self] in self?.extrasSized($0) }
         follows = controller.$mode.sink { [weak self] in self?.button.show($0) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -80,11 +82,19 @@ final class VoiceModeContent: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    var wantedSize: NSSize { NSSize(width: button.line.wantedWidth + extras.fittingSize.width, height: button.line.intrinsicContentSize.height) }
+    var lightWidth: CGFloat { button.line.wantedWidth }
+    var wantedSize: NSSize { NSSize(width: lightWidth + extrasWidth, height: button.line.intrinsicContentSize.height) }
+
+    private func extrasSized(_ width: CGFloat) {
+        guard width != extrasWidth else { return }
+        extrasWidth = width
+        needsLayout = true
+        DispatchQueue.main.async { [weak self] in self?.resized() }
+    }
 
     override func layout() {
         super.layout()
-        let extra = min(extras.fittingSize.width, bounds.width)
+        let extra = min(extrasWidth, bounds.width)
         button.frame = NSRect(x: 0, y: 0, width: bounds.width - extra, height: bounds.height)
         extras.frame = NSRect(x: bounds.width - extra, y: 0, width: extra, height: bounds.height)
     }
@@ -162,18 +172,12 @@ final class VoiceModeButton: NSView {
 }
 
 final class VoiceModeExtrasHost: NSHostingView<VoiceModeExtras> {
-    var resized: () -> Void = {}
-
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func invalidateIntrinsicContentSize() {
-        super.invalidateIntrinsicContentSize()
-        DispatchQueue.main.async { [weak self] in self?.resized() }
-    }
 }
 
 struct VoiceModeExtras: View {
     @ObservedObject var controller: VoiceModeController
+    let sized: (CGFloat) -> Void
 
     private var mode: VoiceMode { controller.mode }
 
@@ -187,6 +191,8 @@ struct VoiceModeExtras: View {
         .buttonStyle(.plain)
         .padding(.trailing, isShown ? 14 : 0)
         .frame(height: isShown ? 40 : 0)
+        .fixedSize()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sized($0) }
     }
 
     private var isShown: Bool {

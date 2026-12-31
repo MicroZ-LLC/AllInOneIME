@@ -366,8 +366,7 @@ case "--selftest":
     _ = NSApplication.shared
     MainActor.assumeIsolated { SessionServices.wireUI() }
     exit(MainActor.assumeIsolated {
-        SelfTest.voiceModeOnly = arguments.contains("--voice-mode-only")
-        return SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
+        SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
                      autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
                      suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"), aiCommandsOnly: arguments.contains("--ai-commands-only"))
     })

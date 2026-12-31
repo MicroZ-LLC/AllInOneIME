@@ -23,7 +23,7 @@ private final class StandInDictation: @preconcurrency Dictating {
 }
 
 extension SelfTest {
-    static var voiceModeOnly = false
+    static var voiceModeOnly: Bool { CommandLine.arguments.contains("--voice-mode-only") }
 
     static func voiceMode(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL, userConfig: Data?) -> Int32 {
         section("voice mode: on a recording or a stand-in, never the microphone")
@@ -43,6 +43,8 @@ extension SelfTest {
         tryVoiceMode(true)
         check(mode.panel?.isVisible == true && hasVoiceModeItem(controller), "turning the trial on shows the bar and its menu item")
         picture("1-idle", in: directory)
+        testPointing(mode, in: directory)
+        testFailing(mode, in: directory)
         useRecording(mode, in: directory)
         testPlacing(mode, client, in: directory)
         testKeeping(mode, controller, client, in: directory)
@@ -51,6 +53,30 @@ extension SelfTest {
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
+    }
+
+    private static func testPointing(_ mode: VoiceModeController, in directory: URL) {
+        guard let panel = mode.panel else { return }
+        let resting = panel.frame
+        mode.isPointedAt = true
+        check(pump(timeout: 2) { panel.frame.width >= resting.width + 16 } && panel.frame.minX == resting.minX,
+              "pointed at, it widens for ×, beside the light: \(panel.frame)")
+        picture("1-pointed-at", in: directory)
+        mode.isPointedAt = false
+        check(pump(timeout: 2) { panel.frame == resting }, "and goes back: \(panel.frame)")
+    }
+
+    @available(macOS 26.0, *)
+    private static func testFailing(_ mode: VoiceModeController, in directory: URL) {
+        mode.standIn = { StandInDictation(id: $0, hears: { _ in }, ends: { _ in $2(.failure(VoiceError.unsupportedSystem)) }) }
+        mode.press()
+        mode.press()
+        let failed = pump(timeout: 3) { if case .failed = mode.mode.phase { true } else { false } }
+        check(failed, "a failure is said (\(mode.mode.phase))")
+        _ = pump(timeout: 0.6) { false }
+        picture("0-failed", in: directory)
+        check(pump(timeout: 15) { mode.mode.phase == .ready }, "and goes away by itself")
+        mode.standIn = nil
     }
 
     @available(macOS 26.0, *)
@@ -103,10 +129,15 @@ extension SelfTest {
     }
 
     private static func tryVoiceMode(_ on: Bool) {
-        guard let url = Config.selfTestURL, var config = try? Config.load(from: url) else { return check(false, "the self-test's config") }
-        config.trials = on ? [.voiceMode, .voiceModel] : []
-        check((try? config.write(to: url)) != nil, "the trial is \(on ? "on" : "off")")
-        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        let told = DistributedNotificationCenter.default().addObserver(
+            forName: ExtensionSourceController.changedNotification, object: nil, queue: .main) { _ in
+            NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        }
+        defer { DistributedNotificationCenter.default().removeObserver(told) }
+        let model = SettingsModel(configURL: Config.defaultURL)
+        model.setTrial(.voiceModel, on: on)
+        model.setTrial(.voiceMode, on: on)
+        check(pump(timeout: 3) { (VoiceModeController.shared.panel != nil) == on }, "switched \(on ? "on" : "off") in Settings, the input method follows at once")
         _ = pump(timeout: 0.6) { false }
     }
 

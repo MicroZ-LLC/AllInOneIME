@@ -26,7 +26,7 @@ struct TrialsSection: View {
         if door.shows(model.config) {
             BlockSection {
                 ForEach(Trial.allCases.filter { $0 != .voiceModel || SpeechHelper.isBuiltIn }) { trial in
-                    BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { set(trial, on: $0) })) {
+                    BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { model.setTrial(trial, on: $0) })) {
                         explained(trial.title, trial.note)
                     }
                     if trial == .voiceModel, model.config.tries(.voiceModel) { SpeechModelRow() }
@@ -37,10 +37,13 @@ struct TrialsSection: View {
             .disabled(!model.canSave)
         }
     }
+}
 
-    private func set(_ trial: Trial, on: Bool) {
-        model.config.setTrial(trial, on: on)
-        model.save()
+extension SettingsModel {
+    func setTrial(_ trial: Trial, on: Bool) {
+        config.setTrial(trial, on: on)
+        save()
+        if trial == .voiceMode { ExtensionSourceController.postChanged() }
     }
 }
 

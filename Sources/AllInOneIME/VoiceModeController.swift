@@ -30,7 +30,10 @@ final class VoiceModeController: ObservableObject {
 
     func start() {
         observer = NotificationCenter.default.addObserver(forName: .allInOneIMEConfigChanged, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { VoiceModeController.shared.follow() }
+            MainActor.assumeIsolated {
+                _ = LiveConfig.current
+                LiveConfig.whenRead { MainActor.assumeIsolated { VoiceModeController.shared.follow() } }
+            }
         }
         follow()
     }
