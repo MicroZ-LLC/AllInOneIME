@@ -124,8 +124,9 @@ enum PlacingTextHarness {
 
         static func settle() {
             OffMain.pump(3) { controller.pendingReplace == nil && !controller.isTypingOut && !controller.hasMarkedText }
-            let follows = field.steps.contains { $0.contains("|") || $0.contains(" at ") }
-            OffMain.pump(follows ? 0.65 : 0.03)
+            let mayBeFollowed = !native.contains(app) && field.steps.contains { $0.contains("|") || $0.contains(" at ") }
+            if mayBeFollowed { OffMain.pump(0.65) { field.steps.contains { $0.hasPrefix("caret to") } } }
+            OffMain.pump(0.05)
         }
 
         static func prepare(_ start: Start, keysReach: Bool) -> Bool {
@@ -140,6 +141,7 @@ enum PlacingTextHarness {
             field = made(start)
             follow(field)
             controller.pasteInTerminal = { [field] text in
+                try? await Task.sleep(nanoseconds: 5_000_000)
                 field?.steps.append("paste " + PlacedField.shown(text))
                 return true
             }

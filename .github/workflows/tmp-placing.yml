@@ -24,12 +24,33 @@ jobs:
           AWS_CONFIG_FILE: /nonexistent/aws-config
           AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
         run: |
-          git checkout -q HEAD~1
+          git checkout -q 66c8bc61 -- Sources
+          python3 - <<'E'
+          p = 'Tests/AllInOneIMEMacTests/PlacingTextTests.swift'
+          s = open(p).read()
+          def r(a, b):
+              global s
+              assert s.count(a) == 1, a
+              s = s.replace(a, b)
+          r('try? await Task.sleep(nanoseconds: 5_000_000)', '_ = 0')
+          r('SecureInput.probe = { nil }', '''SecureInput.probe = { nil }
+                      if app.hasPrefix("race-") {
+                          app = String(app.dropFirst(5))
+                          for turn in 0..<250 { put("turn\\(turn)", .history, [.rowByKey, .commit("one\\ntwo")]) }
+                          return
+                      }''')
+          r('if mayBeFollowed {', 'if mayBeFollowed, !app.contains("hyper") {')
+          open(p, 'w').write(s)
+          p = 'Tests/AllInOneIMEMacTests/PlacedText.swift'
+          s = open(p).read()
+          r('static let apps = ["com.apple.TextEdit"', 'static let apps = ["race-co.zeit.hyper", "race-com.apple.Terminal"]; static let others = ["com.apple.TextEdit"')
+          open(p, 'w').write(s)
+          E
           swift test --filter 'PlacingTextTests' || true
-          git checkout -q "$GITHUB_SHA"
+          git checkout -qf "$GITHUB_SHA" -- . && git status -s
       - name: The same, with the change
         env: *offline
-        run: swift test --filter 'PlacingTextTests|PlacingAppTests|SelectionReplacedInAPageTests|CommandKeyMarkAcceptanceTests|WeChat|Obsidian|Review076'
+        run: swift test --filter 'PlacingTextTests|PlacingAppTests'
       - if: always()
         run: make swiftlint
       - if: always()
