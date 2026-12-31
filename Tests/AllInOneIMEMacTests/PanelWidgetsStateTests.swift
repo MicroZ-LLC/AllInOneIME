@@ -185,12 +185,16 @@ final class HeldEscape: EscapeKey {
     say("esc.letGo", escape.pressed == nil)
     panel.taskQuery = "x"
     panel.show(below: icon)
+    let loading = panel.tasks == .loading
+    escape.pressed?()
+    let clearedWhileLoading = !loading || (panel.taskQuery.isEmpty && panel.droppedDown)
+    panel.taskQuery = "x"
     let listed = pump(5) { if case let .list(rows) = panel.tasks { !rows.isEmpty } else { false } }
     escape.pressed?()
     let clearedFirst = panel.taskQuery.isEmpty && panel.droppedDown
     escape.pressed?()
-    print("esc.search: \(listed) \(clearedFirst) \(panel.droppedDown)")
-    say("esc.clearsTheSearchFirst", listed && clearedFirst && !panel.droppedDown)
+    print("esc.search: \(loading) \(clearedWhileLoading) \(listed) \(clearedFirst) \(panel.droppedDown)")
+    say("esc.clearsTheSearchFirst", clearedWhileLoading && listed && clearedFirst && !panel.droppedDown)
 }
 
 @MainActor func enhanced(_ on: Bool) {

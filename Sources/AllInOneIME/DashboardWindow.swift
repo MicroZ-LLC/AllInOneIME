@@ -60,8 +60,11 @@ extension FloatingPanel {
     }
 
     private var searchesTasks: Bool {
-        guard case let .list(rows) = tasks else { return false }
-        return !rows.isEmpty && !taskQuery.isEmpty
+        switch tasks {
+        case .loading: return !taskQuery.isEmpty
+        case let .list(rows): return !rows.isEmpty && !taskQuery.isEmpty
+        case .notInstalled, .failed: return false
+        }
     }
 
     func closingOnEscape() -> FloatingPanel {
