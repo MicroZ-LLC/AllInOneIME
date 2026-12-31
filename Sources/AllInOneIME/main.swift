@@ -24,8 +24,7 @@ let usage = """
                         --suggestions-only just suggestions' (a stand-in for api.github.com, the
                         Electron harness where ALLINONEIME_ELECTRON_HARNESS names it; no AI requests);
                         --clipboard-only just clipboard history's (a history of its own, never the
-                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images;
-                        --voice-mode-only voice mode, on recordings, never the microphone.
+                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images; --voice-mode-only voice mode.
                         The GitHub plugin and a coding pack: from ALLINONEIME_CORE_DIR, else the core's
                         checkout in ALLINONEIME_SOURCE_ROOT or this build's checkout; skipped only when
                         neither is set and that checkout isn't here (a named folder without them fails).

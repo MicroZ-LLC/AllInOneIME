@@ -17,7 +17,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: make app SIGN_IDENTITY=
+      - run: make app deps SIGN_IDENTITY=
+      - run: ls ThirdParty ThirdParty/rime-data | head -40; echo "third party ${ALLINONEIME_THIRDPARTY:-here}"
       - if: always()
         run: make swiftlint
       - if: always()
@@ -31,7 +32,7 @@ jobs:
           retention-days: 3
       - if: always()
         run: |
-          mkdir -p out; build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data ThirdParty/rime-data --voice-mode-only > said.txt 2>&1 & run=$!
+          mkdir -p out; build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
           for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; ls out; exit $status
       - if: always()
@@ -41,13 +42,13 @@ jobs:
           for file in mmproj-Qwen3-ASR-0.6B-Q8_0.gguf Qwen3-ASR-0.6B-Q8_0.gguf; do curl -sfL -o "$at/$file" "$from/$file"; done
           say -v '?' | grep -i zh_ || true
           say -v Tingting -o heard/voice-mode.wav --data-format=LEI16@16000 '明天下午三点开会，记得带上 pull request 的链接。'
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data ThirdParty/rime-data --voice-mode-only > said.txt 2>&1 & run=$!
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
           for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; ls heard; rm -rf "$at"; exit $status
       - if: always()
         run: |
           git checkout -q 6d53c12c -- Sources/AllInOneIME/VoiceModePanel.swift; make app SIGN_IDENTITY= > remade.txt 2>&1 || tail -20 remade.txt; mkdir -p before
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest before --rime-data ThirdParty/rime-data --voice-mode-only > said.txt 2>&1 & run=$!
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest before --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
           for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; git checkout -q HEAD -- Sources
       - if: always()
