@@ -17,6 +17,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: make deps
       - run: |
           cat > Tests/AllInOneIMEMacTests/VoiceShotsTests.swift <<'S'
           import AppKit
