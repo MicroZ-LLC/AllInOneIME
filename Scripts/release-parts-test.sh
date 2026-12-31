@@ -43,8 +43,7 @@ put librime/dist/lib/librime.1.dylib
 for plugin in lua octagram predict; do put "librime/dist/lib/rime-plugins/librime-$plugin.dylib"; done
 for name in $(sed -n '/^OPENCC_FILES/,/^$/p' "$app/Makefile" | grep -Eo '[A-Za-z0-9]+\.(json|ocd2)'); do put "opencc/$name"; done
 mkdir "$app/SpeechHelper" && cp "$repo/SpeechHelper/main.cpp" "$app/SpeechHelper/" && touch -t 201901010000 "$app/SpeechHelper/main.cpp"
-put llama/AllInOneIMESpeech
-for lib in $(sed -n '/^LLAMA_LIBS/,/^$/p' "$app/Makefile" | grep -Eo 'lib[a-z-]+\.1\.dylib'); do put "llama/lib/$lib"; done
+for lib in $(sed -n '/^LLAMA_LIBS/,/^$/p' "$app/Makefile" | grep -Eo 'lib[a-z-]+\.1\.dylib'); do put "llama-$(value LLAMA_VERSION)/lib/$lib"; done
 put rime-aux-code/LICENSE
 put rime-aux-code/lua/aux_code.lua
 for name in $(value AUX_CODE_TABLES) $(value AUX_CODE_PACK_TABLE); do put "rime-aux-code/aux_code/$name"; done
@@ -84,6 +83,10 @@ esac
 EOF
 cat >"$work/bin/xcrun" <<EOF
 #!/bin/sh
+if [ "\$1" = clang++ ]; then
+    while [ "\$1" != -o ]; do shift; done
+    echo helper >"\$2" && exit
+fi
 [ "\$1 \$2" = "xcstringstool compile" ] || { echo "the fake xcrun doesn't know: \$*" >&2; exit 1; }
 mkdir -p "\$5/fr.lproj" && echo text >"\$5/fr.lproj/Localizable.strings"
 EOF

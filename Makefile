@@ -153,9 +153,8 @@ WUBI_BUILT := $(WUBI_DATA)/AUTHORS
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
-LLAMA_DIST     := $(DEPS)/llama
-# The helper, which its rule builds last.
-SPEECH_HELPER  := $(LLAMA_DIST)/AllInOneIMESpeech
+LLAMA_DIST     := $(DEPS)/llama-$(LLAMA_VERSION)
+SPEECH_HELPER  := $(BUILD_DIR)/speech/AllInOneIMESpeech
 
 # Two folders the tests read, made from the pack: Quick's data and the Cangjie table, and that table beside the app's.
 QUICK_DATA    := $(DEPS)/rime-quick
@@ -167,7 +166,7 @@ CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 all: app
 
 # What ships in the app. A build needs nothing else.
-APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT) $(SPEECH_HELPER)
+APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
 
 # That, and the Chinese pack, for the tests.
 deps: $(APP_DEPS) $(RIME_BUILT) $(QUICK_BUILT) $(CANGJIE_BUILT)
@@ -181,24 +180,14 @@ $(RIME_LIB):
 	tar xjf $(DEPS)/$(LIBRIME_TARBALL) -C $(DEPS)/librime
 	touch $@
 
-$(SPEECH_HELPER): SpeechHelper/main.cpp
-	mkdir -p $(DEPS)
-	[ -f $(DEPS)/llama-$(LLAMA_VERSION).tar.gz ] || curl -fsSL -o $(DEPS)/llama-$(LLAMA_VERSION).tar.gz \
-		https://github.com/ggml-org/llama.cpp/releases/download/$(LLAMA_VERSION)/llama-$(LLAMA_VERSION)-bin-macos-arm64.tar.gz
-	echo "$(LLAMA_SHA256)  $(DEPS)/llama-$(LLAMA_VERSION).tar.gz" | shasum -a 256 -c -
-	[ -f $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz ] || curl -fsSL -o $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz \
-		https://github.com/ggml-org/llama.cpp/archive/refs/tags/$(LLAMA_VERSION).tar.gz
-	echo "$(LLAMA_SOURCE_SHA256)  $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz" | shasum -a 256 -c -
-	rm -rf $(LLAMA_DIST) && mkdir -p $(LLAMA_DIST)/lib $(LLAMA_DIST)/release $(LLAMA_DIST)/source
-	tar xzf $(DEPS)/llama-$(LLAMA_VERSION).tar.gz -C $(LLAMA_DIST)/release --strip-components 1
-	tar xzf $(DEPS)/llama-$(LLAMA_VERSION)-source.tar.gz -C $(LLAMA_DIST)/source --strip-components 1
-	for lib in $(LLAMA_LIBS); do cp -L $(LLAMA_DIST)/release/$$lib $(LLAMA_DIST)/lib/$$lib || exit 1; done
-	xcrun clang++ -std=c++17 -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=14.0 \
-		-I$(LLAMA_DIST)/source/include -I$(LLAMA_DIST)/source/ggml/include -I$(LLAMA_DIST)/source/tools/mtmd \
-		-o $@ SpeechHelper/main.cpp $(LLAMA_DIST)/lib/libllama.1.dylib $(LLAMA_DIST)/lib/libmtmd.1.dylib \
-		$(LLAMA_DIST)/lib/libggml.1.dylib $(LLAMA_DIST)/lib/libggml-base.1.dylib \
+$(LLAMA_DIST):
+	Scripts/speech-engine.sh $@ $(LLAMA_VERSION) $(LLAMA_SHA256) $(LLAMA_SOURCE_SHA256) $(LLAMA_LIBS)
+
+$(SPEECH_HELPER): SpeechHelper/main.cpp | $(LLAMA_DIST)
+	mkdir -p $(dir $@)
+	xcrun clang++ -std=c++17 -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=14.0 -I$(LLAMA_DIST)/include -o $@ \
+		SpeechHelper/main.cpp $(addprefix $(LLAMA_DIST)/lib/,libllama.1.dylib libmtmd.1.dylib libggml.1.dylib libggml-base.1.dylib) \
 		-Wl,-rpath,@executable_path/../Frameworks/speech
-	rm -rf $(LLAMA_DIST)/release $(LLAMA_DIST)/source
 
 # $(call pack-field,NAME,FILE): prints a field of a pack.json.
 pack-field = sed -n 's/.*"$(1)" *: *"\([^"]*\)".*/\1/p' $(2)
@@ -369,7 +358,7 @@ symbols-zip:
 	ditto -c -k --norsrc --noextattr --noacl "$(SYMBOLS_DIR)" "$(SYMBOLS_ZIP)"
 	@echo "Built $(SYMBOLS_ZIP) (keep it: only these symbols name the functions in this build's crash reports)"
 
-app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md
+app: build $(SPEECH_HELPER) $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md
 	rm -rf "$(APP)"
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" "$(APP)/Contents/Frameworks" "$(APP)/Contents/SharedSupport"
 	cp "$$($(SWIFT_BUILD) --show-bin-path)/$(APP_NAME)" "$(APP)/Contents/MacOS/$(APP_NAME)"
