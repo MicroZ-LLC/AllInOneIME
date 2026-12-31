@@ -152,28 +152,41 @@ extension AllInOneIMEInputController {
         let marked = selectionMarked
         selectionMarked = nil
         guard let target else { return false }
-        guard let marked, marked.range == range,
-              target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0),
-              target.attributedSubstring(from: range)?.string == marked.text else {
-            if marking, text.isEmpty || !FieldInfo(app: target.bundleIdentifier()).tellsNoField {
-                return putInAfterKey(text, range: range, in: target)
-            }
-            let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            insertInPlace(text, of: range, in: target)
-            if marking {
-                let what = "a key that puts a result in place of the selection, or after it, at the caret"
-                markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
-            }
-            if let replaced { learnIfNotReplaced(text, replaced, in: target) }
-            return false
+        let way = Replacement(text: text, range: range, isByKey: marking)
+            .way(isMarked: marked.map { stands($0, at: range, in: target) } ?? false,
+                 tellsNoField: { FieldInfo(app: target.bundleIdentifier()).tellsNoField }, keysReach: { keysReach(target, duringKey: duringKey) })
+        switch way {
+        case .selectedAgain: return selectAgain(marked?.text ?? "", at: range, thenPutting: text, in: target)
+        case .clearedAtCaret: return clearDuringKey(range, in: target, atCaret: true)
+        case .markedAfter: markRow(text, replacing: range, in: target, for: "a result in place of the selection (no keys posted: after it)")
+        case .kept: break
+        case let .byKey(way): return put(text, way, range: range, in: target)
+        case .inPlace: replaceInPlace(text, of: range, learning: marked == nil, marking: marking, in: target)
         }
-        guard keysReach(target, duringKey: duringKey) else {
-            if text.isEmpty { return marking && clearDuringKey(range, in: target, atCaret: true) }
-            markRow(text, replacing: range, in: target, for: "a result in place of the selection (no keys posted: after it)")
-            return false
+        return false
+    }
+
+    @MainActor
+    private func stands(_ marked: (range: NSRange, text: String), at range: NSRange, in target: IMKTextInput) -> Bool {
+        marked.range == range && target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0)
+            && target.attributedSubstring(from: range)?.string == marked.text
+    }
+
+    @MainActor
+    private func replaceInPlace(_ text: String, of range: NSRange, learning: Bool, marking: Bool, in target: IMKTextInput) {
+        let replaced = learning ? Self.replacedSelection(text, range: range, in: target) : nil
+        insertInPlace(text, of: range, in: target)
+        if marking {
+            let what = "a key that puts a result in place of the selection, or after it, at the caret"
+            markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
         }
-        let wait = Self.followWait(marked.text.count)
-        selectBackwards(marked.text.count)
+        if let replaced { learnIfNotReplaced(text, replaced, in: target) }
+    }
+
+    @MainActor
+    private func selectAgain(_ marked: String, at range: NSRange, thenPutting text: String, in target: IMKTextInput) -> Bool {
+        let wait = Self.followWait(marked.count)
+        selectBackwards(marked.count)
         let session = fieldSession
         afterReplace = []
         pendingReplace = Task { @MainActor [weak self] in
@@ -214,13 +227,12 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
-        guard !text.isEmpty else { return clearDuringKey(range, in: target, atCaret: false) }
-        guard range.location == NSNotFound else { return clearDuringKey(range, in: target, atCaret: false, then: text) }
-        if text.utf16.count < 2 {
-            markRow(text, replacing: nil, in: target, for: "a key that puts a result in place of what is selected")
-        } else {
-            target.insertText(text, replacementRange: Self.notFound)
+    func put(_ text: String, _ way: KeyResultWay, range: NSRange, in target: IMKTextInput) -> Bool {
+        switch way {
+        case .cleared: return clearDuringKey(range, in: target, atCaret: false)
+        case .clearedThenPut: return clearDuringKey(range, in: target, atCaret: false, then: text)
+        case .marked: markRow(text, replacing: nil, in: target, for: "a key that puts a result in place of what is selected")
+        case .inserted: target.insertText(text, replacementRange: Self.notFound)
         }
         return false
     }

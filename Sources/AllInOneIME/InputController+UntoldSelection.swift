@@ -53,7 +53,7 @@ extension AllInOneIMEInputController {
             insert(text, into: target, replacing: end)
             return false
         }
-        return putInAfterKey(text, range: end, in: target)
+        return put(text, KeyResultWay(text, range: end), range: end, in: target)
     }
 
     @MainActor
