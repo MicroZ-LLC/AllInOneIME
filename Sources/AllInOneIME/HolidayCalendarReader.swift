@@ -23,7 +23,7 @@ struct HolidayCalendarReading: Sendable {
 
 struct HolidayCalendarReader: Sendable {
     var ask: @Sendable () async -> Bool
-    var read: @Sendable (_ config: Config, _ now: Date) async -> HolidayCalendarReading
+    var read: @Sendable (_ config: @escaping @Sendable () -> Config, _ now: Date) async -> HolidayCalendarReading
 
     static let live = HolidayCalendarReader(ask: ask, read: read)
 
@@ -51,18 +51,18 @@ struct HolidayCalendarReader: Sendable {
         }
     }
 
-    @Sendable private static func read(_ config: Config, now: Date) async -> HolidayCalendarReading {
+    @Sendable private static func read(_ config: @escaping @Sendable () -> Config, now: Date) async -> HolidayCalendarReading {
         await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: reading(config, now: now)) }
         }
     }
 
-    private static func reading(_ config: Config, now: Date) -> HolidayCalendarReading {
+    private static func reading(_ config: () -> Config, now: Date) -> HolidayCalendarReading {
         let access = HolidayCalendarAccess.current
-        guard access == .allowed, config.readsHolidays else { return HolidayCalendarReading(access: access) }
+        guard access == .allowed, config().readsHolidays else { return HolidayCalendarReading(access: access) }
         let store = currentStore()
         let subscribed = store.calendars(for: .event).filter { $0.isSubscribed || $0.type == .subscription }
-        return HolidayCalendarReading(config, subscribed: subscribed.map(HolidayCalendar.init)) { read in
+        return HolidayCalendarReading(config(), subscribed: subscribed.map(HolidayCalendar.init)) { read in
             let ids = Set(read.map(\.id))
             return entries(of: subscribed.filter { ids.contains($0.calendarIdentifier) }, in: store, now: now)
         }

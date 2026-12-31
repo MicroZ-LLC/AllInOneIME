@@ -17,7 +17,7 @@ struct HolidayCalendarsTests {
         try expect("OFFAGAIN reads=1 holidays=false calendars=0")
     }
 
-    @Test func aReadThatEndsAfterTheSwitchWentOffIsThrownAway() throws { try expect("LATE holidays=false calendars=0") }
+    @Test func aReadThatEndsAfterTheSwitchWentOffIsThrownAway() throws { try expect("LATE holidays=false calendars=0 chosen=false") }
 
     @Test func aSettingChangedElsewhereIsFollowedAndNothingIsReadWithAutocompleteOff() throws {
         try expect("OUTSIDE on=1/true same=1/true autocompleteOff=1/false back=2/true off=2/false")
@@ -59,7 +59,7 @@ struct HolidayCalendarsTests {
 
         final class FakeCalendars: @unchecked Sendable {
             private let lock = NSLock()
-            private var (allowed, delay, reads, asks) = (true, TimeInterval(0), 0, 0)
+            private var (allowed, delay, reads, asks, chosen) = (true, TimeInterval(0), 0, 0, false)
             private let calendars: [HolidayCalendar]
             init(allowed: Bool = true, delay: TimeInterval = 0, _ titles: [String] = ["US Holidays", "School"]) {
                 (self.allowed, self.delay) = (allowed, delay)
@@ -68,15 +68,18 @@ struct HolidayCalendarsTests {
 
             func allow(_ now: Bool = true) { lock.withLock { allowed = now } }
 
+            var readWithTheSwitchOn: Bool { lock.withLock { chosen } }
+
             var count: (reads: Int, asks: Int) { lock.withLock { (reads, asks) } }
 
             var reader: HolidayCalendarReader {
                 HolidayCalendarReader(ask: { [self] in
                     lock.withLock { asks += 1 }
                     return lock.withLock { allowed }
-                }, read: { [self] _, now in
+                }, read: { [self] config, now in
                     lock.withLock { reads += 1 }
                     try? await Task.sleep(for: .seconds(delay))
+                    lock.withLock { chosen = config().readsHolidays }
                     guard lock.withLock({ allowed }) else { return HolidayCalendarReading(access: .denied) }
                     let day = CalendarHolidays.Entry(calendar: "US Holidays", title: "Juneteenth", from: now, through: now, timeZone: .gmt)
                     return HolidayCalendarReading(access: .allowed, calendars: calendars, holidays: CalendarHolidays([day]))
@@ -191,14 +194,14 @@ struct HolidayCalendarsTests {
             }
 
             static func late(_ model: SettingsModel) {
-                let made = fresh(FakeCalendars(delay: 0.5), model)
+                let fake = FakeCalendars(delay: 0.5), made = fresh(fake, model)
                 model.config.calendarHolidays = true
                 made.followConfig()
                 pump(0.1)
                 model.config.calendarHolidays = false
                 made.followConfig()
                 pump(1)
-                say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
+                say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0) chosen=\(fake.readWithTheSwitchOn)")
             }
 
             static func during(_ model: SettingsModel) {

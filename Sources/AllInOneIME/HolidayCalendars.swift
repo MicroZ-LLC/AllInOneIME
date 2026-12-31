@@ -1,6 +1,7 @@
 import AllInOneIMECore
 import AppKit
 import EventKit
+import os
 
 @MainActor
 final class HolidayCalendars: ObservableObject {
@@ -14,7 +15,8 @@ final class HolidayCalendars: ObservableObject {
     private let config: @MainActor () -> Config?
     private let now: @MainActor () -> Date
     private var observers: [NSObjectProtocol] = []
-    private var followed: Config?
+    private let following = OSAllocatedUnfairLock<Config?>(initialState: nil)
+    private var followed: Config? { following.withLock { $0 } }
     private var readAt: Date?
     private var reading = false
     private var readsAgain = false
@@ -31,7 +33,7 @@ final class HolidayCalendars: ObservableObject {
 
     static func whileOn(_ config: Config) -> Config {
         var config = config
-        if config.readsHolidays, !AutocompleteSwitch.shown(config).on { config.calendarHolidays = false }
+        if !config.readsHolidays || !AutocompleteSwitch.shown(config).on { config.calendarHolidays = false }
         return config
     }
 
@@ -55,7 +57,7 @@ final class HolidayCalendars: ObservableObject {
 
     func follow(_ config: Config) {
         let before = followed
-        followed = config
+        following.withLock { $0 = config }
         if let before, before.readsHolidays == config.readsHolidays, before.holidayCalendars == config.holidayCalendars { return }
         holidays = nil
         if config.readsHolidays { refresh() } else { forget() }
@@ -78,7 +80,7 @@ final class HolidayCalendars: ObservableObject {
         Task {
             repeat {
                 readsAgain = false
-                take(await reader.read(followed ?? .default, now()))
+                take(await reader.read({ [following] in following.withLock { $0 } ?? .default }, now()))
             } while readsAgain
             reading = false
         }
