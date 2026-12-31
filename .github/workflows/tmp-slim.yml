@@ -43,3 +43,20 @@ jobs:
       - name: The app's size
         if: ${{ !cancelled() }}
         run: make app && du -sk build/AllInOneIME.app && ls build/AllInOneIME.app/Contents/SharedSupport && ditto -c -k --keepParent build/AllInOneIME.app a.zip && ls -l a.zip
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - run: Scripts/test.sh --filter 'AllInOneIMECoreTests\.[A-M]'
+          - run: Scripts/test.sh --skip 'AllInOneIMECoreTests\.[A-M]'
+          - run: make lint
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
+      ALLINONEIME_CI_HOSTED: "1"
+    steps:
+      - run: |
+          git clone -q https://github.com/MicroZ-LLC/AllInOneIME-Core.git core && cd core && git checkout -q fa64a4cacc234fe3dcd786766addb53ac671d945
+          ${{ matrix.run }}
