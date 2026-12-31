@@ -21,22 +21,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: The tests that failed in the whole run, alone, on this branch and on 0.8.1
-        timeout-minutes: 80
-        env:
-          SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
-          ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
-          TESTS: 'aFrameIsDrawnInItsRoom|aKeyForThePanelInTheSameBatchComesAfterTheWord|aSlowPromisedCopyNeverHoldsUpAPaste|aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder|aWordTypedWhileTheAppHandsOverItsFirstLetterToAnotherControllerKeepsItsOrder|aWordTypedWhileTheAppHandsOverShiftAndItsFirstLetterKeepsItsOrder|anotherFieldFocusedWithoutAClickEndsTheDraft|bothOfTwoSameLettersComeInTheirPlacesWhenTheFirstIsRefusedLate|fiveCandidatesWithTheirPinyinTakeOneLineAPageInTheSameColumns|nothingRunsWhileItIsClosed|otherKeysAroundShiftGoAsBefore|theLightFlowsAndFlowsFasterAndBrighterWhilePointedAt|thePinyinCandidatesInARowKeepTheirPanelsWidthTheSameWay|throughTheTapAHeldKeyIsNotHeldUp'
-        run: |
-          set -o pipefail; status=0
-          swift package resolve
-          export ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core"
-          echo "=== branch"
-          swift test --no-parallel --filter "$TESTS|PlacingTextTests" 2>&1 | grep -E "✘|✔ Test |Test run|error:|↳" || status=1
-          rm -rf Sources Tests && git checkout -q a273e96d -- Sources Tests
-          rm -f Sources/AllInOneIME/PlacingState.swift
-          echo "=== 0.8.1"
-          swift test --no-parallel --filter "$TESTS" 2>&1 | grep -E "✘|✔ Test |Test run|error:|↳" || true
-          git reset -q --hard "$GITHUB_SHA"
-          exit $status
-      - run: make no-comments
+      - name: Placing text, with the trial features merged in
+        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076'
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet no-comments
