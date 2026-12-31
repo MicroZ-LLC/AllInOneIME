@@ -29,7 +29,7 @@ struct HolidayCalendarReader: Sendable {
 
     private static let queue = DispatchQueue(label: "AllInOneIME.holidays", qos: .utility)
     nonisolated(unsafe) private static var store: EKEventStore?
-    private static let daysRead = -10...730
+    private static let daysRead = -370...730
 
     private static func currentStore() -> EKEventStore {
         if let store { return store }

@@ -47,8 +47,12 @@ struct HolidayCalendarRows: View {
     }
 
     private func look() {
-        if model.persists, model.config.calendarHolidays || holidays.access == .denied { holidays.refresh() }
+        guard model.persists, model.config.calendarHolidays || holidays.access == .denied else { return }
+        followModel()
+        holidays.refresh()
     }
+
+    private func followModel() { holidays.follow(HolidayCalendars.whileOn(model.config)) }
 
     func turn(_ on: Bool) {
         guard on else { return keep { $0.calendarHolidays = false } }
@@ -62,7 +66,7 @@ struct HolidayCalendarRows: View {
     private func keep(_ change: (inout Config) -> Void) {
         change(&model.config)
         model.save()
-        holidays.refreshIfOn()
+        followModel()
     }
 
     private func openCalendar() {

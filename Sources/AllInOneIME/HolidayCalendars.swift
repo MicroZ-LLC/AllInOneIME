@@ -18,42 +18,43 @@ final class HolidayCalendars: ObservableObject {
     private var reading = false
     private var readsAgain = false
 
-    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config = { HolidayCalendars.liveConfig },
+    init(reader: HolidayCalendarReader = .live, config: @escaping @MainActor () -> Config = { HolidayCalendars.whileOn(LiveConfig.current) },
          now: @escaping @MainActor () -> Date = { Date() }) {
         (self.reader, self.config, self.now) = (reader, config, now)
     }
 
-    static var liveConfig: Config {
-        var config = LiveConfig.current
+    static func whileOn(_ config: Config) -> Config {
+        var config = config
         if config.readsHolidays, !AutocompleteSwitch.shown(config).on { config.autocomplete = false }
         return config
     }
 
-    func follow() {
+    func start() {
         guard observers.isEmpty else { return }
         observers = [Notification.Name.EKEventStoreChanged, .NSCalendarDayChanged, .NSSystemTimeZoneDidChange].map { changed in
             NotificationCenter.default.addObserver(forName: changed, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { HolidayCalendars.shared.refreshIfOn() }
             }
         }
-        refreshIfOn()
+        followConfig()
     }
 
     nonisolated static func configParsed() {
-        Task { @MainActor in shared.followConfig() }
+        Task { @MainActor in if LiveConfig.latest.settled { shared.followConfig() } }
     }
 
-    func followConfig() {
-        let config = config()
-        if let followed, followed.readsHolidays == config.readsHolidays, followed.holidayCalendars == config.holidayCalendars { return }
-        refreshIfOn()
+    func followConfig() { follow(config()) }
+
+    func follow(_ config: Config) {
+        let before = followed
+        followed = config
+        if let before, before.readsHolidays == config.readsHolidays, before.holidayCalendars == config.holidayCalendars { return }
+        holidays = nil
+        if config.readsHolidays { refresh() } else { forget() }
     }
 
     func refreshIfOn() {
-        let config = config()
-        if config.holidayCalendars != followed?.holidayCalendars { holidays = nil }
-        followed = config
-        if config.readsHolidays { refresh() } else { forget() }
+        if followed?.readsHolidays == true { refresh() }
     }
 
     func refresh() {
@@ -62,7 +63,7 @@ final class HolidayCalendars: ObservableObject {
         Task {
             repeat {
                 readsAgain = false
-                take(await reader.read(config(), now()))
+                take(await reader.read(followed ?? .default, now()))
             } while readsAgain
             reading = false
         }
@@ -77,7 +78,7 @@ final class HolidayCalendars: ObservableObject {
     private func take(_ read: HolidayCalendarReading) {
         guard !readsAgain else { return }
         access = read.access
-        guard config().readsHolidays, access == .allowed else { return forget() }
+        guard followed?.readsHolidays == true, access == .allowed else { return forget() }
         holidays = read.holidays
         if calendars != read.calendars { calendars = read.calendars }
     }

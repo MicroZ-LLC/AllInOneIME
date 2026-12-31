@@ -108,15 +108,15 @@ struct HolidayCalendarsTests {
             static func following(_ model: SettingsModel) {
                 let fake = FakeCalendars(), made = fresh(fake, model)
                 model.config.calendarHolidays = false
-                made.refreshIfOn()
+                made.followConfig()
                 pump(0.3)
                 say("OFF reads=\(fake.count.reads) asks=\(fake.count.asks) holidays=\(made.holidays != nil)")
                 model.config.calendarHolidays = true
-                made.refreshIfOn()
+                made.followConfig()
                 pump(0.5)
                 say("ON reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
                 model.config.calendarHolidays = false
-                made.refreshIfOn()
+                made.followConfig()
                 pump(0.3)
                 say("OFFAGAIN reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
             }
@@ -162,19 +162,19 @@ struct HolidayCalendarsTests {
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
                 AutocompleteSwitch.lookUp(LiveConfig.current)
                 pump(1)
-                let before = HolidayCalendars.liveConfig.readsHolidays
+                let before = HolidayCalendars.whileOn(model.config).readsHolidays
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
-                say("SIGNEDOUT before=\(before) after=\(HolidayCalendars.liveConfig.readsHolidays)")
+                say("SIGNEDOUT before=\(before) after=\(HolidayCalendars.whileOn(model.config).readsHolidays)")
                 AutocompleteSwitch.cloudState = cloudState
             }
 
             static func late(_ model: SettingsModel) {
                 let made = fresh(FakeCalendars(delay: 0.5), model)
                 model.config.calendarHolidays = true
-                made.refreshIfOn()
+                made.followConfig()
                 pump(0.1)
                 model.config.calendarHolidays = false
-                made.refreshIfOn()
+                made.followConfig()
                 pump(1)
                 say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
             }
@@ -182,6 +182,7 @@ struct HolidayCalendarsTests {
             static func during(_ model: SettingsModel) {
                 let fake = FakeCalendars(delay: 0.3), made = fresh(fake, model)
                 model.config.calendarHolidays = true
+                made.followConfig()
                 for _ in 0..<3 {
                     made.refreshIfOn()
                     pump(0.05)
@@ -193,11 +194,11 @@ struct HolidayCalendarsTests {
             static func unticked(_ model: SettingsModel) {
                 let made = fresh(FakeCalendars(delay: 0.5), model)
                 model.config.calendarHolidays = true
-                made.refreshIfOn()
+                made.followConfig()
                 pump(1)
                 let before = made.holidays != nil
                 model.config.holidayCalendars = ["School": false]
-                made.refreshIfOn()
+                made.followConfig()
                 let during = made.holidays != nil
                 pump(1)
                 say("UNTICKED before=\(before) during=\(during) after=\(made.holidays != nil)")
