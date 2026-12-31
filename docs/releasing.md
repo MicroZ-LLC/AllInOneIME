@@ -117,4 +117,5 @@ commit (`git checkout <it>`):
   `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases` to `make update-manifest`.
 - Once its files download, `./add-release.sh <version>` in the website's checkout (step 7): commit only what it changed
   (`worker.js`, `public/packs/`) and push that to its `main`. Once the update archive downloads from the website, commit
-  `update-v2.json` and its `.sig` and push them too; each push deploys the site. Then steps 8 to 10.
+  the manifest `make update-manifest` wrote (`update-v2.json`, or `update-beta.json` for a beta) and its `.sig`, and push
+  them too; each push deploys the site. Then steps 8 to 10.

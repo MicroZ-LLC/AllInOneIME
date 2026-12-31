@@ -86,4 +86,5 @@
   所以文件要先放齐。如果改在 MicroZ-LLC/AllInOneIME-releases 发布，`make update-manifest` 要加上
   `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases`。
 - 文件能下载以后，在官网仓库运行 `./add-release.sh <版本>`（见第 7 步），只提交它改的（`worker.js` 和 `public/packs/`），推到 `main`。
-  从官网也能下载更新包了，再提交 `update-v2.json` 和它的 `.sig` 并推送；每次推送都会自动部署。然后是第 8 到 10 步。
+  从官网也能下载更新包了，再提交 `make update-manifest` 写出的清单（`update-v2.json`，beta 则是
+  `update-beta.json`）和它的 `.sig` 并推送；每次推送都会自动部署。然后是第 8 到 10 步。
