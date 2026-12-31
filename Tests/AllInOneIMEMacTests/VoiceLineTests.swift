@@ -32,7 +32,8 @@ struct VoiceLineTests {
 
     @Test func longWordsKeepTheirEndInSight() {
         let long = line(VoiceLook(stage: .hearing), text: 900, heard: 1, seconds: 2)
-        #expect(long.width == VoiceLine.widest && long.caretX < long.width && long.textX < 0)
+        #expect(long.width == VoiceLine.widest && long.caretX == long.width - VoiceLine.hearingTail && long.textX < 0)
+        #expect(line(VoiceLook(stage: .settling), text: 900, seconds: 1, from: long).caretX == VoiceLine.widest - VoiceLine.tail)
     }
 
     @Test func placedWordsShowThenFoldAway() {
@@ -47,6 +48,17 @@ struct VoiceLineTests {
         for text in [0.0, 20, 60, 165, 300] {
             let settled = line(VoiceLook(stage: stage), text: text, seconds: 0.75)
             #expect(settled.textX >= VoiceLine.inset, "\(text) pt")
+        }
+    }
+
+    @Test func wordsThatFitStayInPlaceWhileItOpensAndCloses() {
+        var line = VoiceLine()
+        let steps = [(VoiceLook(stage: .hearing), 0.0), (VoiceLook(stage: .hearing), 60), (VoiceLook(stage: .hearing), 180), (VoiceLook(stage: .settling), 180)]
+        for (look, text) in steps {
+            for frame in 0..<40 {
+                line.advance(look, textWidth: text, heard: 0.5, age: Double(frame) / 60, by: 1.0 / 60, jumps: false)
+                #expect(abs(line.textX - VoiceLine.inset) < 0.001, "\(look.stage) \(text) pt, frame \(frame)")
+            }
         }
     }
 
