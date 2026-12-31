@@ -11,46 +11,41 @@ permissions:
 jobs:
   test:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120
+    env:
+      AWS_CONFIG_FILE: /nonexistent/aws-config
+      AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: The core of the tests, before the change
-        continue-on-error: true
-        env: &offline
-          AWS_CONFIG_FILE: /nonexistent/aws-config
-          AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+      - name: With all the steps
+        id: head
+        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076|TypeOut|ClipboardRow'
+      - name: Before the change, then each step on its own
+        if: always()
         run: |
-          git checkout -q 66c8bc61 -- Sources
-          python3 - <<'E'
-          p = 'Tests/AllInOneIMEMacTests/PlacingTextTests.swift'
-          s = open(p).read()
-          def r(a, b):
-              global s
-              assert s.count(a) == 1, a
-              s = s.replace(a, b)
-          r('try? await Task.sleep(nanoseconds: 5_000_000)', '_ = 0')
-          r('SecureInput.probe = { nil }', '''SecureInput.probe = { nil }
-                      if app.hasPrefix("race-") {
-                          app = String(app.dropFirst(5))
-                          for turn in 0..<250 { put("turn\\(turn)", .history, [.rowByKey, .commit("one\\ntwo")]) }
-                          return
-                      }''')
-          r('if mayBeFollowed {', 'if mayBeFollowed, !app.contains("hyper") {')
-          open(p, 'w').write(s)
-          p = 'Tests/AllInOneIMEMacTests/PlacedText.swift'
-          s = open(p).read()
-          r('static let apps = ["com.apple.TextEdit"', 'static let apps = ["race-co.zeit.hyper", "race-com.apple.Terminal"]; static let others = ["com.apple.TextEdit"')
-          open(p, 'w').write(s)
-          E
-          swift test --filter 'PlacingTextTests' || true
-          git checkout -qf "$GITHUB_SHA" -- . && git status -s
-      - name: The same, with the change
-        env: *offline
-        run: swift test --filter 'PlacingTextTests|PlacingAppTests'
+          set -o pipefail
+          failed=""
+          try() {
+            echo "=== $1"
+            swift test --filter "$2" 2>&1 | tail -40 && echo "=== passed: $1" || { echo "=== FAILED: $1"; failed="$failed $1"; }
+          }
+          git checkout -q 622dbb32 -- Tests
+          git rm -rq --cached Sources && rm -rf Sources
+          git checkout -q 84b3f935 -- Sources
+          rm -f Tests/AllInOneIMEMacTests/{PlacingApp,CommitWay,ReplaceWay}Tests.swift
+          try base 'PlacingTextTests'
+          for c in $(git log --reverse --format=%H 622dbb32.."$GITHUB_SHA" -- Sources | sed '$d'); do
+            rm -rf Sources Tests
+            git checkout -q "$c" -- Sources Tests
+            try "$(git log -1 --format='%h %s' "$c")" 'PlacingTextTests|PlacingAppTests|CommitWayTests|ReplaceWayTests'
+          done
+          rm -rf Sources Tests
+          git reset -q --hard "$GITHUB_SHA"
+          test -z "$failed"
       - if: always()
         run: make swiftlint
       - if: always()
