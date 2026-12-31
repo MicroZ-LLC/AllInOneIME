@@ -26,7 +26,7 @@ Type one of these at the end of a line, then press `Tab` to put the violet answe
 - `15% of 230`, `30% off 200` and `480 split 3 ways` give the result.
 - `9am to 5pm` gives how long that is. `days until Christmas` gives the days left.
 
-`Tab` always adds the answer after what you typed: `3+5=8`, `5 miles (8 km)`.
+`Tab` always adds the answer after what you typed: `3+5=8`, `5 miles (8 km)`. A space typed after it is fine: the answer stays, with no second space.
 
 ## Turn a promise into a reminder
 
