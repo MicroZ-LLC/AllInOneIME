@@ -126,6 +126,7 @@ struct PluginLibraryPageTests {
 
             static func run(_ settings: SettingsModel) {
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
+                UIText.choice = "en"
                 SettingsWindow.shared.show(page: .common)
                 pump(1.5)
                 settings.commandsPlace.open(.builtin)

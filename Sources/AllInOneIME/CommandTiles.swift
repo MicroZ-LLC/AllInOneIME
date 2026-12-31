@@ -86,7 +86,7 @@ struct CommandTiles: View {
     }
 
     private func view(of tile: CommandShelf.Tile) -> some View {
-        CommandTile(look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, remove: remove(tile)) { choose(tile) }
+        CommandTile(id: tile.id, look: look(tile), isChosen: tile == chosen, focused: focused, compact: compact, remove: remove(tile)) { choose(tile) }
     }
 }
 
