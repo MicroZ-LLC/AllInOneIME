@@ -105,7 +105,7 @@ commit (`git checkout <it>`):
   MicroZ-LLC/AllInOneIME-site, checked out beside this one (`../AllInOneIME-site`, or where `SITE_DIR` says) (version,
   build and minimum macOS read from the apps, the asset's address, size and SHA-256, the release notes' address and the
   summary) and signs it into `update-v2.json.sig` with the key from the login keychain (`allinoneime-releases-signing`;
-  macOS may ask to allow access). Commit both there, and don't push them yet.
+  macOS may ask to allow access). Don't commit them yet.
 - For a beta first, the same with `UPDATE_BETA=1`: it writes `update-beta.json` and its `.sig`, which only the Macs with
   "Get beta updates" on read, and leave the GitHub release out of "Latest", which the download links follow. Once it has held
   up, `make update-promote` copies those two files over `update-v2.json` and its `.sig`: the same build, for everyone, and
@@ -115,5 +115,6 @@ commit (`git checkout <it>`):
   and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after
   that, so every file goes in first. When it is published in MicroZ-LLC/AllInOneIME-releases instead, add
   `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases` to `make update-manifest`.
-- Once its files download, put them on the website and push that (`./add-release.sh <version>`, step 7); once they
-  download from there, push the manifest's commit to its `main`, which deploys it. Then steps 8 to 10.
+- Once its files download, `./add-release.sh <version>` in the website's checkout (step 7): commit only what it changed
+  (`worker.js`, `public/packs/`) and push that to its `main`. Once the update archive downloads from the website, commit
+  `update-v2.json` and its `.sig` and push them too; each push deploys the site. Then steps 8 to 10.
