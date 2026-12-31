@@ -109,7 +109,7 @@ enum PlacingTextHarness {
 
         static func put(_ way: String, _ start: Start, _ outputs: [SessionOutput], atTap: Bool = false, keysReach: Bool = true,
                         then: () -> Void = {}) {
-            prepare(start, keysReach: keysReach)
+            guard prepare(start, keysReach: keysReach) else { return OffMain.say(way, "0 the command is written in the field") }
             (field.steps, field.asks) = ([], 0)
             controller.atTap = atTap
             controller.apply(outputs, client: field)
@@ -128,7 +128,7 @@ enum PlacingTextHarness {
             OffMain.pump(follows ? 0.65 : 0.03)
         }
 
-        static func prepare(_ start: Start, keysReach: Bool) {
+        static func prepare(_ start: Start, keysReach: Bool) -> Bool {
             OffMain.make()
             let controller = controller
             controller.chromiumApp = { app in app.map { !native.contains($0) } ?? false }
@@ -150,12 +150,25 @@ enum PlacingTextHarness {
             AllInOneIMEInputController.pressRight = { [field] in later(field!, "→") { NSRange(location: NSMaxRange($0), length: 0) } }
             switch start {
             case .command, .untold:
+                enter()
                 ReplaceRound.press("@", "@", 19, .shift, field)
                 OffMain.pump(0.1)
+                guard field.text == "ok woxiangchifan then" else { return false }
                 if start == .untold { field.selection = NSRange(location: 3, length: 13) }
             case .history: controller.pastedOver = (NSRange(location: 3, length: 13), "woxiangchifan", controller.fieldSession)
             default: break
             }
+            return true
+        }
+
+        static func enter() {
+            let tellsNoField = app == "com.tencent.xinWeChat"
+            AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in tellsNoField ? nil : false }
+            controller.passwordField = tellsNoField ? nil : { false }
+            controller.clientOverride = field
+            controller.activateServer(field)
+            OffMain.pump(0.3)
+            controller.composer.setInputMode(.english)
         }
 
         static func later(_ field: PlacedField, _ key: String, _ moved: @escaping (NSRange) -> NSRange) {
