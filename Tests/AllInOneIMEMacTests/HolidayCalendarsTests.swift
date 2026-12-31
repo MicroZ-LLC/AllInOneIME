@@ -43,7 +43,7 @@ struct HolidayCalendarsTests {
         try expect("ASKED unchosen=US Holidays none=nothing chosen=School,US Holidays off=nothing listed=School,US Holidays")
     }
 
-    @Test func signedOutNothingIsRead() throws { try expect("SIGNEDOUT before=true after=false") }
+    @Test func signedOutNothingIsRead() throws { try expect("SIGNEDOUT before=true after=false reads=1") }
 
     static let childSource = #"""
 
@@ -82,6 +82,8 @@ struct HolidayCalendarsTests {
             static let pump = SettingsOffMainChild.pump, say = SettingsOffMainChild.say
 
             static func run(_ model: SettingsModel) {
+                _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
+                AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
                 model.config.turnAutocomplete(true)
                 following(model)
                 outside(model)
@@ -159,12 +161,16 @@ struct HolidayCalendarsTests {
                 let cloudState = AutocompleteSwitch.cloudState
                 model.config.calendarHolidays = true
                 model.save()
-                AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
                 AutocompleteSwitch.lookUp(LiveConfig.current)
                 pump(1)
-                let before = HolidayCalendars.whileOn(model.config).readsHolidays
+                let fake = FakeCalendars(), made = fresh(fake, model)
+                made.followConfig()
+                pump(0.5)
+                let before = made.holidays != nil
                 AutocompleteSwitch.cloudState = { Autocomplete.CloudState(signedOut: true) }
-                say("SIGNEDOUT before=\(before) after=\(HolidayCalendars.whileOn(model.config).readsHolidays)")
+                made.refreshIfOn()
+                pump(0.5)
+                say("SIGNEDOUT before=\(before) after=\(made.holidays != nil) reads=\(fake.count.reads)")
                 AutocompleteSwitch.cloudState = cloudState
             }
 
@@ -216,6 +222,7 @@ struct HolidayCalendarsTests {
                 window.isReleasedWhenClosed = false
                 window.alphaValue = 0
                 window.contentView = NSHostingView(rootView: HolidayPlace(model: model, holidays: made).frame(width: size.width, height: size.height))
+                window.contentView?.layoutSubtreeIfNeeded()
                 pump(0.3)
                 rows.turn(true)
                 pump(1)

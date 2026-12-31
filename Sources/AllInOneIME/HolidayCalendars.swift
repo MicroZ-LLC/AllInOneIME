@@ -25,13 +25,13 @@ final class HolidayCalendars: ObservableObject {
 
     static func whileOn(_ config: Config) -> Config {
         var config = config
-        if config.readsHolidays, !AutocompleteSwitch.shown(config).on { config.autocomplete = false }
+        if config.readsHolidays, !AutocompleteSwitch.shown(config).on { config.calendarHolidays = false }
         return config
     }
 
     func start() {
         guard observers.isEmpty else { return }
-        observers = [Notification.Name.EKEventStoreChanged, .NSCalendarDayChanged, .NSSystemTimeZoneDidChange].map { changed in
+        observers = [Notification.Name.EKEventStoreChanged, .NSSystemTimeZoneDidChange].map { changed in
             NotificationCenter.default.addObserver(forName: changed, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { HolidayCalendars.shared.refreshIfOn() }
             }
@@ -54,7 +54,9 @@ final class HolidayCalendars: ObservableObject {
     }
 
     func refreshIfOn() {
-        if followed?.readsHolidays == true { refresh() }
+        guard let followed, followed.readsHolidays else { return }
+        let config = Self.whileOn(followed)
+        if config.readsHolidays { refresh() } else { follow(config) }
     }
 
     func refresh() {
