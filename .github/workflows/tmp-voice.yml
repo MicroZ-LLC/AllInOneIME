@@ -22,11 +22,12 @@ jobs:
         run: make swiftlint
       - if: always()
         run: make ratchet strings-check no-comments release-parts-check
+      - run: ditto -c -k --keepParent build/AllInOneIME.app build/app.zip
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app
-          path: build/AllInOneIME.app
+          path: build/app.zip
           retention-days: 3
       - if: always()
         run: swift build --build-tests 2>&1 | grep -E 'error|Compiling|Build' | tail -5
