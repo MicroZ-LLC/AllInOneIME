@@ -1,13 +1,24 @@
 import AllInOneIMECore
 import Foundation
+import os
 
-final class SpeechHelper: @unchecked Sendable {
-    static let shared = SpeechHelper()
-    static let program = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/AllInOneIMESpeech")
-    static let idleLimit: TimeInterval = 120
-    static let answerLimit: TimeInterval = 20
+public enum SpeechFailure: Error, InterfaceDescribedError {
+    case ended, refused, noMicrophone
 
-    static var isBuiltIn: Bool {
+    public var interfaceDescription: String? {
+        switch self {
+        case .ended, .refused: tr("没听出来，再说一次", "That wasn't recognized. Say it again")
+        case .noMicrophone: tr("没有可用的麦克风", "No microphone available")
+        }
+    }
+}
+
+public final class SpeechHelper: @unchecked Sendable {
+    public static let program = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/AllInOneIMESpeech")
+    public static let shared = SpeechHelper(program: program, arguments: [SpeechModel().writerPath, SpeechModel().listenerPath])
+    private static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "speech")
+
+    public static var isBuiltIn: Bool {
         #if arch(arm64)
         return FileManager.default.isExecutableFile(atPath: program.path)
         #else
@@ -17,11 +28,6 @@ final class SpeechHelper: @unchecked Sendable {
 
     private enum Request: UInt32 { case words = 1, audio }
     private enum Reply: UInt32 { case ready, text, failed }
-    enum Failure: Error, InterfaceDescribedError {
-        case ended, refused
-
-        var interfaceDescription: String? { tr("没听出来，再说一次", "That wasn't recognized. Say it again") }
-    }
 
     private struct Running {
         let process: Process
@@ -32,17 +38,25 @@ final class SpeechHelper: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "com.allinoneime.inputmethod.speech-helper", qos: .userInitiated)
     private let watch = DispatchQueue(label: "com.allinoneime.inputmethod.speech-helper-watch")
+    private let program: URL
+    private let arguments: [String]
+    private let answerLimit: TimeInterval
+    private let idleLimit: TimeInterval
     private var running: Running?
     private var uses = 0
 
-    func warmUp() {
+    public init(program: URL, arguments: [String], answerLimit: TimeInterval = 20, idleLimit: TimeInterval = 120) {
+        (self.program, self.arguments, self.answerLimit, self.idleLimit) = (program, arguments, answerLimit, idleLimit)
+    }
+
+    public func warmUp() {
         queue.async { [self] in
-            do { _ = try started() } catch { log.error("the speech helper didn't start: \(String(describing: error), privacy: .public)") }
+            do { _ = try started() } catch { Self.log.error("the speech helper didn't start: \(String(describing: error), privacy: .public)") }
             stopWhenIdle()
         }
     }
 
-    func recognize(_ samples: [Float], words: String) async throws -> String {
+    public func recognize(_ samples: [Float], words: String) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { [self] in
                 continuation.resume(with: Result { try answer(samples, words: words) })
@@ -61,10 +75,10 @@ final class SpeechHelper: @unchecked Sendable {
             }
             try send(.audio, samples.withUnsafeBytes { Data($0) }, to: helper)
             let (kind, text) = try reply(from: helper)
-            guard kind == .text else { throw Failure.refused }
+            guard kind == .text else { throw SpeechFailure.refused }
             return text
         } catch {
-            if case Failure.refused = error {} else { stop() }
+            if case SpeechFailure.refused = error {} else { stop() }
             throw error
         }
     }
@@ -72,17 +86,16 @@ final class SpeechHelper: @unchecked Sendable {
     private func started() throws -> Running {
         if let running, running.process.isRunning { return running }
         stop()
-        let model = SpeechModel()
         let process = Process(), input = Pipe(), output = Pipe()
-        process.executableURL = Self.program
-        process.arguments = [model.writerPath, model.listenerPath]
+        process.executableURL = program
+        process.arguments = arguments
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
         try process.run()
         let helper = Running(process: process, input: input.fileHandleForWriting, output: output.fileHandleForReading)
         running = helper
         guard try reply(from: helper).0 == .ready else {
             stop()
-            throw Failure.refused
+            throw SpeechFailure.refused
         }
         return helper
     }
@@ -95,20 +108,20 @@ final class SpeechHelper: @unchecked Sendable {
 
     private func reply(from helper: Running) throws -> (Reply, String) {
         let late = DispatchWorkItem { helper.process.terminate() }
-        watch.asyncAfter(deadline: .now() + Self.answerLimit, execute: late)
+        watch.asyncAfter(deadline: .now() + answerLimit, execute: late)
         defer { late.cancel() }
         let head = try read(8, from: helper)
         let numbers = head.withUnsafeBytes { bytes in
             [0, 4].map { UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: $0, as: UInt32.self)) }
         }
-        guard let kind = Reply(rawValue: numbers[0]) else { throw Failure.ended }
+        guard let kind = Reply(rawValue: numbers[0]) else { throw SpeechFailure.ended }
         return (kind, String(decoding: try read(Int(numbers[1]), from: helper), as: UTF8.self))
     }
 
     private func read(_ count: Int, from helper: Running) throws -> Data {
         var data = Data()
         while data.count < count {
-            guard let more = try helper.output.read(upToCount: count - data.count), !more.isEmpty else { throw Failure.ended }
+            guard let more = try helper.output.read(upToCount: count - data.count), !more.isEmpty else { throw SpeechFailure.ended }
             data.append(more)
         }
         return data
@@ -117,7 +130,7 @@ final class SpeechHelper: @unchecked Sendable {
     private func stopWhenIdle() {
         uses += 1
         let use = uses
-        queue.asyncAfter(deadline: .now() + Self.idleLimit) { [self] in if use == uses { stop() } }
+        queue.asyncAfter(deadline: .now() + idleLimit) { [self] in if use == uses { stop() } }
     }
 
     private func stop() {

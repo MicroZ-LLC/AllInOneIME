@@ -1,45 +1,24 @@
 import AllInOneIMECore
-import AllInOneIMEMac
-import AVFoundation
+@preconcurrency import AVFoundation
 import Foundation
+import os
 
-@available(macOS 26.0, *)
-protocol Dictating: AnyObject {
-    var id: Int { get }
-    func start(source: DictationSession.Source)
-    func stop()
-    func cancel()
+public enum DictationSource: Sendable {
+    case microphone
+    case file(URL, speed: Double)
 }
 
-@available(macOS 26.0, *)
-extension DictationSession: Dictating {}
+public final class ModelDictation: @unchecked Sendable {
+    public typealias Text = @MainActor @Sendable (String) -> Void
+    public typealias Finish = @MainActor @Sendable (Result<String, Error>) -> Void
+    private static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "speech")
 
-@available(macOS 26.0, *)
-enum Dictation {
-    typealias Text = @MainActor (String) -> Void
-    typealias Finish = @MainActor (Result<String, Error>) -> Void
-
-    @MainActor
-    static func session(id: Int, language: Language, settings: Config, jargon: (Config) -> [JargonEntry],
-                        onText: @escaping Text, onFinish: @escaping Finish) -> any Dictating {
-        guard usesModel(language, settings) else {
-            return DictationSession(id: id, language: language, chinese: settings.typedChinese, onText: onText, onFinish: onFinish)
-        }
-        return ModelDictation(id: id, words: SpeechWords.list(from: jargon(settings)), onText: onText, onFinish: onFinish)
-    }
-
-    static func usesModel(_ language: Language, _ settings: Config) -> Bool {
-        settings.tries(.voiceModel) && SpeechHelper.isBuiltIn
-            && (language != .chinese || settings.typedChinese == .simplified) && SpeechModel().isInstalled
-    }
-}
-
-@available(macOS 26.0, *)
-final class ModelDictation: Dictating, @unchecked Sendable {
-    let id: Int
+    public let id: Int
     private let words: String
-    private let onText: Dictation.Text
-    private let onFinish: Dictation.Finish
+    private let helper: SpeechHelper
+    private let onLevel: @Sendable (Double?) -> Void
+    private let onText: Text
+    private let onFinish: Finish
 
     private let lock = NSLock()
     private let engine = AVAudioEngine()
@@ -53,17 +32,19 @@ final class ModelDictation: Dictating, @unchecked Sendable {
     private var loudness = 0.0
     private var feeder: Task<Void, Never>?
 
-    init(id: Int, words: String, onText: @escaping Dictation.Text, onFinish: @escaping Dictation.Finish) {
-        (self.id, self.words, self.onText, self.onFinish) = (id, words, onText, onFinish)
+    public init(id: Int, words: String, helper: SpeechHelper = .shared, onLevel: @escaping @Sendable (Double?) -> Void,
+                onText: @escaping Text, onFinish: @escaping Finish) {
+        (self.id, self.words, self.helper, self.onLevel) = (id, words, helper, onLevel)
+        (self.onText, self.onFinish) = (onText, onFinish)
         if let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32, sampleRate: Double(SpeechTimeline.sampleRate), channels: 1, interleaved: false) {
             _ = audio.setTarget(format)
         }
     }
 
-    func start(source: DictationSession.Source) {
-        VoiceLevel.heard(nil)
-        SpeechHelper.shared.warmUp()
+    public func start(source: DictationSource) {
+        onLevel(nil)
+        helper.warmUp()
         switch source {
         case .microphone: audioQueue.async { [self] in startMicrophone() }
         case let .file(url, speed): startFile(url, speed: speed)
@@ -71,13 +52,13 @@ final class ModelDictation: Dictating, @unchecked Sendable {
         Task { await run() }
     }
 
-    func stop() {
+    public func stop() {
         end()
-        VoiceLevel.heard(nil)
+        onLevel(nil)
         audioQueue.async { [self] in stopMicrophone() }
     }
 
-    func cancel() {
+    public func cancel() {
         lock.withLock { cancelled = true }
         stop()
     }
@@ -97,14 +78,14 @@ final class ModelDictation: Dictating, @unchecked Sendable {
             finish(.success(lock.withLock { timeline.text }))
         } catch {
             stop()
-            log.error("the speech model failed: \(String(describing: error), privacy: .public)")
+            Self.log.error("the speech model failed: \(String(describing: error), privacy: .public)")
             let heard = lock.withLock { timeline.text }
             finish(heard.isEmpty ? .failure(error) : .success(heard))
         }
     }
 
     private func recognize(_ piece: SpeechTimeline.Piece) async throws {
-        let answer = try await SpeechHelper.shared.recognize(piece.samples, words: words)
+        let answer = try await helper.recognize(piece.samples, words: words)
         let text: String? = lock.withLock {
             timeline.heard(SpeechText.heard(in: answer, words: words), in: piece)
             return cancelled ? nil : timeline.text
@@ -133,9 +114,9 @@ final class ModelDictation: Dictating, @unchecked Sendable {
     private func feed(_ buffer: AVAudioPCMBuffer) {
         lock.withLock {
             guard !ended else { return }
-            if let level = DictationSession.level(of: buffer) {
+            if let level = DictationAudio.level(of: buffer) {
                 loudness += (level - loudness) * (level > loudness ? 0.6 : 0.25)
-                VoiceLevel.heard(loudness)
+                onLevel(loudness)
             }
             if let converted = audio.add(buffer) { timeline.add(Self.samples(of: converted)) }
         }
@@ -152,13 +133,12 @@ final class ModelDictation: Dictating, @unchecked Sendable {
     }
 }
 
-@available(macOS 26.0, *)
 extension ModelDictation {
     private func startMicrophone() {
         guard !lock.withLock({ ended }) else { return }
         do {
             let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.noMicrophone }
+            guard format.sampleRate > 0, format.channelCount > 0 else { throw SpeechFailure.noMicrophone }
             lock.withLock { audio.input(format) }
             input.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buffer, _ in self?.feed(buffer) }
             tapInstalled = true

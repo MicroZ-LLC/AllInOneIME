@@ -141,11 +141,6 @@ extension VoiceError: InterfaceDescribedError {
 
 @available(macOS 26.0, *)
 final class DictationSession: @unchecked Sendable {
-    enum Source {
-        case microphone
-        case file(URL, speed: Double)
-    }
-
     let id: Int
     let language: Language
     let chinese: ChineseCharacters
@@ -178,7 +173,7 @@ final class DictationSession: @unchecked Sendable {
         self.onFinish = onFinish
     }
 
-    func start(source: Source) {
+    func start(source: DictationSource) {
         VoiceLevel.heard(nil)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         self.continuation = continuation
@@ -343,21 +338,11 @@ final class DictationSession: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard !inputEnded else { return }
-        if let level = Self.level(of: buffer) {
+        if let level = DictationAudio.level(of: buffer) {
             loudness += (level - loudness) * (level > loudness ? 0.6 : 0.25)
             VoiceLevel.heard(loudness)
         }
         if let converted = audio.add(buffer) { continuation?.yield(AnalyzerInput(buffer: converted)) }
-    }
-
-    static func level(of buffer: AVAudioPCMBuffer) -> Double? {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
-        let count = Int(buffer.frameLength)
-        var sum: Float = 0
-        for index in 0..<count { sum += samples[index] * samples[index] }
-        guard sum.isFinite else { return nil }
-        let decibels = 10 * log10(max(Double(sum) / Double(count), 1e-10))
-        return min(max((decibels + 50) / 40, 0), 1)
     }
 
     private func setTargetFormat(_ format: AVAudioFormat) {

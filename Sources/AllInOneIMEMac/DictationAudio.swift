@@ -38,6 +38,16 @@ public final class DictationAudio {
         return status != .error && output.frameLength > 0 ? output : nil
     }
 
+    public static func level(of buffer: AVAudioPCMBuffer) -> Double? {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
+        let count = Int(buffer.frameLength)
+        var sum: Float = 0
+        for index in 0..<count { sum += samples[index] * samples[index] }
+        guard sum.isFinite else { return nil }
+        let decibels = 10 * log10(max(Double(sum) / Double(count), 1e-10))
+        return min(max((decibels + 50) / 40, 0), 1)
+    }
+
     private static func converter(from input: AVAudioFormat, to target: AVAudioFormat) -> AVAudioConverter? {
         input == target ? nil : AVAudioConverter(from: input, to: target)
     }
