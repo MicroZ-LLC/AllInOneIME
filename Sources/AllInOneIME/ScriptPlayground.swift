@@ -105,6 +105,7 @@ struct ScriptRequests: View {
 struct ScriptChecks: View {
     @ObservedObject var maker: ScriptMakerModel
     @ObservedObject var bench: ScriptBench
+    @FocusState private var typing: ScriptRow.ID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -115,12 +116,12 @@ struct ScriptChecks: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if maker.versions.isEmpty { first }
-                    ForEach(bench.rows) { ScriptCheckRow(bench: bench, row: $0) }
+                    ForEach(bench.rows) { ScriptCheckRow(bench: bench, row: $0, typing: $typing) }
                 }
             }
             if bench.needsReturn { ScriptNote(tr("这个命令要联网：打好后按回车才会试。", "This command uses the network: press Return to try what you typed.")) }
             HStack {
-                Button(tr("再试一种说法", "Try Another Input")) { bench.add() }.disabled(!bench.canAdd || maker.versions.isEmpty)
+                Button(tr("再试一种说法", "Try Another Input"), action: another).disabled(!bench.canAdd || maker.versions.isEmpty)
                 Spacer(minLength: 0)
                 if !bench.wrong.isEmpty {
                     Button(tr("让 AI 改对这 \(bench.wrong.count) 个", "Let AI Fix These (\(bench.wrong.count))")) { maker.fix() }.disabled(!maker.canFix)
@@ -129,6 +130,12 @@ struct ScriptChecks: View {
         }
         .frame(maxWidth: .infinity)
         .disabled(maker.isWorking)
+    }
+
+    private func another() {
+        bench.add()
+        let added = bench.rows.last?.id
+        DispatchQueue.main.async { typing = added }
     }
 
     private var first: some View {
@@ -174,6 +181,7 @@ struct ScriptNetwork: View {
 struct ScriptCheckRow: View {
     @ObservedObject var bench: ScriptBench
     let row: ScriptRow
+    var typing: FocusState<ScriptRow.ID?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -193,6 +201,7 @@ struct ScriptCheckRow: View {
     private var input: some View {
         TextField(tr("我会打", "I type"), text: Binding(get: { row.typed }, set: { bench.type($0, in: row.id) }), prompt: Text(tr("我会打", "I type")), axis: .vertical)
             .lineLimit(1...3)
+            .focused(typing, equals: row.id)
             .onSubmit { bench.submit(row.id) }
             .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 180)
     }

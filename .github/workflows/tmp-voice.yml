@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -46,17 +46,23 @@ jobs:
           for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; ls heard; rm -rf "$at"; exit $status
       - if: always()
-        run: |
-          git checkout -q 6d53c12c -- Sources/AllInOneIME/VoiceModePanel.swift; make app SIGN_IDENTITY= > remade.txt 2>&1 || tail -20 remade.txt; mkdir -p before
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest before --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
-          for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; git checkout -q HEAD -- Sources
-      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pictures
           path: |
             out/voice-mode*.png
             heard/voice-mode*
-            before/voice-mode*.png
           retention-days: 3
+      - if: always()
+        run: |
+          git checkout -q 6d53c12c -- Sources/AllInOneIME/VoiceModePanel.swift; make app SIGN_IDENTITY= > remade.txt 2>&1 || tail -20 remade.txt; mkdir -p before
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest before --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
+          for second in $(seq 240); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; git checkout -q HEAD -- Sources
+      - if: always()
+        run: |
+          core="$PWD/.build/checkouts/AllInOneIME-Core"
+          ALLINONEIME_CORE_DIR="$core" ALLINONEIME_REQUIRE_RIME_DATA=1 AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null swift test > tests.txt 2>&1 & run=$!
+          for second in $(seq 1800); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?
+          grep -E '✘|error:|Test run with|Executed' tests.txt | cut -c1-400 | tail -80; exit $status
