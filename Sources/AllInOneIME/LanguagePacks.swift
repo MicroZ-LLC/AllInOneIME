@@ -139,8 +139,8 @@ final class LanguagePackManager: ObservableObject {
         let needed = LanguagePack.chinesePinyin.filesNeeded(by: config)
         guard needed != lookedFor else { return }
         lookedFor = needed
-        guard store.installed(.chinesePinyin) != nil, store.lacksFiles(.chinesePinyin, for: config) else { return }
-        log.notice("the Chinese pack lacks what \(config.typedPinyin.rawValue, privacy: .public) types from: updating it")
+        guard store.installed(.chinesePinyin) != nil, store.typesBetterWithNewer(.chinesePinyin, for: config) else { return }
+        log.notice("the Chinese pack lacks some of what \(config.typedPinyin.rawValue, privacy: .public) types from: updating it")
         download(.chinesePinyin)
     }
 
