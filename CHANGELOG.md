@@ -33,6 +33,7 @@ English | [中文](CHANGELOG.zh-CN.md)
 - **Add App…** in Settings → Privacy lists only apps, no longer the internal names of background helpers.
 - Settings → Commands fetches the plugin library's list when you open it, so **Available** shows every plugin, also one you just
   removed. Before, you had to click **Browse Library…** first. Nothing you typed is sent.
+- After you install or remove a plugin in Settings → Commands, its tile shows the new state at once, with the red trash can.
 - Report Issue's "Recent problems" no longer lists places in the app's code from a crash whose version of the app isn't known.
 - You can sign out of AllInOneIME Cloud also when the service can't be reached: Settings shows **Sign Out** for as long as this Mac is signed in. Before, it was missing then.
 - In a sandboxed app you had used before AllInOneIME was installed, such as WeChat, switching to AllInOneIME could do
