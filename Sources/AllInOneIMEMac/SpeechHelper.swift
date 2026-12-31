@@ -77,8 +77,10 @@ public final class SpeechHelper: @unchecked Sendable {
             let (kind, text) = try reply(from: helper)
             guard kind == .text else { throw SpeechFailure.refused }
             return text
+        } catch SpeechFailure.refused {
+            throw SpeechFailure.refused
         } catch {
-            if case SpeechFailure.refused = error {} else { stop() }
+            stop()
             throw error
         }
     }
