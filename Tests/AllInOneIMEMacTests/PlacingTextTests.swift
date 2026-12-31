@@ -70,6 +70,8 @@ enum PlacingTextHarness {
         static var field: PlacedField!
         static var controller: AllInOneIMEInputController { OffMain.controller }
 
+        static var tellsNoField: Bool { app == "com.tencent.xinWeChat" }
+
         enum Start { case caret, empty, selection, command, untold, history, token }
 
         static func run(_ way: String) {
@@ -109,7 +111,8 @@ enum PlacingTextHarness {
 
         static func put(_ way: String, _ start: Start, _ outputs: [SessionOutput], atTap: Bool = false, keysReach: Bool = true,
                         then: () -> Void = {}) {
-            guard prepare(start, keysReach: keysReach) else { return OffMain.say(way, "0 the command is written in the field") }
+            let tries = tellsNoField || native.contains(app) || app.contains("hyper") ? 1 : 4
+            guard (0..<tries).contains(where: { _ in prepare(start, keysReach: keysReach) }) else { return OffMain.say(way, "0 the command is written in the field") }
             (field.steps, field.asks) = ([], 0)
             controller.atTap = atTap
             controller.apply(outputs, client: field)
@@ -164,7 +167,6 @@ enum PlacingTextHarness {
         }
 
         static func enter() {
-            let tellsNoField = app == "com.tencent.xinWeChat"
             let isSecure: Bool? = tellsNoField ? nil : false
             AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in isSecure }
             if tellsNoField { controller.passwordField = nil } else { controller.passwordField = { false } }

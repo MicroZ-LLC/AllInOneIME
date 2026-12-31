@@ -21,19 +21,22 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: The app's tests, all but the ones on the screen
-        timeout-minutes: 75
+      - name: The tests that failed in the whole run, alone, on this branch and on 0.8.1
+        timeout-minutes: 80
         env:
           SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
-          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
           ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+          TESTS: 'aFrameIsDrawnInItsRoom|aKeyForThePanelInTheSameBatchComesAfterTheWord|aSlowPromisedCopyNeverHoldsUpAPaste|aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder|aWordTypedWhileTheAppHandsOverItsFirstLetterToAnotherControllerKeepsItsOrder|aWordTypedWhileTheAppHandsOverShiftAndItsFirstLetterKeepsItsOrder|anotherFieldFocusedWithoutAClickEndsTheDraft|bothOfTwoSameLettersComeInTheirPlacesWhenTheFirstIsRefusedLate|fiveCandidatesWithTheirPinyinTakeOneLineAPageInTheSameColumns|nothingRunsWhileItIsClosed|otherKeysAroundShiftGoAsBefore|theLightFlowsAndFlowsFasterAndBrighterWhilePointedAt|thePinyinCandidatesInARowKeepTheirPanelsWidthTheSameWay|throughTheTapAHeldKeyIsNotHeldUp'
         run: |
-          set -o pipefail
+          set -o pipefail; status=0
           swift package resolve
-          core="$PWD/.build/checkouts/AllInOneIME-Core"
-          ALLINONEIME_CORE_DIR="$core" Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test --skip "$(paste -sd'|' - < Scripts/on-screen-tests.txt)" 2>&1 | tee tests.log
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tests-log
-          path: tests.log
+          export ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core"
+          echo "=== branch"
+          swift test --no-parallel --filter "$TESTS|PlacingTextTests" 2>&1 | grep -E "✘|✔ Test |Test run|error:|↳" || status=1
+          rm -rf Sources Tests && git checkout -q a273e96d -- Sources Tests
+          rm -f Sources/AllInOneIME/PlacingState.swift
+          echo "=== 0.8.1"
+          swift test --no-parallel --filter "$TESTS" 2>&1 | grep -E "✘|✔ Test |Test run|error:|↳" || true
+          git reset -q --hard "$GITHUB_SHA"
+          exit $status
+      - run: make no-comments
