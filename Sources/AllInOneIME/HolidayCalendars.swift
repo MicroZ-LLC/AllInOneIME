@@ -15,6 +15,7 @@ final class HolidayCalendars: ObservableObject {
     private let now: @MainActor () -> Date
     private var observers: [NSObjectProtocol] = []
     private var followed: Config?
+    private var readAt: Date?
     private var reading = false
     private var readsAgain = false
 
@@ -53,6 +54,11 @@ final class HolidayCalendars: ObservableObject {
         if config.readsHolidays { refresh() } else { forget() }
     }
 
+    func holidaysToAnswerWith() -> CalendarHolidays? {
+        if !reading, let readAt, abs(now().timeIntervalSince(readAt)) >= 86400 { refreshIfOn() }
+        return holidays
+    }
+
     func refreshIfOn() {
         guard let followed, followed.readsHolidays else { return }
         let config = Self.whileOn(followed)
@@ -74,11 +80,13 @@ final class HolidayCalendars: ObservableObject {
     func ask() async -> Bool {
         let allowed = await reader.ask()
         access = allowed ? .allowed : .denied
+        if allowed { refreshIfOn() }
         return allowed
     }
 
     private func take(_ read: HolidayCalendarReading) {
         guard !readsAgain else { return }
+        readAt = now()
         access = read.access
         guard followed?.readsHolidays == true, access == .allowed else { return forget() }
         holidays = read.holidays

@@ -45,6 +45,10 @@ struct HolidayCalendarsTests {
 
     @Test func signedOutNothingIsRead() throws { try expect("SIGNEDOUT before=true after=false reads=1") }
 
+    @Test func allowedWithTheSwitchAlreadyOnItReadsAtOnce() throws { try expect("GRANTED before=false after=true") }
+
+    @Test func aDayAfterTheLastReadTheNextAnswerReadsAgain() throws { try expect("DAYS sameDay=1 later=2 again=2 holidays=true") }
+
     static let childSource = #"""
 
         final class FakeCalendars: @unchecked Sendable {
@@ -56,16 +60,18 @@ struct HolidayCalendarsTests {
                 calendars = titles.map { HolidayCalendar(id: $0, title: $0) }
             }
 
+            func allow() { lock.withLock { allowed = true } }
+
             var count: (reads: Int, asks: Int) { lock.withLock { (reads, asks) } }
 
             var reader: HolidayCalendarReader {
                 HolidayCalendarReader(ask: { [self] in
                     lock.withLock { asks += 1 }
-                    return allowed
+                    return lock.withLock { allowed }
                 }, read: { [self] _, now in
                     lock.withLock { reads += 1 }
                     try? await Task.sleep(for: .seconds(delay))
-                    guard allowed else { return HolidayCalendarReading(access: .denied) }
+                    guard lock.withLock({ allowed }) else { return HolidayCalendarReading(access: .denied) }
                     let day = CalendarHolidays.Entry(calendar: "US Holidays", title: "Juneteenth", from: now, through: now, timeZone: .gmt)
                     return HolidayCalendarReading(access: .allowed, calendars: calendars, holidays: CalendarHolidays([day]))
                 })
@@ -92,6 +98,8 @@ struct HolidayCalendarsTests {
                 late(model)
                 during(model)
                 unticked(model)
+                granted(model)
+                days(model)
                 showRows(model, FakeCalendars(allowed: false), "REFUSED", none: false)
                 let shown = showRows(model, FakeCalendars(), "ALLOWED")
                 let (holidays, school) = (HolidayCalendar(id: "US Holidays", title: "US Holidays"), HolidayCalendar(id: "School", title: "School"))
@@ -209,6 +217,37 @@ struct HolidayCalendarsTests {
                 pump(1)
                 say("UNTICKED before=\(before) during=\(during) after=\(made.holidays != nil)")
                 model.config.holidayCalendars = [:]
+            }
+
+            static func granted(_ model: SettingsModel) {
+                let fake = FakeCalendars(allowed: false), made = fresh(fake, model)
+                model.config.calendarHolidays = true
+                made.followConfig()
+                pump(0.5)
+                let before = made.holidays != nil
+                fake.allow()
+                Task { _ = await made.ask() }
+                pump(0.5)
+                say("GRANTED before=\(before) after=\(made.holidays != nil)")
+            }
+
+            static var today = Date()
+
+            static func days(_ model: SettingsModel) {
+                let fake = FakeCalendars(), start = Date()
+                today = start
+                let made = HolidayCalendars(reader: fake.reader, config: { model.config }, now: { today })
+                func reads(after hours: Double) -> Int {
+                    today = start + hours * 3600
+                    _ = made.holidaysToAnswerWith()
+                    pump(0.4)
+                    return fake.count.reads
+                }
+                model.config.calendarHolidays = true
+                made.followConfig()
+                pump(0.5)
+                let (sameDay, later, again) = (reads(after: 5), reads(after: 30), reads(after: 31))
+                say("DAYS sameDay=\(sameDay) later=\(later) again=\(again) holidays=\(made.holidays != nil)")
             }
 
             @discardableResult

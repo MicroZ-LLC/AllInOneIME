@@ -106,7 +106,7 @@ extension SessionServices {
         }
         services.currencyRates = ratesOnDisk
         services.accountMail = { AccountMail.current() }
-        services.calendarHolidays = { MainActor.assumeIsolated { HolidayCalendars.shared.holidays } }
+        services.calendarHolidays = { MainActor.assumeIsolated { HolidayCalendars.shared.holidaysToAnswerWith() } }
         services.systemAnswersSums = { app in
             guard #available(macOS 15, *), let app else { return false }
             let apps = AllInOneIMEInputController.chromiumApps
