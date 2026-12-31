@@ -163,8 +163,9 @@ enum PlacingTextHarness {
 
         static func enter() {
             let tellsNoField = app == "com.tencent.xinWeChat"
-            AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in tellsNoField ? nil : false }
-            controller.passwordField = tellsNoField ? nil : { false }
+            let isSecure: Bool? = tellsNoField ? nil : false
+            AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in isSecure }
+            if tellsNoField { controller.passwordField = nil } else { controller.passwordField = { false } }
             controller.clientOverride = field
             controller.activateServer(field)
             OffMain.pump(0.3)

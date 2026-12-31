@@ -16,8 +16,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: make deps
-      - env:
+      - name: The core of the tests, before the change
+        continue-on-error: true
+        env: &offline
           AWS_CONFIG_FILE: /nonexistent/aws-config
           AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
-        run: swift test --filter 'PlacingTextTests'
+        run: |
+          git checkout -q HEAD~1
+          swift test --filter 'PlacingTextTests' || true
+          git checkout -q "$GITHUB_SHA"
+      - name: The same, with the change
+        env: *offline
+        run: swift test --filter 'PlacingTextTests|PlacingAppTests|SelectionReplacedInAPageTests|CommandKeyMarkAcceptanceTests|WeChat|Obsidian|Review076'
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet no-comments
