@@ -21,8 +21,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: Placing text, with the trial features merged in
-        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076'
+      - name: Placing text and reading the selection
+        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076|Selection|Reselect|AskSelected'
       - if: always()
         run: make swiftlint
       - if: always()
