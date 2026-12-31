@@ -16,6 +16,7 @@ struct VoiceLine: Equatable, Sendable {
     static let restingWidth = 58.0
     static let widest = 400.0
     static let inset = 16.0
+    static let tail = 30.0
     static let placedShows = 0.8
 
     private(set) var width = Self.restingWidth
@@ -46,7 +47,7 @@ struct VoiceLine: Equatable, Sendable {
             && (jumps || !isHearing) && (look.stage != .placed || age >= Self.placedShows)
     }
 
-    var caretX: Double { min(Self.inset + 2 + caret, width - Self.inset - 14) }
+    var caretX: Double { min(Self.inset + 2 + caret, width - Self.tail) }
 
     var textX: Double { caretX - caret - 2 }
 
@@ -61,7 +62,7 @@ struct VoiceLine: Equatable, Sendable {
         case .idle: Light(strength: 0.9, length: 0.3, room: 24)
         case .hearing: Light(strength: 0.72 + 0.28 * loudness, length: 0.42 + 0.5 * loudness, room: 74)
         case .settling: Light(strength: 0.95, length: 0.5, room: 34)
-        case .placed, .kept: Light(strength: 0.3, length: 0.5, room: 24)
+        case .placed, .kept: Light(strength: 0.3, length: 0.5, room: Self.tail)
         }
     }
 

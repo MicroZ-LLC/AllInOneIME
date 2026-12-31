@@ -43,6 +43,13 @@ struct VoiceLineTests {
         #expect(folded.width == VoiceLine.restingWidth && folded.caret == 0 && folded.isSettled)
     }
 
+    @Test(arguments: [VoiceLook.Stage.hearing, .settling, .placed, .kept]) func wordsThatFitAreShownWhole(stage: VoiceLook.Stage) {
+        for text in [0.0, 20, 60, 165, 300] {
+            let settled = line(VoiceLook(stage: stage), text: text, seconds: 0.75)
+            #expect(settled.textX >= VoiceLine.inset, "\(text) pt")
+        }
+    }
+
     @Test func withLessMotionItJumpsAndIgnoresTheVoice() {
         var quiet = VoiceLine(), loud = VoiceLine()
         quiet.advance(VoiceLook(stage: .hearing), textWidth: 80, heard: 0, age: 0, by: 0, jumps: true)
@@ -91,6 +98,16 @@ struct VoiceLineViewTests {
         view.look = VoiceLook(stage: .hearing)
         view.advance(by: 1.0 / 60, moves: true)
         #expect(asked == 1)
+    }
+
+    @Test(arguments: [true, false]) func theLightShowsOnlyThroughGlass(seesThrough: Bool) {
+        let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
+        view.display = { VoiceDisplay(seesThrough: seesThrough, moves: false) }
+        view.look = VoiceLook(stage: .hearing, text: "好")
+        view.advance(by: 1.0 / 60, moves: false)
+        #expect(view.light.isHidden == !seesThrough)
+        #expect(view.caret.backgroundColor != nil && view.words.width > 0)
+        if seesThrough { #expect(abs(view.light.frame.minX + 16 - (200 - view.line.width / 2 + view.line.caretX)) < 0.01) }
     }
 
     @Test func outsideAWindowNothingRuns() {
