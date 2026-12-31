@@ -176,7 +176,7 @@ end of the line.
 | `15% of 230`, `30% off 200`, `2300 的 15%`, `399 打八折` | The result |
 | `480 split 3 ways`, `480 三个人分` | What each one pays |
 | `9am to 5pm`, `9:30 到 11:15` | How long that is |
-| `days until Christmas`, `离春节还有`, `离6月1日还有` | The days left |
+| `days until Christmas`, `离春节还有`, `离6月1日还有` | The days left. Mother's Day, Father's Day and Thanksgiving go by the Mac's region (Father's Day is August 8 in Taiwan); where their date isn't known, as Mother's Day in the UK, nothing shows |
 | `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
 
 - Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
