@@ -57,7 +57,10 @@ struct HolidayCalendarRows: View {
 
     func turn(_ on: Bool) {
         guard on else { return keep { $0.calendarHolidays = false } }
-        Task { if await holidays.ask() { keep { $0.calendarHolidays = true } } }
+        Task {
+            let allowed = await holidays.ask()
+            if allowed || model.config.calendarHolidays { keep { $0.calendarHolidays = allowed } }
+        }
     }
 
     func reads(_ calendar: HolidayCalendar) -> Binding<Bool> {

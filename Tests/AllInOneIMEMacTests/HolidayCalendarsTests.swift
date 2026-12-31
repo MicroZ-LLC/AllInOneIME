@@ -53,6 +53,8 @@ struct HolidayCalendarsTests {
         try expect("REVOKED on=true holidays=false off=true allowedAgain=false")
     }
 
+    @Test func refusedAfterThePermissionWasResetTheSwitchStaysOff() throws { try expect("RESET before=false on=false kept=false told=denied") }
+
     @Test func lookingAtSettingsFollowsTheSettingsFileNotAnOlderCopy() throws { try expect("STALE holidays=false") }
 
     static let childSource = #"""
@@ -60,8 +62,9 @@ struct HolidayCalendarsTests {
         final class FakeCalendars: @unchecked Sendable {
             private let lock = NSLock()
             private var (allowed, delay, reads, asks, chosen) = (true, TimeInterval(0), 0, 0, false)
-            private let calendars: [HolidayCalendar]
-            init(allowed: Bool = true, delay: TimeInterval = 0, _ titles: [String] = ["US Holidays", "School"]) {
+            private let calendars: [HolidayCalendar], refusal: HolidayCalendarAccess
+            init(allowed: Bool = true, refusal: HolidayCalendarAccess = .denied, delay: TimeInterval = 0, _ titles: [String] = ["US Holidays", "School"]) {
+                self.refusal = refusal
                 (self.allowed, self.delay) = (allowed, delay)
                 calendars = titles.map { HolidayCalendar(id: $0, title: $0) }
             }
@@ -80,7 +83,7 @@ struct HolidayCalendarsTests {
                     lock.withLock { reads += 1 }
                     try? await Task.sleep(for: .seconds(delay))
                     lock.withLock { chosen = config().readsHolidays }
-                    guard lock.withLock({ allowed }) else { return HolidayCalendarReading(access: .denied) }
+                    guard lock.withLock({ allowed }) else { return HolidayCalendarReading(access: refusal) }
                     let day = CalendarHolidays.Entry(calendar: "US Holidays", title: "Juneteenth", from: now, through: now, timeZone: .gmt)
                     return HolidayCalendarReading(access: .allowed, calendars: calendars, holidays: CalendarHolidays([day]))
                 })
@@ -118,6 +121,7 @@ struct HolidayCalendarsTests {
                 let kept = try? Config.load(from: Config.defaultURL)
                 say("TICKS school=\(kept?.readsHolidays(from: school) == true) holidays=\(kept?.readsHolidays(from: holidays) == true)")
                 revoked(model)
+                reset(model)
                 stale(model)
                 showRows(model, FakeCalendars(["Birthdays of friends"]), "ALLOWED")
             }
@@ -276,6 +280,17 @@ struct HolidayCalendarsTests {
                 rows.look()
                 pump(0.5)
                 say("REVOKED on=\(on) holidays=\(holidays) off=\(!model.config.calendarHolidays) allowedAgain=\(rows.holidays.holidays != nil)")
+            }
+
+            static func reset(_ model: SettingsModel) {
+                let made = fresh(FakeCalendars(allowed: false, refusal: .notDetermined), model), rows = HolidayCalendarRows(model: model, holidays: made)
+                model.config.calendarHolidays = true
+                made.followConfig()
+                pump(0.5)
+                let before = rows.on
+                rows.turn(true)
+                pump(0.5)
+                say("RESET before=\(before) on=\(rows.on) kept=\(model.config.calendarHolidays) told=\(made.access.map { "\($0)" } ?? "nothing")")
             }
 
             static func stale(_ model: SettingsModel) {
