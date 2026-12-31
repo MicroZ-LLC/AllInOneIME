@@ -35,8 +35,8 @@ struct HolidayCalendarsTests {
 
     @Test func withoutAHolidayCalendarItSaysHowToMakeOne() throws { try expect("ALLOWED asks=1 on=true told=false calendars=true none=true") }
 
-    @Test func aCalendarTurnedOffGivesNoAnswerWhileTheOthersAreReadAgain() throws {
-        try expect("UNTICKED before=true during=false after=true")
+    @Test func afterAChangeNothingIsAnsweredUntilTheCalendarsAreReadAgain() throws {
+        try expect("UNTICKED before=true during=false after=true changed=false read=true")
     }
 
     @Test func onlyTheCalendarsTurnedOnAreAskedForTheirEvents() throws {
@@ -226,7 +226,11 @@ struct HolidayCalendarsTests {
                 made.followConfig()
                 let during = made.holidays != nil
                 pump(1)
-                say("UNTICKED before=\(before) during=\(during) after=\(made.holidays != nil)")
+                let after = made.holidays != nil
+                made.calendarsChanged()
+                let changed = made.holidays != nil
+                pump(1)
+                say("UNTICKED before=\(before) during=\(during) after=\(after) changed=\(changed) read=\(made.holidays != nil)")
                 model.config.holidayCalendars = [:]
             }
 

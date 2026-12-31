@@ -41,7 +41,7 @@ final class HolidayCalendars: ObservableObject {
         guard observers.isEmpty else { return }
         observers = [Notification.Name.EKEventStoreChanged, .NSSystemTimeZoneDidChange].map { changed in
             NotificationCenter.default.addObserver(forName: changed, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { HolidayCalendars.shared.refreshIfOn() }
+                MainActor.assumeIsolated { HolidayCalendars.shared.calendarsChanged() }
             }
         }
         followConfig()
@@ -66,6 +66,11 @@ final class HolidayCalendars: ObservableObject {
     func holidaysToAnswerWith() -> CalendarHolidays? {
         if !reading, let readAt, abs(now().timeIntervalSince(readAt)) >= 86400 { refreshIfOn() }
         return holidays
+    }
+
+    func calendarsChanged() {
+        holidays = nil
+        refreshIfOn()
     }
 
     func refreshIfOn() {
