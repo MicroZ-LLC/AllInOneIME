@@ -23,8 +23,26 @@ jobs:
       - if: always()
         run: make ratchet strings-check no-comments release-parts-check
       - if: always()
-        timeout-minutes: 25
-        run: swift test --filter 'VoiceLineTests|SpeechHelperTests|PublishedPackDepsAcceptanceTests'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: build/AllInOneIME.app
+          retention-days: 3
       - if: always()
-        timeout-minutes: 4
-        run: swift test --skip-build --filter 'AuditCVoiceAudioQueueTests|VoiceKeyEventsTests'
+        run: swift build --build-tests 2>&1 | grep -E 'error|Compiling|Build' | tail -5
+      - if: always()
+        run: |
+          failed=0
+          for suite in VoiceLine VoiceKeyEventsTests AuditCVoiceAudioQueueTests SpeechHelperTests PublishedPackDepsAcceptanceTests; do
+            echo "SUITE $suite"
+            swift test --skip-build --filter "$suite" > "$suite.log" 2>&1 & run=$!
+            for second in $(seq 180); do kill -0 $run 2>/dev/null || break; sleep 1; done
+            if kill -0 $run 2>/dev/null; then
+              echo "HUNG $suite"; ps -axo pid,ppid,etime,command | grep -vE '/System/|/usr/libexec|/usr/sbin' | cut -c1-220 | tail -40
+              kill -9 $run; pkill -9 xctest; pkill -9 swiftpm-testing; failed=1
+            else
+              wait $run || failed=1
+            fi
+            grep -E 'Test |Suite |error|Another' "$suite.log" | tail -40
+          done
+          exit $failed
