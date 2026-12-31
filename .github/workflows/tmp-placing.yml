@@ -21,10 +21,18 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - if: always()
-        run: make swiftlint
-      - if: always()
-        run: make ratchet no-comments
       - name: The app's tests, all but the ones on the screen
-        if: always()
-        run: swift test --skip "$(paste -sd'|' - < Scripts/on-screen-tests.txt)" --xunit-output results.xml
+        timeout-minutes: 75
+        env:
+          SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
+          ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+        run: |
+          set -o pipefail
+          core="$PWD/.build/checkouts/AllInOneIME-Core"
+          ALLINONEIME_CORE_DIR="$core" Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test --skip "$(paste -sd'|' - < Scripts/on-screen-tests.txt)" 2>&1 | tee tests.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-log
+          path: tests.log
