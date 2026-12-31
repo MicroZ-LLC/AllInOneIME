@@ -6,14 +6,15 @@ import EventKit
 final class HolidayCalendars: ObservableObject {
     static let shared = HolidayCalendars()
 
-    @Published private(set) var access = HolidayCalendarAccess.notDetermined
-    @Published private(set) var calendars: [HolidayCalendar] = []
+    @Published private(set) var access: HolidayCalendarAccess?
+    @Published private(set) var calendars: [HolidayCalendar]?
     private(set) var holidays: CalendarHolidays?
 
     private let reader: HolidayCalendarReader
     private let config: @MainActor () -> Config
     private let now: @MainActor () -> Date
     private var observers: [NSObjectProtocol] = []
+    private var followed: Config?
     private var reading = false
     private var readsAgain = false
 
@@ -32,8 +33,19 @@ final class HolidayCalendars: ObservableObject {
         refreshIfOn()
     }
 
+    nonisolated static func configParsed() {
+        Task { @MainActor in shared.followConfig() }
+    }
+
+    func followConfig() {
+        let config = config()
+        if let followed, followed.readsHolidays == config.readsHolidays, followed.holidayCalendars == config.holidayCalendars { return }
+        refreshIfOn()
+    }
+
     func refreshIfOn() {
-        if config().calendarHolidays { refresh() } else { (holidays, calendars) = (nil, []) }
+        followed = config()
+        if config().readsHolidays { refresh() } else { forget() }
     }
 
     func refresh() {
@@ -57,8 +69,17 @@ final class HolidayCalendars: ObservableObject {
     private func take(_ read: HolidayCalendarReading) {
         guard !readsAgain else { return }
         access = read.access
-        guard config().calendarHolidays else { return (holidays, calendars) = (nil, []) }
+        guard config().readsHolidays, access == .allowed else { return forget() }
         holidays = read.holidays
         if calendars != read.calendars { calendars = read.calendars }
     }
+
+    private func forget() {
+        holidays = nil
+        if calendars != nil { calendars = nil }
+    }
+}
+
+extension Config {
+    var readsHolidays: Bool { calendarHolidays && autocomplete && cloudAutocompleteAllowed }
 }

@@ -7,7 +7,7 @@ struct HolidayCalendarRows: View {
     @ObservedObject var holidays = HolidayCalendars.shared
 
     var body: some View {
-        let on = model.config.calendarHolidays && holidays.access != .denied
+        let on = model.config.calendarHolidays && (holidays.access ?? .allowed) == .allowed
         BlockSection {
             BlockToggle(isOn: Binding(get: { on }, set: turn)) {
                 titled(tr("倒数用「日历」里的节假日", "Count down to holidays in Calendar"), note)
@@ -23,12 +23,12 @@ struct HolidayCalendarRows: View {
                     }
                     .controlSize(.small)
                 }
-            } else if on, holidays.access == .allowed {
-                ForEach(holidays.calendars) { calendar in BlockToggle(calendar.title, isOn: reads(calendar)) }
-                if !holidays.calendars.contains(where: { $0.isNamedForHolidays || model.config.readsHolidays(from: $0) }) {
+            } else if on, let calendars = holidays.calendars {
+                ForEach(calendars) { calendar in BlockToggle(calendar.title, isOn: reads(calendar)) }
+                if !calendars.contains(where: { $0.isNamedForHolidays || model.config.readsHolidays(from: $0) }) {
                     BlockRow {
-                        Text(tr("「日历」里还没有节假日日历。在「日历」的「文件」菜单里新建节假日日历，选国家或地区。",
-                                "Calendar has no holiday calendar yet. In Calendar, choose File → New Holiday Calendar and pick a country or region."))
+                        Text(tr("「日历」里还没有节假日日历。在「日历」的设置里打开「显示节假日日历」，或在「文件」菜单里新建节假日日历，选国家或地区。",
+                                "Calendar has no holiday calendar yet. In Calendar, turn on Show Holidays Calendar in its settings, or choose File → New Holiday Calendar and pick a country or region."))
                             .font(.callout).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
                     } control: {
                         Button(tr("打开「日历」", "Open Calendar"), action: openCalendar).controlSize(.small)

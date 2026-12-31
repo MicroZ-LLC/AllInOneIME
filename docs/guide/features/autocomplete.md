@@ -31,10 +31,10 @@ Type one of these at the end of a line, then press `Tab` to put the violet answe
 ## Count down to the holidays of any country
 
 1. In the Mac's **Calendar** app, choose **File → New Holiday Calendar** and pick a country or region.
-2. Open **Settings → Typing** and turn on **Count down to holidays in Calendar**, below Autocomplete. Allow access when macOS asks.
+2. With Autocomplete on, open **Settings → Typing → Autocomplete (Beta)** and turn on **Count down to holidays in Calendar**. Allow access when macOS asks.
 3. Type `days until ` and the holiday's name as Calendar shows it, such as `days until Juneteenth`.
 
-macOS calls it full access, as it offers no smaller one. Only the holiday calendars turned on there are read, not your own events, and only on this Mac. While it is off, the days that are built in still work.
+macOS calls it full access, as it offers no smaller one. Only the subscribed calendars turned on there are read, never your own, and only on this Mac. The ones named for holidays are turned on by themselves; turn off any you don't want. While it is off, the days that are built in still work.
 
 ## Turn a promise into a reminder
 

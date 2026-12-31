@@ -19,6 +19,10 @@ struct HolidayCalendarsTests {
 
     @Test func aReadThatEndsAfterTheSwitchWentOffIsThrownAway() throws { try expect("LATE holidays=false calendars=0") }
 
+    @Test func aSettingChangedElsewhereIsFollowedAndNothingIsReadWithAutocompleteOff() throws {
+        try expect("OUTSIDE on=1/true same=1/true autocompleteOff=1/false back=2/true off=2/false")
+    }
+
     @Test func aChangeDuringAReadIsReadAfterIt() throws { try expect("DURING reads=2 holidays=true") }
 
     @Test func refusedPermissionLeavesTheSwitchOffAndSaysWhereToAllowIt() throws {
@@ -68,7 +72,9 @@ struct HolidayCalendarsTests {
             static let pump = SettingsOffMainChild.pump, say = SettingsOffMainChild.say
 
             static func run(_ model: SettingsModel) {
+                model.config.turnAutocomplete(true)
                 following(model)
+                outside(model)
                 late(model)
                 during(model)
                 showRows(model, FakeCalendars(allowed: false), "REFUSED", none: false)
@@ -95,11 +101,26 @@ struct HolidayCalendarsTests {
                 model.config.calendarHolidays = true
                 made.refreshIfOn()
                 pump(0.5)
-                say("ON reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+                say("ON reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
                 model.config.calendarHolidays = false
                 made.refreshIfOn()
                 pump(0.3)
-                say("OFFAGAIN reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+                say("OFFAGAIN reads=\(fake.count.reads) holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
+            }
+
+            static func outside(_ model: SettingsModel) {
+                let fake = FakeCalendars(), made = fresh(fake, model)
+                func follows(_ change: () -> Void) -> String {
+                    change()
+                    made.followConfig()
+                    pump(0.4)
+                    return "\(fake.count.reads)/\(made.holidays != nil)"
+                }
+                let on = follows { model.config.calendarHolidays = true }, same = follows { model.config.typeOutMistakes.toggle() }
+                let off = follows { model.config.turnAutocomplete(false) }, back = follows { model.config.turnAutocomplete(true) }
+                let gone = follows { model.config.calendarHolidays = false }
+                say("OUTSIDE on=\(on) same=\(same) autocompleteOff=\(off) back=\(back) off=\(gone)")
+                model.config.typeOutMistakes.toggle()
             }
 
             static func late(_ model: SettingsModel) {
@@ -110,7 +131,7 @@ struct HolidayCalendarsTests {
                 model.config.calendarHolidays = false
                 made.refreshIfOn()
                 pump(1)
-                say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars.count)")
+                say("LATE holidays=\(made.holidays != nil) calendars=\(made.calendars?.count ?? 0)")
             }
 
             static func during(_ model: SettingsModel) {
@@ -141,7 +162,7 @@ struct HolidayCalendarsTests {
                 let words = SignOutOfflineChild.nodes(window).flatMap(SignOutOfflineChild.words)
                 let shows = { (text: String) in words.contains { $0.contains(text) } }
                 say("\(name) asks=\(fake.count.asks) on=\(model.config.calendarHolidays) told=\(shows(tr("打开系统设置", "Open System Settings"))) "
-                    + "calendars=\(made.calendars.contains { shows($0.title) })" + (none ? " none=\(shows(tr("打开「日历」", "Open Calendar")))" : ""))
+                    + "calendars=\(made.calendars?.contains { shows($0.title) } == true)" + (none ? " none=\(shows(tr("打开「日历」", "Open Calendar")))" : ""))
                 window.contentView = nil
                 return rows
             }

@@ -132,7 +132,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `appProfiles` | 单个 App 的设置，按 bundle ID，每一项都可以不写：`noAI`、`suggestionsInsert`（同下，或者 `"source"`；同步）和 `suggestions`（`false`：那里不出建议的行，即「在这些 App 里」的「关闭」；只属于这台 Mac，不同步），设置里显示这几项；以前的版本留下、照样生效的：`inputLanguage`（语言代码，代码输入是 `"code"`）、`typeOut`、`translateAlways`、`autocomplete`（只属于这台 Mac，不同步）；`rewriteStyles` 留着但不再使用（见「按 App 设置」） | `{}` |
 | `autocomplete` | 续写：光标后出浅紫色的字，按 Tab 上屏；不管 `provider` 是什么，问的总是 AllInOneIME 云，要登录，还要有 `cloudAutocompleteMac`（见「续写」）；不同步 | `false` |
 | `cloudAutocompleteMac` | 不管你的 AI 是哪个，打开续写就写下它：这台 Mac 的一个 ID（散列值）。没有它，或写的是另一台 Mac 的，续写就什么都不发，直到你重新打开。关掉续写会去掉它；不在续写的开关那里、而在别处登录 AllInOneIME，也会去掉它；换服务不会。手动把 `autocomplete` 改成 `false` 时，也要删掉这一行。只属于这台 Mac，不同步 | 不写 |
-| `calendarHolidays` | 倒数用「日历」里的节假日（设置 → 打字，在续写下面）：`离…还有` 也认你在「日历」里订阅的节假日；要 macOS 的权限，在那里打开时才问；这台 Mac 自己的，不同步 | 不写（关） |
+| `calendarHolidays` | 倒数用「日历」里的节假日（设置 → 打字 → 续写，续写开着才起作用）：`离…还有` 也认你在「日历」里订阅的节假日；要 macOS 的权限，在那里打开时才问；这台 Mac 自己的，不同步 | 不写（关） |
 | `holidayCalendars` | 读哪些订阅的日历，按日历在这台 Mac 上的 ID：`true` 或 `false`。没列出的，名字里写着节假日就读；这台 Mac 自己的，不同步 | 不写 |
 | `suggestions` | 建议（设置 →「命令」、输入法菜单）：`false` 关掉所有建议的行，插件的、建议命令的和代码输入的；只属于这台 Mac，不同步（见「建议和代码输入」） | 不写（开） |
 | `suggestionsInsert` | 没有单独设置的 App 里，建议的行插入什么（设置 →「命令」→「脚本、来源和建议」→「插入」）：`"title"`、`"titleAndLink"` 或 `"markdownLink"`；`"id"` 照样有效，但不能再选；不写：按来源定的；随设置同步 | 不写 |

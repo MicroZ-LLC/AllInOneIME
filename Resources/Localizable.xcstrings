@@ -8761,49 +8761,49 @@
         }
       }
     },
-    "Calendar has no holiday calendar yet. In Calendar, choose File → New Holiday Calendar and pick a country or region." : {
-      "comment" : "「日历」里还没有节假日日历。在「日历」的「文件」菜单里新建节假日日历，选国家或地区。",
+    "Calendar has no holiday calendar yet. In Calendar, turn on Show Holidays Calendar in its settings, or choose File → New Holiday Calendar and pick a country or region." : {
+      "comment" : "「日历」里还没有节假日日历。在「日历」的设置里打开「显示节假日日历」，或在「文件」菜单里新建节假日日历，选国家或地区。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Kalender gibt es noch keinen Feiertagskalender. Lege dort im Menü „Ablage“ einen neuen Feiertagskalender an und wähle ein Land oder eine Region."
+            "value" : "In Kalender gibt es noch keinen Feiertagskalender. Schalte ihn dort in den Einstellungen ein oder lege im Menü „Ablage“ einen neuen an und wähle ein Land oder eine Region."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calendario aún no tiene ningún calendario de festivos. Crea uno en el menú Archivo de Calendario y elige un país o una región."
+            "value" : "Calendario aún no tiene ningún calendario de festivos. Actívalo en los ajustes de Calendario, o crea uno en el menú Archivo y elige un país o una región."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calendrier ne contient pas encore de calendrier de jours fériés. Créez-en un dans le menu Fichier de Calendrier et choisissez un pays ou une région."
+            "value" : "Calendrier ne contient pas encore de calendrier de jours fériés. Activez-le dans les réglages de Calendrier, ou créez-en un dans le menu Fichier et choisissez un pays ou une région."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カレンダーに祝日カレンダーがまだありません。カレンダーの「ファイル」メニューで新しい祝日カレンダーを作り、国または地域を選んでください。"
+            "value" : "カレンダーに祝日カレンダーがまだありません。カレンダーの設定で祝日カレンダーを表示するか、「ファイル」メニューで新しい祝日カレンダーを作り、国または地域を選んでください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "캘린더에 아직 공휴일 캘린더가 없습니다. 캘린더의 파일 메뉴에서 새 공휴일 캘린더를 만들고 국가나 지역을 고르세요."
+            "value" : "캘린더에 아직 공휴일 캘린더가 없습니다. 캘린더 설정에서 공휴일 캘린더 표시를 켜거나, 파일 메뉴에서 새 공휴일 캘린더를 만들고 국가나 지역을 고르세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Calendário ainda não tem um calendário de feriados. Crie um no menu Arquivo do Calendário e escolha um país ou região."
+            "value" : "O Calendário ainda não tem um calendário de feriados. Ative-o nos ajustes do Calendário, ou crie um no menu Arquivo e escolha um país ou região."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「行事曆」裡還沒有節假日行事曆。在「行事曆」的「檔案」選單裡新增節假日行事曆，選國家或地區。"
+            "value" : "「行事曆」裡還沒有節假日行事曆。在「行事曆」的設定裡打開「顯示節假日行事曆」，或在「檔案」選單裡新增節假日行事曆，選國家或地區。"
           }
         }
       }

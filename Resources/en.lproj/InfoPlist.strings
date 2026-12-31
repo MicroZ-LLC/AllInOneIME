@@ -5,7 +5,7 @@
 "NSMicrophoneUsageDescription" = "Records while you hold fn to talk. Speech is turned into text on this Mac and never uploaded.";
 "NSSpeechRecognitionUsageDescription" = "Turns speech into text while you hold fn, on this Mac.";
 "NSAppleEventsUsageDescription" = "Opens Terminal windows for @agent and your own commands that run in Terminal, saves your text to Notes (the AllInOneIME folder) when you use @note, and has Messages send what you confirmed with @imessage.";
-"NSCalendarsFullAccessUsageDescription" = "Counts the days when you type “days until Christmas”, with the holiday calendars you subscribe to in Calendar. Only those are read, not your own events, and nothing is uploaded.";
+"NSCalendarsFullAccessUsageDescription" = "Counts the days when you type “days until Christmas”, with the holiday calendars you subscribe to in Calendar. Only the subscribed calendars turned on in Settings are read, not your own, and nothing is uploaded.";
 "NSContactsUsageDescription" = "Finds recipients for @imessage by name, pinyin, phone number or email. Only names, phone numbers and emails are read, and nothing is uploaded.";
 "NSRemindersUsageDescription" = "Adds reminders to Reminders (the AllInOneIME list) when you use @reminder; the floating panel lists the reminders in that list.";
 "NSRemindersFullAccessUsageDescription" = "Adds reminders to Reminders (the AllInOneIME list) when you use @reminder; the floating panel lists the reminders in that list.";

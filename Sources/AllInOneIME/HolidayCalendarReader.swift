@@ -59,7 +59,7 @@ struct HolidayCalendarReader: Sendable {
 
     private static func reading(_ config: Config, now: Date) -> HolidayCalendarReading {
         let access = HolidayCalendarAccess.current
-        guard access == .allowed, config.calendarHolidays else { return HolidayCalendarReading(access: access) }
+        guard access == .allowed, config.readsHolidays else { return HolidayCalendarReading(access: access) }
         let store = currentStore()
         let subscribed = store.calendars(for: .event).filter { $0.isSubscribed || $0.type == .subscription }
         let read = subscribed.filter { config.readsHolidays(from: HolidayCalendar($0)) }

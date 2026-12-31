@@ -102,11 +102,12 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
     the first time you type such words, so the answer may come only the next time.
   - The link after `link:` is read from clipboard history on this Mac, only when you have typed `link:` or
     one of the other phrases for it, and only if history is on.
-  - Holidays in Calendar (off by default): with Settings → Typing → "Count down to holidays in Calendar" on, the input method
+  - Holidays in Calendar (off by default): with Settings → Typing → Autocomplete → "Count down to holidays in Calendar" on, and Autocomplete too, the input method
     reads the names and dates of the holidays in the subscribed calendars turned on below the switch, on this Mac, and
     keeps them in memory only. macOS asks for full access to your calendars, as it has no smaller permission to read them;
-    your own events and any other calendar's are never read. Of the other subscribed calendars only the names are read, to
-    list them. Which calendars are turned on is kept in the config file, never synced. Nothing of it is sent.
+    your own calendars and the subscribed ones turned off there are never read, only the names of the latter, to list them.
+    A subscribed calendar with a word for holidays in its name is turned on by itself, also one that isn't a country's (a team's
+    "Team Holidays"); turn it off there if you don't want it read. Which calendars are turned on is kept in the config file, never synced. Nothing of it is sent.
 - Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it, always to AllInOneIME Cloud.
   - This is so whatever AI you picked for commands: Apple Intelligence, your own key, Bedrock or a CLI. If you picked one of these so that your text stays there, Autocomplete is different: it never uses them. Leave it off, and it sends nothing.
   - It needs the AllInOneIME sign-in. Nothing is sent while nobody is signed in, nor before you turn Autocomplete on on this Mac, also when you had it on before 0.7.9. That you did is kept in the config file as an ID of this Mac (`cloudAutocompleteMac`, a hash), which never syncs. Changing the AI for commands neither adds nor removes it. Turning Autocomplete off removes it. Signing in to AllInOneIME anywhere but at Autocomplete's switch removes it too: then Autocomplete is off until you turn it on again.

@@ -141,7 +141,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     let retryEnglishWords = LiveConfig.parsedAnew
     LiveConfig.parsedAnew = {
         retryEnglishWords()
-        for follow: () -> Void in [WeekStatsShared.keepOwnCommands, UpdateController.configParsed] { follow() }
+        for follow: () -> Void in [WeekStatsShared.keepOwnCommands, UpdateController.configParsed, HolidayCalendars.configParsed] { follow() }
         sharedConverter.questionSessionsFollow(LiveConfig.current)
     }
     WeekStatsShared.keepOwnCommands()
