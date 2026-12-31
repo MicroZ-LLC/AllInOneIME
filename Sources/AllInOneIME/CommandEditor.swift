@@ -485,7 +485,7 @@ struct CommandIconPicker: View {
                         } label: {
                             LightTile(tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
                                 .frame(width: 30, height: 30)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
+                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.settingsSwitch.opacity(0.25) : .clear))
                         }
                         .buttonStyle(.plain)
                         .help(name)
@@ -542,7 +542,7 @@ struct CommandColorPicker: View {
                 Text(tr("默认", "Default"))
                     .font(.caption)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .overlay(Capsule().strokeBorder(color == nil ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: color == nil ? 2 : 1))
+                    .overlay(Capsule().strokeBorder(color == nil ? Color.settingsSwitch : Color.secondary.opacity(0.4), lineWidth: color == nil ? 2 : 1))
             }
             .buttonStyle(.plain)
             .help(tr("默认", "Default"))
@@ -569,6 +569,6 @@ struct CommandColorPicker: View {
             .frame(width: 16, height: 16)
             .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
             .padding(2)
-            .overlay(Circle().strokeBorder(chosen ? Color.accentColor : .clear, lineWidth: 2))
+            .overlay(Circle().strokeBorder(chosen ? Color.settingsSwitch : .clear, lineWidth: 2))
     }
 }

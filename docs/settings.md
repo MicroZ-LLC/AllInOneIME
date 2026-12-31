@@ -385,7 +385,7 @@ input or in a field AllInOneIME knows is a password field. See [Privacy](privacy
 
 <img src="en/panel-swipe.png" width="520" alt="The menu bar panel: blocks on frosted glass for Claude tasks, reminders, notes, autocomplete, background commands and this week's commands; a task swiped left shows its Remove button">
 
-Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, in blocks on one pane of glass, the tasks first; a click elsewhere closes it. The row you point at becomes a solid rounded block, like the chosen candidate:
+Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, in blocks on one pane of glass, the tasks first; `Esc` or a click elsewhere closes it. The row you point at becomes a solid rounded block, like the chosen candidate:
 
 - Reminders: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown; click the circle to tick one off, or the title to open Reminders.
 - Notes, while there are any (without them Reminders takes the whole row): the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
