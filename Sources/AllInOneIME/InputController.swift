@@ -323,7 +323,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         log.notice("input menu requested")
-        return MainActor.assumeIsolated { MainThreadBox(addingKeyboardLock(to: addingSuggestions(to: addingAutocomplete(to: addingCode(to: makeMenu()))))) }.value
+        return MainActor.assumeIsolated { MainThreadBox(addingKeyboardLock(to: addingSuggestions(to: addingAutocomplete(to: addingCode(to: addingVoiceMode(to: makeMenu())))))) }.value
     }
 
     @MainActor

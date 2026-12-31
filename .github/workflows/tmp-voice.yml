@@ -1,0 +1,26 @@
+# Temporary: this branch's build, while the Mac mini is short of disk. Removed before any pull request.
+name: Voice trial build
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: voice-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make app SIGN_IDENTITY=
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet strings-check no-comments release-parts-check
+      - if: always()
+        run: swift test --filter 'SpeechHelperTests|AuditCVoiceAudioQueueTests|VoiceKeyEventsTests|PublishedPackDepsAcceptanceTests'

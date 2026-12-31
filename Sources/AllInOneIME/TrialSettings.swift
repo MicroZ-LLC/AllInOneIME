@@ -51,6 +51,7 @@ extension Trial {
         case .pinyinOffer: tr("忘切中文时按 Tab 转换", "Tab turns pinyin into Chinese")
         case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
         case .voiceModel: tr("说话中英混着也听得准", "Better at mixed Chinese and English")
+        case .voiceMode: tr("语音模式", "Voice Mode")
         }
     }
 
@@ -68,6 +69,9 @@ extension Trial {
         case .voiceModel:
             tr("语音输入改用 Qwen3-ASR，黑话库里的词也认得。在这台 Mac 上识别，不上传。",
                "Voice typing uses Qwen3-ASR and knows the words in your jargon list. Recognized on this Mac, never uploaded.")
+        case .voiceMode:
+            tr("屏幕底部常驻一个入口。点一下开始说，再点一下，字进光标所在的输入框。",
+               "Stays at the bottom of the screen. Click to talk and click again: the text goes where the cursor is.")
         }
     }
 }
