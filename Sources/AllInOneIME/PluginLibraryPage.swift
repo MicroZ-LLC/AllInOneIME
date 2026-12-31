@@ -14,6 +14,7 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var removingAddon: Addon?
     @State private var removingUnloaded: PluginStore.Skipped?
     @State private var removingPreset: ResolvedPreset?
+    @State private var making: ScriptMakerModel?
     @State private var columns = 6
     @State private var scrolled = false
     @FocusState private var focus: CommandsFocus?
@@ -23,6 +24,10 @@ struct PluginLibraryPage<Extensions: View>: View {
         let shown = CommandsShown.forImage
         _query = State(initialValue: shown.query)
         _stage = StateObject(wrappedValue: PluginStageModel(run: shown.run ?? PluginStageModel.runPlugin))
+    }
+
+    private var pageActions: CommandActions {
+        actions.addingByScript(model.config) { making = model.scriptMaker() }
     }
 
     private struct Chosen: Equatable {
@@ -41,6 +46,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             askingBeforeAddonGoes(column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow))
                 .modifier(AskBeforeUnloadedGoes(model: model, removing: $removingUnloaded))
                 .modifier(AskBeforePresetGoes(model: model, removing: $removingPreset))
+                .modifier(ScriptMakerSheets(model: model, maker: $making, byHand: actions.add) { choose(.plugin($0.name)) })
                 .frame(width: page.size.width, height: page.size.height, alignment: .top)
         }
         .onChange(of: Chosen(item: item, plugin: plugin), initial: true) { _, now in
@@ -101,7 +107,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             if let tile, let item = contents.item(tile), let shown = stage.stage, shown.item.id == item.id {
                 PluginStageView(model: model, stage: stage, shown: shown, icon: contents.look(tile).icon, plugin: contents.plugin(tile),
                                 everyItem: contents.everything.items, compact: compact, fieldFocused: $focus,
-                                install: { install(item) }, remove: { removing = $0 })
+                                install: { install(item) }, change: { making = model.scriptMaker(editing: $0) }, remove: { removing = $0 })
             }
         case let .addon(name):
             if let addon = Addon.named(name) { AddonStage(model: model, addon: addon, compact: compact) { removingAddon = addon } }
@@ -123,7 +129,7 @@ struct PluginLibraryPage<Extensions: View>: View {
                 ReasonStage(title: refused.name ?? "?", name: model.config.commandPrefix + (refused.name ?? "?"), reason: UIText.describe(refused),
                             compact: compact) { actions.removeRefused(refused) }
             }
-        case .add: AddCommandStage(compact: compact, canSave: model.canSave, add: actions.add)
+        case .add: AddCommandStage(compact: compact, canSave: model.canSave, add: pageActions.add)
         case nil: EmptyView()
         }
     }
@@ -203,9 +209,9 @@ struct PluginLibraryPage<Extensions: View>: View {
                                  spot: model.spot, remove: { removal(of: $0, contents) }) { tile in
                         choose(tile)
                         focus = .shelf
-                        if tile == .add, model.canSave { actions.add() }
+                        if tile == .add, model.canSave { pageActions.add() }
                     }
-                    CommandsBelowTiles(model: model, contents: contents, query: words, actions: actions, extensions: extensions)
+                    CommandsBelowTiles(model: model, contents: contents, query: words, actions: pageActions, extensions: extensions)
                 }
                 .padding(.bottom, BlockLayout.page.bottom)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
@@ -267,7 +273,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             guard let command = Command.builtins.first(where: { $0.name == name }), BuiltinText.preset(of: command, in: model)?.deleted != true else { return }
             actions.settings(command)?()
         case let .own(name): if model.canSave, let command = contents.own(name) { actions.edit(command) }
-        case .add: if model.canSave { actions.add() }
+        case .add: if model.canSave { pageActions.add() }
         case .unloaded, .refused, nil: return
         }
     }

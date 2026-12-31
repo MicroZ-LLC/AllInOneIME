@@ -383,11 +383,17 @@ extension AllInOneIMEInputController {
         if let harness = passwordField { return read(harness()) }
         if services.secureInputActive() { return read(nil) }
         let (isSecure, app) = (Self.focusedFieldReaders.isSecure, (client ?? clientOverride ?? self.client())?.bundleIdentifier())
-        DispatchQueue.global(qos: .userInitiated).async { read(isSecure(app)) }
+        guard session.pinyinOfferAsksThePage(id) else {
+            DispatchQueue.global(qos: .userInitiated).async { read(isSecure(app)) }
+            return
+        }
+        let isSecureInPage = Self.focusedFieldReaders.isSecureInPage
+        DispatchQueue.global(qos: .userInitiated).async { read(isSecure(app) ?? isSecureInPage(app)) }
     }
 }
 
 struct FocusedFieldReaders {
     var isSecure: @Sendable (String?) -> Bool? = { FocusedField.isSecure(in: $0) }
+    var isSecureInPage: @Sendable (String?) -> Bool? = { FrontContextReader.isPasswordInPage(of: $0) }
     var frame: @Sendable (CGFloat) -> NSRect? = { FocusedField.frame(top: $0) }
 }

@@ -11,13 +11,17 @@ public enum GhostPlacement {
         return caret == nil ? (line, line.minX) : nil
     }
 
-    public static func frame(size: CGSize, caret: CGRect, visible: CGRect?, field: CGRect?, chrome: CGFloat, minimumText: CGFloat) -> CGRect? {
+    public static func frame(size: CGSize, caret: CGRect, visible: CGRect?, field: CGRect?, chrome: CGFloat, minimumText: CGFloat,
+                             below: Bool = false) -> CGRect? {
         let x = caret.maxX + 1
         var right = visible?.maxX ?? x + size.width
         if let field, field.insetBy(dx: -2, dy: -2).contains(CGPoint(x: caret.midX, y: caret.midY)) { right = min(right, field.maxX) }
         let width = min(size.width, right - x)
         guard width - chrome >= minimumText else { return nil }
         let height = max(caret.height, size.height)
-        return CGRect(x: x, y: caret.midY - height / 2, width: width, height: height)
+        guard below else { return CGRect(x: x, y: caret.midY - height / 2, width: width, height: height) }
+        let under = caret.minY - size.height - 2
+        let fits = visible.map { under >= $0.minY } ?? true
+        return CGRect(x: x, y: fits ? under : caret.maxY + 2, width: width, height: size.height)
     }
 }
