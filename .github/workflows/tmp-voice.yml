@@ -18,23 +18,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: |
-          sed -i '' 's/answerLimit: TimeInterval = 20/answerLimit: TimeInterval = 240/' Sources/AllInOneIMEMac/SpeechHelper.swift
-          sed -i '' 's/pump(timeout: 25)/pump(timeout: 400)/; s/pump(timeout: 20)/pump(timeout: 300)/' Sources/AllInOneIME/VoiceModeSelfTest.swift
-          git diff --stat; make app deps SIGN_IDENTITY=
+          make app deps SIGN_IDENTITY=; rm -rf /tmp/voice.app /tmp/base.app /tmp/images; ditto build/AllInOneIME.app /tmp/voice.app
       - run: |
+          sed -i '' 's/n_gpu_layers = 999;/n_gpu_layers = 0;/; s/print_timings = false;/print_timings = false; audio_params.use_gpu = false;/; s/context_params.n_ctx = kContext;/context_params.n_ctx = kContext; context_params.offload_kqv = false; context_params.op_offload = false;/' SpeechHelper/main.cpp
+          git diff --stat; make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
           at="$HOME/Library/Application Support/AllInOneIME/speech/qwen3-asr-0.6b"; mkdir -p "$at" heard
           from=https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b
           for file in mmproj-Qwen3-ASR-0.6B-Q8_0.gguf Qwen3-ASR-0.6B-Q8_0.gguf; do curl -sfL -o "$at/$file" "$from/$file"; done
           say -v Tingting -o heard/voice-mode.wav --data-format=LEI16@16000 '明天下午三点开会，记得带上 pull request 的链接。'
-          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
-          for second in $(seq 1500); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; rm -rf "$at"
-          log show --last 20m --predicate 'subsystem == "com.allinoneime.inputmethod.AllInOneIME" AND category == "speech"' | tail -20
-          exit $status
+          ls -la "$at" heard; sysctl -n hw.ncpu machdep.cpu.brand_string
+          script -q said.txt build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > /dev/null 2>&1 < /dev/null & run=$!
+          for second in $(seq 420); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          pkill -9 -P $run 2>/dev/null || true; kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; rm -rf "$at"
+          log show --last 15m --predicate 'subsystem == "com.allinoneime.inputmethod.AllInOneIME" AND category == "speech"' | tail -20
+          git checkout -q HEAD -- SpeechHelper; exit $status
       - if: always()
         run: |
-          git checkout -q HEAD -- Sources; make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
-          mv build/AllInOneIME.app /tmp/voice.app; git checkout -q 14e14d6ed62893a7dafff9488d5ebe5e90e7b1f8 -- Sources Tests Package.swift Package.resolved Makefile Resources Scripts; rm -rf SpeechHelper
+          git checkout -q HEAD -- .; git checkout -q --detach 14e14d6ed62893a7dafff9488d5ebe5e90e7b1f8
           make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
           rm -rf /tmp/base.app; mv build/AllInOneIME.app /tmp/base.app; du -sm /tmp/base.app /tmp/voice.app
           diff <(plutil -convert xml1 -o - /tmp/base.app/Contents/Info.plist) <(plutil -convert xml1 -o - /tmp/voice.app/Contents/Info.plist) || true
