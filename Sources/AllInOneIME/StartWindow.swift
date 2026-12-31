@@ -35,6 +35,12 @@ final class StartModel: ObservableObject {
 
     func inputSourceAdded(_ added: Bool) { sourceAdded = added }
 
+    func inputSourcesChanged(added: Bool, switchTo: () -> Void) {
+        let justAdded = added && !sourceAdded && step == 1
+        inputSourceAdded(added)
+        if justAdded { switchTo() }
+    }
+
     func showSourceName(_ name: String?) { sourceName = name ?? "" }
 
     func permissionsDone() { if step == 2 { step = 3 } }
@@ -175,8 +181,7 @@ enum StartWindow {
         shownAt = Date()
         EditMenu.install()
         if let window {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate()
+            bringToFront(window)
             return
         }
         let model = OffMainPublishLog.watched(StartModel(defaults: .standard, ourSourceID: InputSourceRegistrar.sourceID))
@@ -202,7 +207,7 @@ enum StartWindow {
         })
         observers.append(DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.inputSourceAdded(sourceAdded()) }
+            MainActor.assumeIsolated { model.inputSourcesChanged(added: sourceAdded(), switchTo: comeBackSwitched) }
         })
         signIn = settings.$account.receive(on: RunLoop.main).sink { account in
             if account != nil { MainActor.assumeIsolated { model.signedIn() } }
@@ -224,8 +229,33 @@ enum StartWindow {
                                                                 queue: .main) { _ in
             MainActor.assumeIsolated { closed(model) }
         })
+        bringToFront(window)
+    }
+
+    static func comeBack() {
+        if let window { bringToFront(window) }
+    }
+
+    private static func comeBackSwitched() {
+        comeBack()
+        switchToOurs()
+    }
+
+    static func switchToOurs(tries: Int = 5) {
+        guard InputSourceRegistrar.currentSourceID() != InputSourceRegistrar.sourceID else { return }
+        let selected = InputSourceRegistrar.select()
+        log.notice("start: switching to our input source (\(selected ? "asked" : "refused", privacy: .public))")
+        guard tries > 1 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            guard window != nil else { return }
+            switchToOurs(tries: tries - 1)
+        }
+    }
+
+    private static func bringToFront(_ window: NSWindow) {
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        window.orderFrontRegardless()
     }
 
     static func close() { window?.close() }

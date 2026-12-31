@@ -94,6 +94,11 @@ enum InputSourceRegistrar {
         return string(current, kTISPropertyInputSourceID)
     }
 
+    static func select() -> Bool {
+        guard let source = source() else { return false }
+        return TISSelectInputSource(source) == noErr
+    }
+
     static var bundleID: String { Bundle.main.bundleIdentifier ?? sourceID }
 
     static func userList() -> [[String: Any]]? {

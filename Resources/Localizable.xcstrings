@@ -27369,49 +27369,49 @@
         }
       }
     },
-    "Press Control + Space, or choose AllInOneIME in the Input menu in the menu bar. Once you have, this goes on by itself." : {
-      "comment" : "按 Control + 空格，或在菜单栏的输入法菜单里选 AllInOneIME。切过去以后，这里自己往下走。",
+    "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. From then on, Control + Space goes back and forth between it and the input source before it." : {
+      "comment" : "点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。以后按 Control + 空格，在它和上一个输入法之间来回切。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drück Control + Leertaste oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach geht es hier von selbst weiter."
+            "value" : "Klick auf „Jetzt wechseln“ oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach wechselt Control + Leertaste zwischen AllInOneIME und der vorherigen Eingabequelle hin und her."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa Control + Espacio o elige AllInOneIME en el menú de entrada de la barra de menús. Después, esto sigue solo."
+            "value" : "Haz clic en Cambiar ahora o elige AllInOneIME en el menú de entrada de la barra de menús. A partir de entonces, Control + Espacio alterna entre AllInOneIME y la fuente de entrada anterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur Contrôle + Espace, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, ceci continue tout seul."
+            "value" : "Cliquez sur Passer maintenant, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, Contrôle + Espace alterne entre AllInOneIME et la méthode de saisie précédente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Control + Space を押すか、メニューバーの入力メニューで AllInOneIME を選んでください。切り替えると、ここは自動で次に進みます。"
+            "value" : "「今すぐ切り替える」をクリックするか、メニューバーの入力メニューで AllInOneIME を選んでください。その後は、Control + Space で直前の入力ソースと行き来できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Control + Space를 누르거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 바꾸면 여기는 저절로 다음으로 넘어갑니다."
+            "value" : "지금 전환을 클릭하거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 그다음부터는 Control + Space로 바로 전 입력 소스와 번갈아 전환합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pressione Control + Espaço ou escolha AllInOneIME no menu de entrada da barra de menus. Depois disso, isto continua sozinho."
+            "value" : "Clique em Mudar agora ou escolha AllInOneIME no menu de entrada da barra de menus. Depois disso, Control + Espaço alterna entre ele e a fonte de entrada anterior."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按 Control + 空白鍵，或在選單列的輸入法選單裡選 AllInOneIME。切過去以後，這裡自己往下走。"
+            "value" : "點「現在切換」，或在選單列的輸入法選單裡選 AllInOneIME。以後按 Control + 空白鍵，在它和上一個輸入方式之間來回切換。"
           }
         }
       }
@@ -34414,6 +34414,53 @@
         }
       }
     },
+    "Switch Now" : {
+      "comment" : "现在切换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer maintenant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ切り替える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudar agora"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在切換"
+          }
+        }
+      }
+    },
     "Switch to AllInOneIME" : {
       "comment" : "先切到 AllInOneIME",
       "localizations" : {
@@ -35877,49 +35924,49 @@
         }
       }
     },
-    "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed." : {
-      "comment" : "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
+    "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications. For this user only; no administrator password needed." : {
+      "comment" : "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications。只装给当前用户，不需要管理员密码。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Eingabemethode kommt nach ~/Library/Input Methods und „AllInOneIME-Einstellungen“ nach ~/Applications, und AllInOneIME wird zu deinen Eingabequellen hinzugefügt. Nur für diesen Benutzer; kein Administratorpasswort nötig."
+            "value" : "Die Eingabemethode kommt nach ~/Library/Input Methods und „AllInOneIME-Einstellungen“ nach ~/Applications. Nur für diesen Benutzer; kein Administratorpasswort nötig."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El método de entrada se instala en ~/Library/Input Methods y \"Ajustes de AllInOneIME\" en ~/Applications, y AllInOneIME se añade a tus fuentes de entrada. Solo para este usuario; no hace falta contraseña de administrador."
+            "value" : "El método de entrada se instala en ~/Library/Input Methods y \"Ajustes de AllInOneIME\" en ~/Applications. Solo para este usuario; no hace falta contraseña de administrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La méthode de saisie est placée dans ~/Library/Input Methods et « Réglages d’AllInOneIME » dans ~/Applications, et AllInOneIME est ajouté à vos méthodes de saisie. Pour cet utilisateur uniquement ; aucun mot de passe administrateur requis."
+            "value" : "La méthode de saisie est placée dans ~/Library/Input Methods et « Réglages d’AllInOneIME » dans ~/Applications. Pour cet utilisateur uniquement ; aucun mot de passe administrateur requis."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力メソッドは~/Library/Input Methodsに、「AllInOneIME設定」は~/Applicationsにインストールされ、AllInOneIMEが入力ソースに追加されます。このユーザのみが対象で、管理者パスワードは不要です。"
+            "value" : "入力メソッドは~/Library/Input Methodsに、「AllInOneIME設定」は~/Applicationsにインストールされます。このユーザのみが対象で、管理者パスワードは不要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력기는 ~/Library/Input Methods에, \"AllInOneIME 설정\"은 ~/Applications에 설치되며, AllInOneIME가 입력 소스에 추가됩니다. 현재 사용자에게만 설치되며 관리자 암호가 필요하지 않습니다."
+            "value" : "입력기는 ~/Library/Input Methods에, \"AllInOneIME 설정\"은 ~/Applications에 설치됩니다. 현재 사용자에게만 설치되며 관리자 암호가 필요하지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O método de entrada vai para ~/Library/Input Methods e “Ajustes do AllInOneIME” para ~/Applications, e o AllInOneIME é adicionado às suas fontes de entrada. Só para este usuário; não é preciso senha de administrador."
+            "value" : "O método de entrada vai para ~/Library/Input Methods e “Ajustes do AllInOneIME” para ~/Applications. Só para este usuário; não é preciso senha de administrador."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輸入法會安裝到 ~/Library/Input Methods，「AllInOneIME 設定」會安裝到 ~/Applications，並將 AllInOneIME 加入你的輸入方式。只安裝給目前的使用者；不需要管理者密碼。"
+            "value" : "輸入法會安裝到 ~/Library/Input Methods，「AllInOneIME 設定」會安裝到 ~/Applications。只安裝給目前的使用者；不需要管理者密碼。"
           }
         }
       }

@@ -46,10 +46,33 @@ enum StartTryFieldReviewChild {
             say("allowedWith", model.keysAllowed)
         }
 
+        static func sourceAdded() {
+            let defaults = UserDefaults(suiteName: home.appendingPathComponent("start-defaults").path) ?? .standard
+            let model = StartModel(defaults: defaults, ourSourceID: InputSourceRegistrar.sourceID)
+            var switches = 0
+            func changed(_ added: Bool) { model.inputSourcesChanged(added: added) { switches += 1 } }
+            model.start(currentSourceID: "com.apple.keylayout.ABC")
+            model.inputSourceAdded(true)
+            changed(true)
+            say("addedBefore", switches)
+            model.inputSourceAdded(false)
+            changed(false)
+            say("anotherAdded", switches)
+            changed(true)
+            say("oursAdded", switches)
+            changed(true)
+            say("toldTwice", switches)
+            model.inputSourceChanged(to: InputSourceRegistrar.sourceID)
+            changed(false)
+            changed(true)
+            say("pastStepOne", switches)
+        }
+
         static func startTryField(_ way: String) -> Bool {
             switch way {
             case "start-try-input": tryInputs()
             case "start-became-key": windowBecameKey()
+            case "start-source-added": sourceAdded()
             default: return false
             }
             return true

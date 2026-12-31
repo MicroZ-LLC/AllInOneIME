@@ -115,8 +115,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let alert = NSAlert()
-        var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
-                          "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed.")]
+        var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications。只装给当前用户，不需要管理员密码。",
+                          "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications. For this user only; no administrator password needed.")]
         let action: String
         switch isInstalled ? installed.compare(newVersion, options: .numeric) : nil {
         case nil:

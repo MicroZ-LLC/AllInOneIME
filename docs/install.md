@@ -20,7 +20,8 @@ After that, switch to it with Ctrl+Space (the 🌐 key switches only if "Press �
 System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
 
 On a fresh install, the installer's last button, Get Started, opens a short start, once: add AllInOneIME to your input
-sources if macOS left that to you, and switch to it (each goes on by itself when you have), allow what it needs
+sources (it then comes back to the front and switches to AllInOneIME by itself; if it was added already, click Switch
+Now), allow what it needs
 (Permissions: Accessibility, required, and Notifications, optional, each with a green checkmark once allowed or a
 button that asks macOS or opens its pane in System Settings; Continue goes on), connect an AI (sign in to
 AllInOneIME Cloud with your email, or Later; Use My Own AI… opens Settings → AI, and once the AI chosen there can answer

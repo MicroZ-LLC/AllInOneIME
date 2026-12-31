@@ -103,7 +103,9 @@ struct StartPermissionsCard: View {
         if Self.hasNotificationCenter {
             notifications = StartPermissions.status(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
         }
+        let before = statuses[.accessibility]
         statuses = StartPermissions.status(accessibilityTrusted: AXIsProcessTrusted(), notifications: notifications)
+        if let before, before != .granted, statuses[.accessibility] == .granted { StartWindow.comeBack() }
     }
 
     private static var hasNotificationCenter: Bool { Bundle.main.bundleURL.pathExtension == "app" }

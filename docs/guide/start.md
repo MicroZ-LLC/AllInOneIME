@@ -4,7 +4,7 @@ description: Install it, connect an AI and use @ once.
 ---
 
 1. [Download AllInOneIME](https://allinoneime.com/download) and double-click **Install AllInOneIME**. It needs macOS 14 or later.
-2. Follow **Get Started**. It takes you through switching to AllInOneIME, the permissions and connecting an AI.
+2. Follow **Get Started**. It takes you through adding AllInOneIME to your input sources, the permissions and connecting an AI. Once added, it switches to AllInOneIME by itself.
 3. Click any text field, in Notes for example. On an empty line, type `@3*7+2` and press `⏎`. You get **23**. This runs on your Mac, with no AI.
 4. Now ask something: type `@how do I undo my last commit` and press `⏎`. Press `⇧⏎` to insert the answer.
 
