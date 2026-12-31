@@ -705,7 +705,7 @@ MIT            Frameworks/speech/libggml-base.1.dylib            ggml-org/llama.
 MIT            Frameworks/speech/libggml-cpu.1.dylib             ggml-org/llama.cpp b13849
 MIT            Frameworks/speech/libggml-blas.1.dylib            ggml-org/llama.cpp b13849
 MIT            Frameworks/speech/libggml-metal.1.dylib           ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml-rpc.1.dylib             ggml-org/llama.cpp b13849
+FSL-1.1-ALv2   Frameworks/speech/libggml-rpc.1.dylib             AllInOneIME (this repository; SpeechHelper/no-rpc.c)
 FSL-1.1-ALv2   Helpers/AllInOneIMESpeech                         AllInOneIME (this repository)
 # The app's data, by folder
 FSL-1.1-ALv2   SharedSupport/rime-lua/allinoneime_removed.lua    AllInOneIME (this repository)

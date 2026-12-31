@@ -126,12 +126,13 @@ PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/dow
 
 # llama.cpp (MIT), which runs the speech model of voice input's trial: its official release build for Apple silicon, and
 # the same version's source for the headers SpeechHelper/main.cpp is built with. The model isn't here: SpeechModel in the
-# core fetches it once the trial is on.
+# core fetches it once the trial is on. Its libggml-rpc, which computes over the network, stays out: libggml only asks it
+# for its backend, and SpeechHelper/no-rpc.c, built under its name, answers that there is none.
 LLAMA_VERSION       := b13849
 LLAMA_SHA256        := 81251262d9be4205a412143862b05153ebc55dad0ac7e9593fe5a5957c3aab04
 LLAMA_SOURCE_SHA256 := 6f6edb47440543c691c1e92ca986102caa2c4ca9d60f30937302e057fe2118a1
 LLAMA_LIBS          := libllama.1.dylib libmtmd.1.dylib libggml.1.dylib libggml-base.1.dylib libggml-cpu.1.dylib \
-	libggml-blas.1.dylib libggml-metal.1.dylib libggml-rpc.1.dylib
+	libggml-blas.1.dylib libggml-metal.1.dylib
 
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
 # say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (the Chinese pack) and
@@ -155,6 +156,7 @@ AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 LLAMA_DIST     := $(DEPS)/llama-$(LLAMA_VERSION)
 SPEECH_HELPER  := $(BUILD_DIR)/speech/AllInOneIMESpeech
+SPEECH_NO_RPC  := $(BUILD_DIR)/speech/libggml-rpc.1.dylib
 
 # Two folders the tests read, made from the pack: Quick's data and the Cangjie table, and that table beside the app's.
 QUICK_DATA    := $(DEPS)/rime-quick
@@ -183,11 +185,16 @@ $(RIME_LIB):
 $(LLAMA_DIST):
 	Scripts/speech-engine.sh $@ $(LLAMA_VERSION) $(LLAMA_SHA256) $(LLAMA_SOURCE_SHA256) $(LLAMA_LIBS)
 
-$(SPEECH_HELPER): SpeechHelper/main.cpp | $(LLAMA_DIST)
+$(SPEECH_NO_RPC): SpeechHelper/no-rpc.c
+	mkdir -p $(dir $@)
+	xcrun clang -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=14.0 -dynamiclib -install_name @rpath/$(notdir $@) \
+		-compatibility_version 1.0.0 -current_version 1.0.0 -o $@ $<
+
+$(SPEECH_HELPER): SpeechHelper/main.cpp $(SPEECH_NO_RPC) | $(LLAMA_DIST)
 	mkdir -p $(dir $@)
 	xcrun clang++ -std=c++17 -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=14.0 -I$(LLAMA_DIST)/include -o $@ \
 		SpeechHelper/main.cpp $(addprefix $(LLAMA_DIST)/lib/,libllama.1.dylib libmtmd.1.dylib libggml.1.dylib libggml-base.1.dylib) \
-		-Wl,-rpath,@executable_path/../Frameworks/speech
+		$(SPEECH_NO_RPC) -Wl,-rpath,@executable_path/../Frameworks/speech
 
 # $(call pack-field,NAME,FILE): prints a field of a pack.json.
 pack-field = sed -n 's/.*"$(1)" *: *"\([^"]*\)".*/\1/p' $(2)
@@ -389,7 +396,7 @@ app: build $(SPEECH_HELPER) $(STRINGS_BUILD) Resources/icon.tiff Resources/panel
 	cp -R $(RIME_DIST)/lib/rime-plugins "$(APP)/Contents/Frameworks/"
 	mkdir -p "$(APP)/Contents/Helpers" "$(APP)/Contents/Frameworks/speech"
 	cp $(SPEECH_HELPER) "$(APP)/Contents/Helpers/"
-	cp $(addprefix $(LLAMA_DIST)/lib/,$(LLAMA_LIBS)) "$(APP)/Contents/Frameworks/speech/"
+	cp $(addprefix $(LLAMA_DIST)/lib/,$(LLAMA_LIBS)) $(SPEECH_NO_RPC) "$(APP)/Contents/Frameworks/speech/"
 # The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
 # the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
 # filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
