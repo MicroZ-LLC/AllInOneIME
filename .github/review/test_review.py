@@ -379,6 +379,21 @@ class Prompt(unittest.TestCase):
         self.assertIn("`bug fix: yes`", passage)
         self.assertRegex(passage, r"\b(other|otherwise|else)\b[^.]*`(bug fix: )?no`|flag[^.]*`(bug fix: )?no`")
 
+    def answer_passage(self):
+        text = " ".join(PATH.with_name("prompt.md").read_text(encoding="utf-8").split())
+        return text[text.index("## Answer"):].lower()
+
+    def test_the_reviewer_is_asked_for_every_problem_in_one_answer(self):
+        passage = self.answer_passage()
+        for words in (r"every problem in this one answer", r"changed files one by one", r"cause elsewhere in the change",
+                      r"no upper limit", r"don't pad"):
+            with self.subTest(words=words):
+                self.assertRegex(passage, words)
+
+    def test_what_blocks_the_merge_is_said_as_the_script_decides_it(self):
+        self.assertIn("a finding of category `correctness` or `privacy` with high confidence and high or medium severity "
+                      "blocks the merge", self.answer_passage())
+
 
 class TemporaryCheckout(unittest.TestCase):
     """A small temporary repository as the checkout, in a folder with room for files outside it; REVIEW_PROMPT not set."""
