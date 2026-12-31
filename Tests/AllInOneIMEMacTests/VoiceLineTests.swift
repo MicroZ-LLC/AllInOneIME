@@ -43,6 +43,13 @@ struct VoiceLineTests {
         #expect(folded.width == VoiceLine.restingWidth && folded.caret == 0 && folded.isSettled)
     }
 
+    @Test(arguments: [VoiceLook.Stage.hearing, .settling, .placed, .kept]) func wordsThatFitAreShownWhole(stage: VoiceLook.Stage) {
+        for text in [0.0, 20, 60, 165, 300] {
+            let settled = line(VoiceLook(stage: stage), text: text, seconds: 0.75)
+            #expect(settled.textX >= VoiceLine.inset, "\(text) pt")
+        }
+    }
+
     @Test func withLessMotionItJumpsAndIgnoresTheVoice() {
         var quiet = VoiceLine(), loud = VoiceLine()
         quiet.advance(VoiceLook(stage: .hearing), textWidth: 80, heard: 0, age: 0, by: 0, jumps: true)

@@ -170,14 +170,20 @@ final class VoiceWordsView: NSView {
         needsDisplay = true
     }
 
+    var isCut: Bool { shown.lowerBound < VoiceLine.inset - 1 }
+
     override func draw(_ dirtyRect: NSRect) {
         guard !text.isEmpty, shown.upperBound > 0, let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
-        defer { context.restoreGState() }
         context.clip(to: CGRect(x: 0, y: 0, width: shown.upperBound, height: bounds.height))
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        defer {
+            context.endTransparencyLayer()
+            context.restoreGState()
+        }
         let line = NSAttributedString(string: text, attributes: [.font: Self.font, .foregroundColor: NSColor.labelColor])
         line.draw(at: CGPoint(x: shown.lowerBound, y: (bounds.height - line.size().height) / 2))
-        guard shown.lowerBound < VoiceLine.inset - 1 else { return }
+        guard isCut else { return }
         let clearing = [CGColor(gray: 0, alpha: 1), CGColor(gray: 0, alpha: 0)] as CFArray
         guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: clearing, locations: [0, 1]) else { return }
         context.setBlendMode(.destinationOut)
