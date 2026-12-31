@@ -21,32 +21,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: With all the steps
-        id: head
-        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076|TypeOut|ClipboardRow'
-      - name: Before the change, then each step on its own
-        if: always()
-        run: |
-          set -o pipefail
-          failed=""
-          try() {
-            echo "=== $1"
-            swift test --filter "$2" 2>&1 | tail -40 && echo "=== passed: $1" || { echo "=== FAILED: $1"; failed="$failed $1"; }
-          }
-          git checkout -q 622dbb32 -- Tests
-          git rm -rq --cached Sources && rm -rf Sources
-          git checkout -q 84b3f935 -- Sources
-          rm -f Tests/AllInOneIMEMacTests/{PlacingApp,CommitWay,ReplaceWay}Tests.swift
-          try base 'PlacingTextTests'
-          for c in $(git log --reverse --format=%H 622dbb32.."$GITHUB_SHA" -- Sources | sed '$d'); do
-            rm -rf Sources Tests
-            git checkout -q "$c" -- Sources Tests
-            try "$(git log -1 --format='%h %s' "$c")" 'PlacingTextTests|PlacingAppTests|CommitWayTests|ReplaceWayTests'
-          done
-          rm -rf Sources Tests
-          git reset -q --hard "$GITHUB_SHA"
-          test -z "$failed"
       - if: always()
         run: make swiftlint
       - if: always()
         run: make ratchet no-comments
+      - name: The app's tests, all but the ones on the screen
+        if: always()
+        run: swift test --skip "$(paste -sd'|' - < Scripts/on-screen-tests.txt)" --xunit-output results.xml
