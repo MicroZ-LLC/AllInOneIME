@@ -100,6 +100,16 @@ struct VoiceLineViewTests {
         #expect(asked == 1)
     }
 
+    @Test(arguments: [true, false]) func theLightShowsOnlyThroughGlass(seesThrough: Bool) {
+        let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
+        view.display = { VoiceDisplay(seesThrough: seesThrough, moves: false) }
+        view.look = VoiceLook(stage: .hearing, text: "好")
+        view.advance(by: 1.0 / 60, moves: false)
+        #expect(view.light.isHidden == !seesThrough)
+        #expect(view.caret.backgroundColor != nil && view.words.width > 0)
+        if seesThrough { #expect(abs(view.light.frame.minX + 16 - (200 - view.line.width / 2 + view.line.caretX)) < 0.01) }
+    }
+
     @Test func outsideAWindowNothingRuns() {
         let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
         view.look = VoiceLook(stage: .hearing)
