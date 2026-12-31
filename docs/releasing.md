@@ -57,9 +57,15 @@ by `revision:` to the end: the pipeline refuses `exact:`.
    `v<version>`, which makes the tag `v<version>` here on the release commit, with its notes, the disk image's SHA-256
    and the signed update manifest.
 7. The website, only once that job is green (if it failed, leave the website as it is: the pipeline's README says what to
-   do): whoever started the release opens a pull request in MicroZ-LLC/AllInOneIME-site that puts the release's
-   `update-v2.json` and `update-v2.json.sig`, byte for byte, into `public/`. Merging it deploys the site (its `Deploy`
-   workflow). Check both files live; the apps check once a day, and `AllInOneIME --check-update` shows what they see.
+   do), in two pushes to MicroZ-LLC/AllInOneIME-site by whoever started the release, as people in mainland China cannot
+   reach GitHub. First the files: `./add-release.sh <version>` there puts the release's disk image and update archive on
+   the site (until then `/download` goes to GitHub). Once
+   `https://allinoneime.com/download/AllInOneIME-<version>-update.zip` downloads, a pull request that puts
+   `update-v2.json` and `update-v2.json.sig` into `public/`, with that address as the manifest's `url`: 0.7.9 and earlier
+   download from it only, and never turn from GitHub to the site by themselves. The pipeline's manifest still names the
+   GitHub release, so until it names the site, sign one that does with `Scripts/build-update-manifest.swift` (the
+   release's archive, notes address and summaries) on the Mac that has the releases' key. Merging deploys the site (its
+   `Deploy` workflow). Check both files live; the apps check once a day, and `AllInOneIME --check-update` shows what they see.
    `update.json` (and its `.sig`), which 0.7.0 and earlier read, stays as it is: it names 0.7.1 for good.
 8. Tag the core: `git push <the core's remote> <the pinned commit>:refs/tags/v<version>`. The Windows shell
    (MicroZ-LLC/AllInOneIME-Windows) builds on that tag, and the core's "Release tags" rule refuses to move or delete it: a
@@ -92,7 +98,8 @@ commit (`git checkout <it>`):
   The profile lists the team's three Developer ID Application certificates (all G1) only: before signing with another
   (a G2 one), make a new profile in the developer portal (by hand: the App ID's signing isn't left to Xcode) that lists
   it, and commit it.
-- `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`, with the changelogs' summaries (for a staged release
+- `make update-manifest RELEASE_DOWNLOADS=https://allinoneime.com/download UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`,
+  with the changelogs' summaries (for a staged release
   also `UPDATE_SHARE=25`, the percentage of Macs that install it by themselves: run it again with a larger number to raise
   it, and leave it out for everyone): writes `public/update-v2.json` in the website's repository,
   MicroZ-LLC/AllInOneIME-site, checked out beside this one (`../AllInOneIME-site`, or where `SITE_DIR` says) (version,
@@ -108,4 +115,5 @@ commit (`git checkout <it>`):
   and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after
   that, so every file goes in first. When it is published in MicroZ-LLC/AllInOneIME-releases instead, add
   `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases` to `make update-manifest`.
-- Once its files download, push the website's commit to its `main`, which deploys it. Then steps 8 to 10.
+- Once its files download, put them on the website and push that (`./add-release.sh <version>`, step 7); once they
+  download from there, push the manifest's commit to its `main`, which deploys it. Then steps 8 to 10.

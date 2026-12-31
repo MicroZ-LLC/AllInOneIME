@@ -44,8 +44,12 @@
 6. 装上这个候选版本：在流水线的 checkout 里运行 `python3 tools/onscreen.py install <版本> --run <运行的 ID>`，做真机检查，把它
    打印的运行编号告诉所有者。第二次点击也由所有者来，试用以后，只批准这个编号的 `2-ship-to-all-users`。流水线随后发布 GitHub 的
    `v<版本>` release，这会在这里的发布提交上打上 `v<版本>` 标签，带着发布说明、磁盘映像的 SHA-256 和签过名的更新清单。
-7. 官网，要等那个任务成功以后（失败了就别动官网，怎么办看流水线的 README）：由启动发布的人在 MicroZ-LLC/AllInOneIME-site 开一个
-   pull request，把 release 里的 `update-v2.json` 和 `update-v2.json.sig` 原样（一个字节都不差）放进 `public/`。合并后自动部署
+7. 官网，要等那个任务成功以后（失败了就别动官网，怎么办看流水线的 README）：由启动发布的人分两次推到
+   MicroZ-LLC/AllInOneIME-site，因为大陆连不上 GitHub。先放文件：在那里运行 `./add-release.sh <版本>`，把 release 的磁盘映像和
+   更新包放到官网（放好以前，`/download` 去 GitHub）。等 `https://allinoneime.com/download/AllInOneIME-<版本>-update.zip`
+   能下载了，再开一个 pull request，把 `update-v2.json` 和 `update-v2.json.sig` 放进 `public/`，清单里的 `url` 要写这个地址：0.7.9
+   和更早的版本只从这个地址下载，不会自己从 GitHub 换到官网。流水线的清单现在写的还是 GitHub release，所以在它改好以前，要在有发布密钥的
+   Mac 上用 `Scripts/build-update-manifest.swift` 另签一份（更新包、发布说明的地址和摘要都不变）。合并后自动部署
    （它的 `Deploy` 工作流）。确认线上的两个文件都对；App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。0.7.0 及以前读的
    `update.json`（和它的 `.sig`）不动：它一直指向 0.7.1。
 8. 给核心打标签：`git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。Windows 版（MicroZ-LLC/AllInOneIME-Windows）
@@ -69,7 +73,7 @@
   签好后还会运行一次输入法（描述文件不对的话 macOS 会直接杀掉它）。`DIST_PROFILE` 为空也会停下：没有这些权限的版本，会看不到所有已经移进 iCloud 钥匙串的密钥。
   App 里有任何 GPL 的文件也会停下（`Scripts/check-bundle-licenses.sh`）。描述文件只列了团队的三张 Developer ID Application 证书（都是 G1）：
   换用别的证书（G2 的）签名前，先在开发者网站上手动做一个列出它的新描述文件（这个 App ID 的签名不要再交给 Xcode 自动管理），提交进来。
-- `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`，用更新日志里的那两句摘要（分批发布再加 `UPDATE_SHARE=25`，即自己安装它的
+- `make update-manifest RELEASE_DOWNLOADS=https://allinoneime.com/download UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`，用更新日志里的那两句摘要（分批发布再加 `UPDATE_SHARE=25`，即自己安装它的
   Mac 的百分比：以后换更大的数再运行一次就是扩大，不写就是所有人）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）（版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、
   更新说明的地址和摘要），再用登录钥匙串里的密钥（`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。
@@ -81,4 +85,4 @@
   磁盘映像的 SHA-256 那一行。发布它就会打上标签，要由所有者来做（这个仓库里只有管理员和流水线的 App 能打标签）；发布以后里面的东西就不能再改，
   所以文件要先放齐。如果改在 MicroZ-LLC/AllInOneIME-releases 发布，`make update-manifest` 要加上
   `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases`。
-- 文件能下载以后，把官网的提交推到它的 `main`，推送会自动部署。然后是第 8 到 10 步。
+- 文件能下载以后，先放到官网并推送（`./add-release.sh <版本>`，见第 7 步）；从官网也能下载了，再把清单的提交推到它的 `main`，推送会自动部署。然后是第 8 到 10 步。
