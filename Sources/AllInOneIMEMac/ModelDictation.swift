@@ -165,12 +165,13 @@ extension ModelDictation {
         do {
             let file = try AVAudioFile(forReading: url)
             lock.withLock { audio.input(file.processingFormat) }
+            let started = ContinuousClock.now, rate = file.processingFormat.sampleRate * max(speed, 0.1)
             let task = Task.detached { [weak self] in
                 while !Task.isCancelled, let self,
                       let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096),
                       (try? file.read(into: buffer, frameCount: 4096)) != nil, buffer.frameLength > 0 {
                     self.feed(buffer)
-                    try? await Task.sleep(for: .seconds(Double(buffer.frameLength) / file.processingFormat.sampleRate / max(speed, 0.1)))
+                    try? await Task.sleep(until: started + .seconds(Double(file.framePosition) / rate))
                 }
             }
             lock.withLock { feeder = task }

@@ -60,7 +60,7 @@ struct SpeechHelperTests {
             looked += 1
             return true
         }
-        var settings = Config()
+        var settings = Config.default
         #expect(Language.allCases.allSatisfy { !ModelDictation.isChosen($0, settings, isReady: ready) } && looked == 0)
         settings.setTrial(.voiceModel, on: true)
         #expect(ModelDictation.isChosen(.chinese, settings, isReady: ready) && looked == 1)

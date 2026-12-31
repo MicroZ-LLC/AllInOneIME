@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
 @MainActor
@@ -19,6 +20,7 @@ final class SpeechModelDownload: ObservableObject {
         running = Task {
             do {
                 try await SpeechModel().download { share in Task { @MainActor in SpeechModelDownload.shared.reached(share) } }
+                SpeechHelper.shared.warmUp()
             } catch where Task.isCancelled {
                 log.notice("the speech model's download was stopped")
             } catch {

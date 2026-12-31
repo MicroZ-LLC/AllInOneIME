@@ -42,6 +42,7 @@ put() { mkdir -p "$(dirname "$third/$1")" && echo "$1" >"$third/$1"; }
 put librime/dist/lib/librime.1.dylib
 for plugin in lua octagram predict; do put "librime/dist/lib/rime-plugins/librime-$plugin.dylib"; done
 for name in $(sed -n '/^OPENCC_FILES/,/^$/p' "$app/Makefile" | grep -Eo '[A-Za-z0-9]+\.(json|ocd2)'); do put "opencc/$name"; done
+mkdir "$app/SpeechHelper" && cp "$repo/SpeechHelper/main.cpp" "$app/SpeechHelper/" && touch -t 201901010000 "$app/SpeechHelper/main.cpp"
 put llama/AllInOneIMESpeech
 for lib in $(sed -n '/^LLAMA_LIBS/,/^$/p' "$app/Makefile" | grep -Eo 'lib[a-z-]+\.1\.dylib'); do put "llama/lib/$lib"; done
 put rime-aux-code/LICENSE
