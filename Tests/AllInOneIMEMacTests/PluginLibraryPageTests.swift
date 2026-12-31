@@ -15,8 +15,10 @@ struct PluginLibraryPageTests {
         #expect(lines[shown] == "OPENED error=false browse=true", "a failed fetch nobody asked for shows, or can't be tried again: \(lines)")
         let reopened = try #require(lines.firstIndex(of: "AGAIN"), "\(lines)"), tried = try #require(lines.firstIndex(of: "TRIED"), "\(lines)")
         #expect(lines[reopened..<tried].contains { $0.hasPrefix("ASKED /index") }, "back online, the page doesn't try again: \(lines)")
+        let refused = try #require(lines.firstIndex(of: "AFTER failed=true"), "\(lines)")
         let back = try #require(lines.firstIndex(of: "BACK"), "\(lines)")
         let stayed = try #require(lines.firstIndex(of: "STAYED"), "\(lines)")
+        #expect(lines[refused..<back].contains { $0.hasPrefix("ASKED /index") }, "a failed click stops the page from trying again: \(lines)")
         #expect(!lines[back..<stayed].contains { $0.hasPrefix("ASKED /index") }, "asked again though the list is there: \(lines)")
     }
 
@@ -122,6 +124,11 @@ struct PluginLibraryPageTests {
                 settings.commandsPlace.open(.plugins)
                 say("BROWSING")
                 settings.refreshLibrary()
+                pump(2)
+                SettingsWindow.shared.show(page: .common)
+                pump(0.5)
+                say("AFTER failed=\(settings.libraryError != nil)")
+                SettingsWindow.shared.show(page: .commands)
                 pump(2)
                 settings.showLibrary([PluginIndex.Entry(name: "offline", version: "1.0.0", base: "offline/", files: [:])], status: [:])
                 say("BACK")

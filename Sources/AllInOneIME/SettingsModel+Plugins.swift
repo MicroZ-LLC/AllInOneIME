@@ -91,7 +91,7 @@ extension SettingsModel {
     }
 
     func loadLibrary() {
-        if Self.looksUpKeys, libraryEntries == nil, libraryError == nil { refreshLibrary(tellsFailure: false) }
+        if Self.looksUpKeys, libraryEntries == nil { refreshLibrary(tellsFailure: false) }
     }
 
     func refreshLibrary(tellsFailure: Bool = true) {
