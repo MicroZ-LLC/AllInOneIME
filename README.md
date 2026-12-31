@@ -48,8 +48,8 @@ A macOS input method with AI in every text field.
 ## Install
 
 1. [Download it](https://allinoneime.com/download), open the disk image and double-click **Install AllInOneIME**.
-2. In **System Settings → Keyboard → Text Input → Input Sources → Edit…**, click **+**, choose **English**, then **AllInOneIME**.
-3. Press `⌃Space` to switch to it, and allow **Accessibility** when it asks.
+2. Click **Get Started**, then add AllInOneIME: in **System Settings → Keyboard → Text Input → Input Sources → Edit…**, click **+**, choose **English**, then **AllInOneIME**.
+3. It switches to AllInOneIME by itself. Allow **Accessibility** when it asks.
 
 It needs macOS 14 or later, on Apple silicon or Intel. [Updating, uninstalling and building from source](docs/install.md)
 

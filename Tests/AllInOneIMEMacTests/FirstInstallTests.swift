@@ -16,9 +16,11 @@ struct FirstInstallTests {
     @Test func theStartComesBackOnceTheInputSourceIsAdded() throws {
         let window = try source.code("Sources/AllInOneIME/StartWindow.swift")
         let show = try source.block(window, "static func show()")
-        #expect(show.contains("model.inputSourcesChanged(added: sourceAdded(), switchTo: comeBackSwitched)"), "\(show)")
-        let back = try source.block(window, "private static func comeBackSwitched()")
-        #expect(back.contains("comeBack()") && back.contains("switchToOurs()"), "\(back)")
+        #expect(show.contains("model.inputSourcesChanged(added: sourceAdded(), switchTo: { comeBackSwitched(model) })"), "\(show)")
+        let back = try source.block(window, "private static func comeBackSwitched(")
+        #expect(back.contains("comeBack()") && back.contains("switchToOurs(for: model)"), "\(back)")
+        let tries = try source.block(window, "static func switchToOurs(")
+        #expect(tries.contains("model.step == 1"), "tries again after the user moved on or chose another: \(tries)")
     }
 
     @Test func theStartComesBackOnceAccessibilityIsAllowed() throws {

@@ -14,12 +14,12 @@ let manualAddHint = tr(
     """
     AllInOneIME 还不在你的输入法列表里，请自己添加一次：
     系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
-    之后用 Ctrl+空格 切换到 AllInOneIME。
+    之后在菜单栏的输入法菜单里选 AllInOneIME。
     """,
     """
     AllInOneIME isn't in your input sources yet, so add it once yourself:
     System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
-    Then switch to it with Ctrl+Space.
+    Then choose it in the Input menu in the menu bar.
     """)
 
 let usage = """

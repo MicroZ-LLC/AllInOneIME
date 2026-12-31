@@ -16,8 +16,8 @@ Then add it to your input sources once yourself (macOS lets only you add an inpu
 installer's last dialog says where, and the start's first step shows this step, with a button that opens Keyboard
 settings): System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME (it
 types pinyin too once you add Chinese on Settings → Typing).
-After that, switch to it with Ctrl+Space (the 🌐 key switches only if "Press 🌐 key to" is set to "Change Input Source" in
-System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
+After that, choose it in the Input menu in the menu bar; Ctrl+Space goes between the two input sources you used last
+(the 🌐 key switches only if "Press 🌐 key to" is set to "Change Input Source" in System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
 
 On a fresh install, the installer's last button, Get Started, opens a short start, once: add AllInOneIME to your input
 sources (it then comes back to the front and switches to AllInOneIME by itself; if it was added already, click Switch
@@ -29,7 +29,7 @@ it goes on by itself), then try one @ in a field there: after the magic key (at 
 sum, a time, an app as examples; without Accessibility, which typing them for you needs, an example is only put in the
 field, and you type the magic key yourself). Done, Skip or closing it ends it for good. An update opens Settings.
 
-If Ctrl+Space doesn't get you to AllInOneIME, or it switches back to U.S. after a while, run the installer again: it adds AllInOneIME back to your input sources.
+If Ctrl+Space only goes between two other input sources, choose AllInOneIME in the Input menu once. If it isn't in that menu, or it switches back to U.S. after a while, run the installer again: it adds AllInOneIME back to your input sources.
 
 Updating: AllInOneIME looks for a new version once a day, in the background, and installs it by itself: it downloads it,
 checks it against the update information signed with AllInOneIME's release key, and installs it and restarts the input

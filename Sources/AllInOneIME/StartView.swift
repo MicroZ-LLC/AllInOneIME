@@ -56,9 +56,9 @@ struct StartView: View {
         VStack(alignment: .leading, spacing: 18) {
             if model.sourceAdded {
                 title(tr("先切到 AllInOneIME", "Switch to AllInOneIME"),
-                      tr("点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。以后按 Control + 空格，在它和上一个输入法之间来回切。",
-                         "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. From then on, Control + Space goes back and forth between it and the input source before it."))
-                Button(tr("现在切换", "Switch Now")) { StartWindow.switchToOurs() }
+                      tr("点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。之后按 Control + 空格，会在最近用的两个输入法之间来回切。",
+                         "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. After that, Control + Space goes between the two input sources you used last."))
+                Button(tr("现在切换", "Switch Now")) { StartWindow.switchToOurs(for: model) }
                     .controlSize(.large).keyboardShortcut(.defaultAction)
                 HStack(spacing: 8) {
                     Image(systemName: "keyboard").foregroundStyle(.secondary).accessibilityHidden(true)

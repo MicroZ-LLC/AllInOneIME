@@ -5882,49 +5882,49 @@
         }
       }
     },
-    "AllInOneIME can't type until it's added, and only you can add it. If it isn't listed under English, log out or restart your Mac first. Then switch to it with Ctrl+Space or the 🌐 key." : {
-      "comment" : "加好之前用不了 AllInOneIME 打字，而新的输入法只能由你自己添加。英语下面找不到它的话，先退出登录或重启 Mac 再加。加好以后用 Ctrl+空格 或 🌐 键切换到它。",
+    "AllInOneIME can't type until it's added, and only you can add it. If it isn't listed under English, log out or restart your Mac first." : {
+      "comment" : "加好之前用不了 AllInOneIME 打字，而新的输入法只能由你自己添加。英语下面找不到它的话，先退出登录或重启 Mac 再加。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bis dahin kann AllInOneIME nicht schreiben, und hinzufügen kannst nur du es. Wird es unter Englisch nicht angezeigt, melde dich zuerst ab oder starte den Mac neu. Danach wechselst du mit Ctrl+Leertaste oder der 🌐-Taste dorthin."
+            "value" : "Bis dahin kann AllInOneIME nicht schreiben, und hinzufügen kannst nur du es. Wird es unter Englisch nicht angezeigt, melde dich zuerst ab oder starte den Mac neu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que lo añadas, AllInOneIME no puede escribir, y solo tú puedes añadirlo. Si no aparece en Inglés, cierra la sesión o reinicia el Mac primero. Después cambia a él con Ctrl+Espacio o la tecla 🌐."
+            "value" : "Hasta que lo añadas, AllInOneIME no puede escribir, y solo tú puedes añadirlo. Si no aparece en Inglés, cierra la sesión o reinicia el Mac primero."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
+            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "追加するまで AllInOneIME で入力できません。追加できるのはあなただけです。「英語」に表示されない場合は、先にログアウトするか Mac を再起動してください。その後、Control+スペースまたは 🌐 キーで切り替えます。"
+            "value" : "追加するまで AllInOneIME で入力できません。追加できるのはあなただけです。「英語」に表示されない場合は、先にログアウトするか Mac を再起動してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가하기 전에는 AllInOneIME로 입력할 수 없으며, 추가는 사용자만 할 수 있습니다. 영어 아래에 보이지 않으면 먼저 로그아웃하거나 Mac을 재시동하세요. 그런 다음 Ctrl+Space 또는 🌐 키로 전환하세요."
+            "value" : "추가하기 전에는 AllInOneIME로 입력할 수 없으며, 추가는 사용자만 할 수 있습니다. 영어 아래에 보이지 않으면 먼저 로그아웃하거나 Mac을 재시동하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Até ser adicionado, o AllInOneIME não consegue digitar, e só você pode adicioná-lo. Se não aparecer em Inglês, encerre a sessão ou reinicie o Mac primeiro. Depois, mude para ele com Ctrl+Espaço ou a tecla 🌐."
+            "value" : "Até ser adicionado, o AllInOneIME não consegue digitar, e só você pode adicioná-lo. Se não aparecer em Inglês, encerre a sessão ou reinicie o Mac primeiro."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入之前無法用 AllInOneIME 打字，而新的輸入法只能由你自己加入。英文底下找不到的話，先登出或重新啟動 Mac 再加入。之後用 Ctrl+空白鍵或 🌐 鍵切換到 AllInOneIME。"
+            "value" : "加入之前無法用 AllInOneIME 打字，而新的輸入法只能由你自己加入。英文底下找不到的話，先登出或重新啟動 Mac 再加入。"
           }
         }
       }
@@ -6117,49 +6117,49 @@
         }
       }
     },
-    "AllInOneIME isn't in your input sources yet, so add it once yourself:\nSystem Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add\nThen switch to it with Ctrl+Space." : {
-      "comment" : "AllInOneIME 还不在你的输入法列表里，请自己添加一次：\n系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加\n之后用 Ctrl+空格 切换到 AllInOneIME。",
+    "AllInOneIME isn't in your input sources yet, so add it once yourself:\nSystem Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add\nThen choose it in the Input menu in the menu bar." : {
+      "comment" : "AllInOneIME 还不在你的输入法列表里，请自己添加一次：\n系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加\n之后在菜单栏的输入法菜单里选 AllInOneIME。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ist noch nicht in deinen Eingabequellen, füge es daher einmal selbst hinzu:\nSystemeinstellungen → Tastatur → Texteingabe → Eingabequellen → Bearbeiten … → + (unten links) → Englisch → AllInOneIME → Hinzufügen\nWechsle dann mit Ctrl+Leertaste dorthin."
+            "value" : "AllInOneIME ist noch nicht in deinen Eingabequellen, füge es daher einmal selbst hinzu:\nSystemeinstellungen → Tastatur → Texteingabe → Eingabequellen → Bearbeiten … → + (unten links) → Englisch → AllInOneIME → Hinzufügen\nWähl es dann im Eingabemenü der Menüleiste."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME aún no está en tus fuentes de entrada, así que añádelo tú una vez:\nAjustes del Sistema → Teclado → Entrada de texto → Fuentes de entrada → Editar… → + (abajo a la izquierda) → Inglés → AllInOneIME → Añadir\nLuego cambia a él con Ctrl+Espacio."
+            "value" : "AllInOneIME aún no está en tus fuentes de entrada, así que añádelo tú una vez:\nAjustes del Sistema → Teclado → Entrada de texto → Fuentes de entrada → Editar… → + (abajo a la izquierda) → Inglés → AllInOneIME → Añadir\nLuego elígelo en el menú de entrada de la barra de menús."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ne figure pas encore dans vos méthodes de saisie ; ajoutez-le vous-même une fois :\nRéglages Système → Clavier → Saisie de texte → Méthodes de saisie → Modifier… → + (en bas à gauche) → Anglais → AllInOneIME → Ajouter\nPassez-y ensuite avec Ctrl+Espace."
+            "value" : "AllInOneIME ne figure pas encore dans vos méthodes de saisie ; ajoutez-le vous-même une fois :\nRéglages Système → Clavier → Saisie de texte → Méthodes de saisie → Modifier… → + (en bas à gauche) → Anglais → AllInOneIME → Ajouter\nChoisissez-le ensuite dans le menu Saisie de la barre des menus."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEがまだ入力ソースにないため、一度だけ手動で追加してください：\nシステム設定 → キーボード → テキスト入力 → 入力ソース → 編集… → +（左下）→ 英語 → AllInOneIME → 追加\nその後、Ctrl+スペースで切り替えてください。"
+            "value" : "AllInOneIMEがまだ入力ソースにないため、一度だけ手動で追加してください：\nシステム設定 → キーボード → テキスト入力 → 入力ソース → 編集… → +（左下）→ 英語 → AllInOneIME → 追加\nその後、メニューバーの入力メニューで選んでください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME가 아직 입력 소스에 없으므로 한 번 직접 추가하세요:\n시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 → 편집… → + (왼쪽 하단) → 영어 → AllInOneIME → 추가\n그런 다음 Ctrl+Space로 전환하세요."
+            "value" : "AllInOneIME가 아직 입력 소스에 없으므로 한 번 직접 추가하세요:\n시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 → 편집… → + (왼쪽 하단) → 영어 → AllInOneIME → 추가\n그런 다음 메뉴 막대의 입력 메뉴에서 고르세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O AllInOneIME ainda não está nas suas fontes de entrada; adicione-o manualmente uma vez:\nAjustes do Sistema → Teclado → Entrada de Texto → Fontes de Entrada → Editar… → + (canto inferior esquerdo) → Inglês → AllInOneIME → Adicionar\nDepois, mude para ele com Ctrl+Espaço."
+            "value" : "O AllInOneIME ainda não está nas suas fontes de entrada; adicione-o manualmente uma vez:\nAjustes do Sistema → Teclado → Entrada de Texto → Fontes de Entrada → Editar… → + (canto inferior esquerdo) → Inglês → AllInOneIME → Adicionar\nDepois, escolha-o no menu de entrada da barra de menus."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 還不在你的輸入方式中，請自行加入一次：\n系統設定 → 鍵盤 → 文字輸入 → 輸入方式 → 編輯⋯ → +（左下角）→ 英文 → AllInOneIME → 加入\n之後用 Ctrl+Space 切換到它。"
+            "value" : "AllInOneIME 還不在你的輸入方式中，請自行加入一次：\n系統設定 → 鍵盤 → 文字輸入 → 輸入方式 → 編輯⋯ → +（左下角）→ 英文 → AllInOneIME → 加入\n之後在選單列的輸入法選單裡選它。"
           }
         }
       }
@@ -10453,6 +10453,53 @@
         }
       }
     },
+    "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. After that, Control + Space goes between the two input sources you used last." : {
+      "comment" : "点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。之后按 Control + 空格，会在最近用的两个输入法之间来回切。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick auf „Jetzt wechseln“ oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach wechselt Control + Leertaste zwischen den beiden zuletzt benutzten Eingabequellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Cambiar ahora o elige AllInOneIME en el menú de entrada de la barra de menús. Después, Control + Espacio alterna entre las dos últimas fuentes de entrada que usaste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur Passer maintenant, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, Contrôle + Espace alterne entre les deux dernières méthodes de saisie utilisées."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「今すぐ切り替える」をクリックするか、メニューバーの入力メニューで AllInOneIME を選んでください。その後、Control + Space は最後に使った 2 つの入力ソースを行き来します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 전환을 클릭하거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 그다음부터 Control + Space는 마지막에 쓴 두 입력 소스를 번갈아 전환합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Mudar agora ou escolha AllInOneIME no menu de entrada da barra de menus. Depois, Control + Espaço alterna entre as duas últimas fontes de entrada usadas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「現在切換」，或在選單列的輸入法選單裡選 AllInOneIME。之後按 Control + 空白鍵，會在最近用的兩個輸入方式之間來回切換。"
+          }
+        }
+      }
+    },
     "Click to go on in Terminal" : {
       "comment" : "点这里在终端里继续",
       "localizations" : {
@@ -13158,6 +13205,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : " 明天見"
+          }
+        }
+      }
+    },
+    "demo.translate.languages" : {
+      "comment" : "中 → 英",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DE → EN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZH → EN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ES → EN"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FR → EN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JA → EN"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KO → EN"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PT → EN"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中 → 英"
           }
         }
       }
@@ -16642,6 +16742,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按住 fn 說話，放開就成文字"
+          }
+        }
+      }
+    },
+    "Hold Shift for 2 seconds, and what you type goes in translated" : {
+      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
           }
         }
       }
@@ -24125,6 +24272,53 @@
         }
       }
     },
+    "Once it's added, choose it in the Input menu in the menu bar." : {
+      "comment" : "加好以后，在菜单栏的输入法菜单里选它。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl es danach im Eingabemenü der Menüleiste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando lo hayas añadido, elígelo en el menú de entrada de la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois ajouté, choisissez-le dans le menu Saisie de la barre des menus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加したら、メニューバーの入力メニューで選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가한 다음 메뉴 막대의 입력 메뉴에서 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de adicioná-lo, escolha-o no menu de entrada da barra de menus."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加好以後，在選單列的輸入法選單裡選它。"
+          }
+        }
+      }
+    },
     "Once it's installed, you can try it here." : {
       "comment" : "安装后可以在这里自己打字试。",
       "localizations" : {
@@ -27365,53 +27559,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按一個符號或組合鍵…"
-          }
-        }
-      }
-    },
-    "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. From then on, Control + Space goes back and forth between it and the input source before it." : {
-      "comment" : "点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。以后按 Control + 空格，在它和上一个输入法之间来回切。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klick auf „Jetzt wechseln“ oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach wechselt Control + Leertaste zwischen AllInOneIME und der vorherigen Eingabequelle hin und her."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic en Cambiar ahora o elige AllInOneIME en el menú de entrada de la barra de menús. A partir de entonces, Control + Espacio alterna entre AllInOneIME y la fuente de entrada anterior."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez sur Passer maintenant, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, Contrôle + Espace alterne entre AllInOneIME et la méthode de saisie précédente."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「今すぐ切り替える」をクリックするか、メニューバーの入力メニューで AllInOneIME を選んでください。その後は、Control + Space で直前の入力ソースと行き来できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금 전환을 클릭하거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 그다음부터는 Control + Space로 바로 전 입력 소스와 번갈아 전환합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique em Mudar agora ou escolha AllInOneIME no menu de entrada da barra de menus. Depois disso, Control + Espaço alterna entre ele e a fonte de entrada anterior."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點「現在切換」，或在選單列的輸入法選單裡選 AllInOneIME。以後按 Control + 空白鍵，在它和上一個輸入方式之間來回切換。"
           }
         }
       }
@@ -41848,106 +41995,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智譜 GLM"
-          }
-        }
-      }
-    },
-    "demo.translate.languages" : {
-      "comment" : "中 → 英",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DE → EN"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZH → EN"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ES → EN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FR → EN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JA → EN"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KO → EN"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PT → EN"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中 → 英"
-          }
-        }
-      }
-    },
-    "Hold Shift for 2 seconds, and what you type goes in translated" : {
-      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
           }
         }
       }

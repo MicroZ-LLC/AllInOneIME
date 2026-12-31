@@ -27,7 +27,7 @@ Without `@`, it stays out of the way: English letters are typed as usual. Ordina
 :::
 
 :::note[It is not in the input menu?]
-Open **System Settings → Keyboard → Text Input → Input Sources → Edit…**, click **+**, choose **English**, then **AllInOneIME**. Switch to it with `⌃Space`.
+Open **System Settings → Keyboard → Text Input → Input Sources → Edit…**, click **+**, choose **English**, then **AllInOneIME**. Then choose it in the input menu. If `⌃Space` only goes between two other input sources, choose AllInOneIME in the input menu once: `⌃Space` goes between the two you used last.
 :::
 
 ## Next

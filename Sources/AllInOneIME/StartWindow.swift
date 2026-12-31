@@ -207,7 +207,7 @@ enum StartWindow {
         })
         observers.append(DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.inputSourcesChanged(added: sourceAdded(), switchTo: comeBackSwitched) }
+            MainActor.assumeIsolated { model.inputSourcesChanged(added: sourceAdded(), switchTo: { comeBackSwitched(model) }) }
         })
         signIn = settings.$account.receive(on: RunLoop.main).sink { account in
             if account != nil { MainActor.assumeIsolated { model.signedIn() } }
@@ -236,19 +236,19 @@ enum StartWindow {
         if let window { bringToFront(window) }
     }
 
-    private static func comeBackSwitched() {
+    private static func comeBackSwitched(_ model: StartModel) {
         comeBack()
-        switchToOurs()
+        switchToOurs(for: model)
     }
 
-    static func switchToOurs(tries: Int = 5) {
-        guard InputSourceRegistrar.currentSourceID() != InputSourceRegistrar.sourceID else { return }
+    static func switchToOurs(for model: StartModel, tries: Int = 5) {
+        guard model.step == 1, InputSourceRegistrar.currentSourceID() != InputSourceRegistrar.sourceID else { return }
         let selected = InputSourceRegistrar.select()
         log.notice("start: switching to our input source (\(selected ? "asked" : "refused", privacy: .public))")
         guard tries > 1 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             guard window != nil else { return }
-            switchToOurs(tries: tries - 1)
+            switchToOurs(for: model, tries: tries - 1)
         }
     }
 
