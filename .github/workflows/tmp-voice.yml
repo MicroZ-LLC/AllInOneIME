@@ -23,4 +23,8 @@ jobs:
       - if: always()
         run: make ratchet strings-check no-comments release-parts-check
       - if: always()
-        run: swift test --filter 'SpeechHelperTests|AuditCVoiceAudioQueueTests|VoiceKeyEventsTests|PublishedPackDepsAcceptanceTests'
+        timeout-minutes: 25
+        run: swift test --filter 'VoiceLineTests|SpeechHelperTests|PublishedPackDepsAcceptanceTests'
+      - if: always()
+        timeout-minutes: 4
+        run: swift test --skip-build --filter 'AuditCVoiceAudioQueueTests|VoiceKeyEventsTests'

@@ -9,6 +9,7 @@ final class VoiceModeController: ObservableObject {
     private static let closedKey = "voiceModeClosed"
 
     @Published private(set) var mode = VoiceMode()
+    @Published var isPointedAt = false
     private var dictation: AnyObject?
     private var clock: Timer?
     private var panel: VoiceModePanel?
@@ -55,7 +56,7 @@ final class VoiceModeController: ObservableObject {
     private func hide() {
         guard let panel else { return }
         perform(mode.discard())
-        mode = VoiceMode()
+        (mode, isPointedAt) = (VoiceMode(), false)
         clock?.invalidate()
         clock = nil
         panel.orderOut(nil)

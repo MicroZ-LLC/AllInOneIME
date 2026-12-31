@@ -1,28 +1,29 @@
 import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
+import Combine
 import SwiftUI
 
 final class VoiceModePanel: NSPanel {
     static let placeKey = "voiceModePlace"
     private static let gap: CGFloat = 12
-    private let host: FirstClickHost
+    private let content: VoiceModeContent
     private var place: CGPoint?
-    private var isPlacing = false
     private var screens: NSObjectProtocol?
 
     init(controller: VoiceModeController) {
-        host = FirstClickHost(rootView: VoiceModeView(controller: controller))
+        content = VoiceModeContent(controller: controller)
         super.init(contentRect: NSRect(x: 0, y: 0, width: 60, height: 40), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
         (isOpaque, backgroundColor, hasShadow) = (false, .clear, true)
         (hidesOnDeactivate, isFloatingPanel, becomesKeyOnlyIfNeeded, isReleasedWhenClosed) = (false, true, true, false)
         level = .statusBar
         collectionBehavior = CandidatePanel.behavior
-        isMovableByWindowBackground = true
-        contentView = CandidatePanel.glass(around: host)
+        contentView = CandidatePanel.glass(around: content)
         place = (UserDefaults.standard.array(forKey: Self.placeKey) as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
-        host.resized = { [weak self] in self?.settle() }
+        content.resized = { [weak self] in self?.settle() }
+        content.button.dragged = { [weak self] in self?.move(by: $0) }
+        content.button.dropped = { [weak self] in self?.keepPlace() }
         screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
                                                          queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settle() }
@@ -36,36 +37,131 @@ final class VoiceModePanel: NSPanel {
     deinit { if let screens { NotificationCenter.default.removeObserver(screens) } }
 
     private func settle() {
-        let size = host.fittingSize
+        let size = content.wantedSize
         let bottom = place ?? NSScreen.main.map { CGPoint(x: $0.visibleFrame.midX, y: $0.visibleFrame.minY + Self.gap) } ?? .zero
         let screen = NSScreen.screens.first { $0.frame.contains(bottom) } ?? NSScreen.main
         guard let area = screen?.visibleFrame, size.width > 0 else { return }
         let x = min(max(bottom.x - size.width / 2, area.minX), max(area.maxX - size.width, area.minX))
         let y = min(max(bottom.y, area.minY), max(area.maxY - size.height, area.minY))
-        isPlacing = true
         setFrame(NSRect(origin: CGPoint(x: x, y: y), size: size), display: true)
-        isPlacing = false
     }
 
-    override func mouseUp(with event: NSEvent) {
-        super.mouseUp(with: event)
-        keepPlace()
-    }
-
-    override func performDrag(with event: NSEvent) {
-        super.performDrag(with: event)
-        keepPlace()
+    private func move(by distance: CGVector) {
+        setFrameOrigin(CGPoint(x: frame.minX + distance.dx, y: frame.minY + distance.dy))
+        place = CGPoint(x: frame.midX, y: frame.minY)
     }
 
     private func keepPlace() {
-        let moved = CGPoint(x: frame.midX, y: frame.minY)
-        guard !isPlacing, moved != place else { return }
-        place = moved
-        UserDefaults.standard.set([moved.x, moved.y], forKey: Self.placeKey)
+        guard let place else { return }
+        UserDefaults.standard.set([place.x, place.y], forKey: Self.placeKey)
+        settle()
     }
 }
 
-final class FirstClickHost: NSHostingView<VoiceModeView> {
+final class VoiceModeContent: NSView {
+    let button: VoiceModeButton
+    var resized: () -> Void = {}
+    private let extras: VoiceModeExtrasHost
+    private let controller: VoiceModeController
+    private var follows: AnyCancellable?
+
+    init(controller: VoiceModeController) {
+        self.controller = controller
+        button = VoiceModeButton(pressed: { controller.press() })
+        extras = VoiceModeExtrasHost(rootView: VoiceModeExtras(controller: controller))
+        super.init(frame: .zero)
+        [button, extras].forEach(addSubview)
+        button.line.widthChanged = { [weak self] _ in self?.resized() }
+        extras.resized = { [weak self] in self?.resized() }
+        follows = controller.$mode.sink { [weak self] in self?.button.show($0) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    var wantedSize: NSSize { NSSize(width: button.line.wantedWidth + extras.fittingSize.width, height: button.line.intrinsicContentSize.height) }
+
+    override func layout() {
+        super.layout()
+        let extra = min(extras.fittingSize.width, bounds.width)
+        button.frame = NSRect(x: 0, y: 0, width: bounds.width - extra, height: bounds.height)
+        extras.frame = NSRect(x: bounds.width - extra, y: 0, width: extra, height: bounds.height)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        needsLayout = true
+    }
+
+    override func mouseEntered(with event: NSEvent) { controller.isPointedAt = true }
+
+    override func mouseExited(with event: NSEvent) { controller.isPointedAt = false }
+}
+
+final class VoiceModeButton: NSView {
+    let line = VoiceLineView(frame: .zero)
+    var dragged: (CGVector) -> Void = { _ in }
+    var dropped: () -> Void = {}
+    private static let slack = 3.0
+    private let pressed: () -> Void
+    private var grabbed: CGPoint?
+    private var isDragging = false
+
+    init(pressed: @escaping () -> Void) {
+        self.pressed = pressed
+        super.init(frame: .zero)
+        line.autoresizingMask = [.width, .height]
+        line.level = { VoiceLevel.current }
+        addSubview(line)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ mode: VoiceMode) {
+        line.look = VoiceLook(stage: Self.stage(mode.phase), text: mode.text)
+        setAccessibilityLabel(mode.phase == .listening ? tr("说完了", "Done talking") : tr("开始说话", "Start talking"))
+        setAccessibilityValue(mode.text)
+    }
+
+    private static func stage(_ phase: VoiceMode.Phase) -> VoiceLook.Stage {
+        switch phase {
+        case .ready, .failed: .idle
+        case .listening: .hearing
+        case .finishing: .settling
+        case .placed: .placed
+        case .kept: .kept
+        }
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func accessibilityPerformPress() -> Bool {
+        pressed()
+        return true
+    }
+
+    override func mouseDown(with event: NSEvent) { (grabbed, isDragging) = (NSEvent.mouseLocation, false) }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let from = grabbed else { return }
+        let here = NSEvent.mouseLocation, distance = CGVector(dx: here.x - from.x, dy: here.y - from.y)
+        guard isDragging || hypot(distance.dx, distance.dy) > Self.slack else { return }
+        (grabbed, isDragging) = (here, true)
+        dragged(distance)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard grabbed != nil else { return }
+        grabbed = nil
+        if isDragging { dropped() } else { pressed() }
+    }
+}
+
+final class VoiceModeExtrasHost: NSHostingView<VoiceModeExtras> {
     var resized: () -> Void = {}
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -76,53 +172,38 @@ final class FirstClickHost: NSHostingView<VoiceModeView> {
     }
 }
 
-struct VoiceModeView: View {
+struct VoiceModeExtras: View {
     @ObservedObject var controller: VoiceModeController
-    @State private var hovering = false
 
     private var mode: VoiceMode { controller.mode }
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(action: controller.press) { mark }
-                .accessibilityLabel(mode.phase == .listening ? tr("说完了", "Done talking") : tr("开始说话", "Start talking"))
-            if let line {
-                Text(line).lineLimit(1).truncationMode(.head).frame(maxWidth: 360).fixedSize(horizontal: line.count < 24, vertical: true)
+            if case let .failed(message) = mode.phase {
+                Text(message).lineLimit(2).frame(maxWidth: 320).fixedSize(horizontal: message.count < 24, vertical: true)
             }
             buttons
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .frame(height: 36)
-        .onHover { hovering = $0 }
+        .padding(.trailing, isShown ? 14 : 0)
+        .frame(height: isShown ? 40 : 0)
     }
 
-    private var line: String? {
+    private var isShown: Bool {
         switch mode.phase {
-        case .ready: return nil
-        case let .failed(message): return message
-        case .listening where mode.text.isEmpty: return tr("正在听…", "Listening…")
-        case .listening, .finishing, .placed, .kept: return mode.text.isEmpty ? nil : mode.text
-        }
-    }
-
-    @ViewBuilder private var mark: some View {
-        switch mode.phase {
-        case .listening: Image(systemName: "stop.circle.fill").foregroundStyle(.red)
-        case .finishing: ProgressView().controlSize(.small)
-        case .placed: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .ready, .kept, .failed: Image(systemName: "mic.circle.fill").foregroundStyle(.secondary)
+        case .kept, .failed: true
+        case .ready, .listening, .finishing, .placed: controller.isPointedAt
         }
     }
 
     @ViewBuilder private var buttons: some View {
         switch mode.phase {
         case .ready:
-            if hovering { cross(tr("关闭语音模式", "Close Voice Mode")) { controller.setOpen(false) } }
+            if controller.isPointedAt { cross(tr("关闭语音模式", "Close Voice Mode")) { controller.setOpen(false) } }
         case .listening, .finishing:
-            cross(tr("不要这段", "Discard this")) { controller.discard() }
+            if controller.isPointedAt { cross(tr("不要这段", "Discard this")) { controller.discard() } }
         case .placed:
-            Button(tr("复制", "Copy")) { controller.copy() }
+            if controller.isPointedAt { Button(tr("复制", "Copy")) { controller.copy() } }
         case .kept, .failed:
             if !mode.text.isEmpty {
                 if mode.phase == .kept { Button(tr("放进输入框", "Put in Field")) { controller.putKept() } }
