@@ -6,13 +6,15 @@ import InputMethodKit
 @MainActor
 final class VoiceModeController: ObservableObject {
     static let shared = VoiceModeController()
-    private static let closedKey = "voiceModeClosed"
+    static let closedKey = "voiceModeClosed"
 
     @Published private(set) var mode = VoiceMode()
     @Published var isPointedAt = false
+    var clip: (url: URL, speed: Double)?
+    var standIn: (@MainActor (_ id: Int, _ hears: @escaping ModelDictation.Text, _ ends: @escaping ModelDictation.Finish) -> AnyObject)?
     private var dictation: AnyObject?
     private var clock: Timer?
-    private var panel: VoiceModePanel?
+    private(set) var panel: VoiceModePanel?
     private var observer: NSObjectProtocol?
     private var awayObservers: [NSObjectProtocol] = []
 
@@ -143,13 +145,13 @@ extension VoiceModeController {
         }
         let config = LiveConfig.current
         let language = AllInOneIMEInputController.activeController?.composer.inputLanguage ?? config.defaultInput
-        if let obstacle = obstacle(language) { return mode.failed(obstacle, id: id, now: now) }
-        let session = Dictation.session(
-            id: id, language: language, settings: config, jargon: { LiveJargon.entries(for: $0) },
-            onText: { [weak self] text in self?.hears(text, id: id) },
-            onFinish: { [weak self] result in self?.finished(result, id: id, language: language) })
+        if clip == nil, standIn == nil, let obstacle = obstacle(language) { return mode.failed(obstacle, id: id, now: now) }
+        let hears: ModelDictation.Text = { [weak self] in self?.hears($0, id: id) }
+        let ends: ModelDictation.Finish = { [weak self] in self?.finished($0, id: id, language: language) }
+        let session = (standIn?(id, hears, ends) as? any Dictating) ?? Dictation.session(
+            id: id, language: language, settings: config, jargon: { LiveJargon.entries(for: $0) }, onText: hears, onFinish: ends)
         dictation = session
-        session.start(source: .microphone)
+        session.start(source: clip.map { .file($0.url, speed: $0.speed) } ?? .microphone)
     }
 
     private func hears(_ text: String, id: Int) { mode.hears(text, id: id, now: now) }

@@ -14,7 +14,7 @@ let usage = """
       --settings        run as the input method and open the settings window
       --start           …and open the start once (a fresh install), else the settings window
       --selftest [DIR] [--rime-data DATA] [--typing-lag-only | --autocomplete-only | --settings-only |
-                 --suggestions-only | --clipboard-only | --ai-commands-only]
+                 --suggestions-only | --clipboard-only | --ai-commands-only | --voice-mode-only]
                         drive the input controller (real Rime engine on DATA, else the installed
                         Chinese pack; live Bedrock call) with a fake text field; writes panel snapshots
                         to DIR (default /tmp/allinoneime-selftest); --typing-lag-only runs just the
@@ -24,7 +24,8 @@ let usage = """
                         --suggestions-only just suggestions' (a stand-in for api.github.com, the
                         Electron harness where ALLINONEIME_ELECTRON_HARNESS names it; no AI requests);
                         --clipboard-only just clipboard history's (a history of its own, never the
-                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images.
+                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images;
+                        --voice-mode-only voice mode, on recordings, never the microphone.
                         The GitHub plugin and a coding pack: from ALLINONEIME_CORE_DIR, else the core's
                         checkout in ALLINONEIME_SOURCE_ROOT or this build's checkout; skipped only when
                         neither is set and that checkout isn't here (a named folder without them fails).
@@ -365,7 +366,8 @@ case "--selftest":
     _ = NSApplication.shared
     MainActor.assumeIsolated { SessionServices.wireUI() }
     exit(MainActor.assumeIsolated {
-        SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
+        SelfTest.voiceModeOnly = arguments.contains("--voice-mode-only")
+        return SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
                      autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
                      suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"), aiCommandsOnly: arguments.contains("--ai-commands-only"))
     })

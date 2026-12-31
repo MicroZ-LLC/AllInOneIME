@@ -1,0 +1,124 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import AppKit
+
+@available(macOS 26.0, *)
+@MainActor
+private final class StandInDictation: @preconcurrency Dictating {
+    let id: Int
+    private let hears: ModelDictation.Text
+    private let ends: ModelDictation.Finish
+
+    init(id: Int, hears: @escaping ModelDictation.Text, ends: @escaping ModelDictation.Finish) {
+        (self.id, self.hears, self.ends) = (id, hears, ends)
+    }
+
+    func start(source: DictationSource) { hears("明天下午") }
+
+    func stop() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [ends] in ends(.success("明天下午三点开会。")) }
+    }
+
+    func cancel() {}
+}
+
+extension SelfTest {
+    static var voiceModeOnly = false
+
+    static func voiceMode(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL, userConfig: Data?) -> Int32 {
+        section("voice mode: on a recording or a stand-in, never the microphone")
+        guard #available(macOS 26.0, *), VoiceInput.isSupported else {
+            skip("voice mode", "SpeechAnalyzer not available on this macOS")
+            return summary()
+        }
+        let mode = VoiceModeController.shared, closed = UserDefaults.standard.object(forKey: VoiceModeController.closedKey)
+        defer { UserDefaults.standard.set(closed, forKey: VoiceModeController.closedKey) }
+        UserDefaults.standard.removeObject(forKey: VoiceModeController.closedKey)
+        CandidatePanel.shared.alphaValue = 0
+        controller.ensureEngine()
+        client.bundleIDOverride = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        controller.activateServer(client)
+        mode.start()
+        check(mode.panel == nil && !hasVoiceModeItem(controller), "with the trial off there is no bar and no menu item")
+        tryVoiceMode(true)
+        check(mode.panel?.isVisible == true && hasVoiceModeItem(controller), "turning the trial on shows the bar and its menu item")
+        picture("1-idle", in: directory)
+        useRecording(mode, in: directory)
+        testPlacing(mode, client, in: directory)
+        testKeeping(mode, controller, client, in: directory)
+        tryVoiceMode(false)
+        check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
+        controller.deactivateServer(client)
+        check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
+        return summary()
+    }
+
+    @available(macOS 26.0, *)
+    private static func useRecording(_ mode: VoiceModeController, in directory: URL) {
+        let recording = directory.appendingPathComponent("voice-mode.wav")
+        if SpeechHelper.isBuiltIn, SpeechModel().isInstalled, FileManager.default.fileExists(atPath: recording.path) {
+            print("  the speech model hears \(recording.path)")
+            mode.clip = (recording, speed: 1)
+        } else {
+            print("  a stand-in for the recognizer (no speech model here, or no \(recording.path))")
+            mode.standIn = { StandInDictation(id: $0, hears: $1, ends: $2) }
+        }
+    }
+
+    private static func testPlacing(_ mode: VoiceModeController, _ client: FakeTextClient, in directory: URL) {
+        let before = client.inserted.count
+        record(mode, "2-hearing", in: directory)
+        let stopped = Date()
+        mode.press()
+        check(pump(timeout: 25) { mode.mode.phase == .placed }, String(format: "placed %.2f s after the click that stops", Date().timeIntervalSince(stopped)))
+        check(client.inserted.count == before + 1 && client.inserted.last?.isEmpty == false, "it went into the field once: \(client.inserted.last ?? "-")")
+        picture("3-placed", in: directory)
+    }
+
+    private static func testKeeping(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
+        let before = client.inserted.count
+        record(mode, nil, in: directory)
+        mode.press()
+        controller.activateServer(client)
+        check(pump(timeout: 25) { mode.mode.phase == .kept }, "another field before the text is ready: it is kept (\(mode.mode.phase))")
+        check(client.inserted.count == before && !mode.mode.text.isEmpty, "and nothing is typed: \(mode.mode.text)")
+        _ = pump(timeout: 0.6) { false }
+        picture("4-kept", in: directory)
+        mode.putKept()
+        check(client.inserted.count == before + 1 && mode.mode.phase == .placed, "Put in Field puts it there")
+        controller.deactivateServer(client)
+        record(mode, nil, in: directory)
+        mode.press()
+        check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before + 1, "without a field it is kept too")
+        mode.discard()
+        check(mode.mode.phase == .ready && mode.mode.text.isEmpty, "× forgets it")
+    }
+
+    private static func record(_ mode: VoiceModeController, _ name: String?, in directory: URL) {
+        mode.press()
+        check(mode.mode.phase == .listening, "a click starts listening (\(mode.mode.phase))")
+        check(pump(timeout: 20) { !mode.mode.text.isEmpty }, "words appear while talking: \(mode.mode.text)")
+        _ = pump(timeout: 1) { false }
+        if let name { picture(name, in: directory) }
+    }
+
+    private static func tryVoiceMode(_ on: Bool) {
+        guard let url = Config.selfTestURL, var config = try? Config.load(from: url) else { return check(false, "the self-test's config") }
+        config.trials = on ? [.voiceMode, .voiceModel] : []
+        check((try? config.write(to: url)) != nil, "the trial is \(on ? "on" : "off")")
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        _ = pump(timeout: 0.6) { false }
+    }
+
+    private static func hasVoiceModeItem(_ controller: AllInOneIMEInputController) -> Bool {
+        controller.menu()?.items.contains { $0.action == #selector(AllInOneIMEInputController.toggleVoiceMode(_:)) } == true
+    }
+
+    private static func picture(_ name: String, in directory: URL) {
+        guard let panel = VoiceModeController.shared.panel, let view = panel.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return check(false, "a picture of the bar") }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let url = directory.appendingPathComponent("voice-mode-\(name).png")
+        check((try? rep.representation(using: .png, properties: [:])?.write(to: url)) != nil, "\(name): \(Int(panel.frame.width))×\(Int(panel.frame.height)) at \(panel.frame.origin)")
+    }
+}
