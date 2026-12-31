@@ -1,0 +1,45 @@
+name: tmp-slim
+on:
+  push:
+    branches: [claude/project-thread-d71amv]
+permissions:
+  contents: read
+jobs:
+  slim:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
+      ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+      AWS_CONFIG_FILE: /nonexistent/aws-config
+      AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Resolve
+        run: swift package resolve --force-resolved-versions
+      - name: Pack 1.2.0 from the languages branch
+        run: |
+          git clone -q https://github.com/MicroZ-LLC/AllInOneIME-languages.git "$RUNNER_TEMP/languages"
+          cd "$RUNNER_TEMP/languages" && git checkout -q e9a490c33275d2489224f00b9daf6770ac8841df && make packs && find build -name 'zh-pinyin-1.2.0*' -exec ls -l {} +
+      - name: Pin it here
+        run: |
+          f=$(find "$RUNNER_TEMP/languages/build" -name 'zh-pinyin-1.2.0.tar.xz' | head -1)
+          mkdir -p ThirdParty && cp "$f" ThirdParty/
+          sha=$(shasum -a 256 "$f" | cut -d' ' -f1)
+          sed -i '' -e 's/^PACK_VERSION := .*/PACK_VERSION := 1.2.0/' -e "s/^PACK_SHA256  := .*/PACK_SHA256  := $sha/" Makefile
+          make deps
+      - name: Build everything
+        run: swift build --build-tests
+      - name: Rime tests
+        run: ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)" ALLINONEIME_REQUIRE_RIME_DATA=1 swift test --skip-build --filter AllInOneIMERimeTests
+      - name: Mac tests of what changed
+        if: ${{ !cancelled() }}
+        run: ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)" ALLINONEIME_REQUIRE_RIME_DATA=1 swift test --skip-build --filter 'WubiRepository|DiskImage|PublishedPack|BundleLicense|BundleAudit|LanguagePack|Zhuyin|InputSourceGroup'
+      - name: Release scripts
+        if: ${{ !cancelled() }}
+        run: make release-parts-check strings-check
+      - name: The app's size
+        if: ${{ !cancelled() }}
+        run: make app && du -sk build/AllInOneIME.app && ls build/AllInOneIME.app/Contents/SharedSupport && ditto -c -k --keepParent build/AllInOneIME.app a.zip && ls -l a.zip
