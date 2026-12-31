@@ -1,0 +1,49 @@
+# Temporary: this branch's build, while the Mac mini is short of disk. Removed before any pull request.
+name: Voice trial build
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: voice-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make app SIGN_IDENTITY=
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet strings-check no-comments release-parts-check
+      - run: ditto -c -k --keepParent build/AllInOneIME.app build/app.zip
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: build/app.zip
+          retention-days: 3
+      - if: always()
+        run: swift build --build-tests 2>&1 | grep -E 'error|Compiling|Build' | tail -5
+      - if: always()
+        run: |
+          failed=0
+          for suite in VoiceLine PanelLight VoiceKeyEventsTests AuditCVoiceAudioQueueTests SpeechHelperTests; do
+            echo "SUITE $suite"
+            swift test --skip-build --filter "$suite" > "$suite.log" 2>&1 & run=$!
+            for second in $(seq 180); do kill -0 $run 2>/dev/null || break; sleep 1; done
+            if kill -0 $run 2>/dev/null; then
+              echo "HUNG $suite"; ps -axo pid,ppid,etime,command | grep -vE '/System/|/usr/libexec|/usr/sbin' | cut -c1-220 | tail -40
+              kill -9 $run; pkill -9 xctest; pkill -9 swiftpm-testing; failed=1
+            else
+              wait $run || failed=1
+            fi
+            grep -E 'Test |Suite |error|Another' "$suite.log" | tail -40
+          done
+          exit $failed

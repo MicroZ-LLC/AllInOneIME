@@ -32,7 +32,8 @@ struct VoiceLineTests {
 
     @Test func longWordsKeepTheirEndInSight() {
         let long = line(VoiceLook(stage: .hearing), text: 900, heard: 1, seconds: 2)
-        #expect(long.width == VoiceLine.widest && long.caretX < long.width && long.textX < 0)
+        #expect(long.width == VoiceLine.widest && long.caretX == long.width - VoiceLine.hearingTail && long.textX < 0)
+        #expect(line(VoiceLook(stage: .settling), text: 900, seconds: 1, from: long).caretX == VoiceLine.widest - VoiceLine.tail)
     }
 
     @Test func placedWordsShowThenFoldAway() {
@@ -47,6 +48,17 @@ struct VoiceLineTests {
         for text in [0.0, 20, 60, 165, 300] {
             let settled = line(VoiceLook(stage: stage), text: text, seconds: 0.75)
             #expect(settled.textX >= VoiceLine.inset, "\(text) pt")
+        }
+    }
+
+    @Test func wordsThatFitStayInPlaceWhileItOpensAndCloses() {
+        var line = VoiceLine()
+        let steps = [(VoiceLook(stage: .hearing), 0.0), (VoiceLook(stage: .hearing), 60), (VoiceLook(stage: .hearing), 180), (VoiceLook(stage: .settling), 180)]
+        for (look, text) in steps {
+            for frame in 0..<40 {
+                line.advance(look, textWidth: text, heard: 0.5, age: Double(frame) / 60, by: 1.0 / 60, jumps: false)
+                #expect(abs(line.textX - VoiceLine.inset) < 0.001, "\(look.stage) \(text) pt, frame \(frame)")
+            }
         }
     }
 
@@ -70,7 +82,7 @@ struct VoiceLineViewTests {
         #expect(view.hitTest(NSPoint(x: 200, y: 20)) == nil)
     }
 
-    @Test func theCaretIsRedOnlyWhileListening() throws {
+    @Test func theCaretIsBlueOnlyWhileListening() throws {
         let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
         func ink(_ stage: VoiceLook.Stage) throws -> [CGFloat] {
             view.look = VoiceLook(stage: stage, text: "好")
@@ -78,9 +90,9 @@ struct VoiceLineViewTests {
             let color = try #require(view.caret.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
             return [color.redComponent, color.greenComponent, color.blueComponent]
         }
-        let red = try ink(.hearing), idle = try ink(.idle), settling = try ink(.settling), placed = try ink(.placed)
-        #expect(red[0] > 0.8 && red[1] < 0.5 && red[2] < 0.5)
-        #expect(idle == settling && idle != red && placed[1] > placed[0])
+        let blue = try ink(.hearing), idle = try ink(.idle), settling = try ink(.settling), placed = try ink(.placed)
+        #expect(blue[2] > blue[1] && blue[1] > blue[0] + 0.2)
+        #expect(idle == settling && idle != blue && placed[1] > placed[0])
     }
 
     @Test func theLevelIsAskedForOnlyWhileListening() {
@@ -110,7 +122,7 @@ struct VoiceLineViewTests {
         if seesThrough { #expect(abs(view.hearingLight.frame.minX + 16 - (200 - view.line.width / 2 + view.line.caretX)) < 0.01) }
     }
 
-    @Test func theLightIsRedOnlyWhileListening() {
+    @Test func theLightIsBlueOnlyWhileListening() {
         let view = VoiceLineView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
         view.display = { VoiceDisplay(seesThrough: true, moves: false) }
         for stage in [VoiceLook.Stage.hearing, .idle, .settling, .placed, .kept] {
@@ -119,8 +131,8 @@ struct VoiceLineViewTests {
             #expect(view.hearingLight.isHidden == (stage != .hearing) && view.light.isHidden == (stage == .hearing))
         }
         for dark in [true, false] {
-            let red = PanelLight.Ground.hearing(dark: dark)
-            for color in [red.near, red.far] { #expect(color.red > color.green + 0.3 && color.red > color.blue + 0.3) }
+            let blue = PanelLight.Ground.hearing(dark: dark)
+            for color in [blue.near, blue.far] { #expect(color.blue > color.green && color.green > color.red + 0.15) }
         }
     }
 

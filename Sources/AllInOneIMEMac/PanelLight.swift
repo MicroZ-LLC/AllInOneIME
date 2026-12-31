@@ -15,8 +15,8 @@ public enum PanelLight {
             case .dark, .darkPage: RGB(hex: 0xDED8FF)
             case .light: RGB(hex: 0x8072EE)
             case .lightPage: RGB(hex: 0xA79EF6)
-            case .darkHearing: RGB(hex: 0xFF8479)
-            case .lightHearing: RGB(hex: 0xF0564C)
+            case .darkHearing: RGB(hex: 0xBEE6FF)
+            case .lightHearing: RGB(hex: 0x0E9EFC)
             }
         }
 
@@ -26,8 +26,8 @@ public enum PanelLight {
             case .light: RGB(hex: 0x8072EE)
             case .darkPage: RGB(hex: 0x7A70D0)
             case .lightPage: RGB(hex: 0xA79EF6)
-            case .darkHearing: RGB(hex: 0xE0443B)
-            case .lightHearing: RGB(hex: 0xF0564C)
+            case .darkHearing: RGB(hex: 0x2298FC)
+            case .lightHearing: RGB(hex: 0x0E9EFC)
             }
         }
 
@@ -37,8 +37,7 @@ public enum PanelLight {
 
         public func share(at x: Double) -> Double {
             switch self {
-            case .dark: 1
-            case .darkHearing: 0.9
+            case .dark, .darkHearing: 1
             case .light, .lightHearing: 0.62
             case .darkPage: Self.start(x) * (1 - 0.45 * Self.eased(x, from: 4, over: 16))
             case .lightPage: Self.start(x) * (1 - 0.2 * Self.eased(x, from: 6, over: 10))
@@ -57,13 +56,14 @@ public enum PanelLight {
             case .light: RGB(hex: 0x5A4BD0)
             case .darkPage: RGB(hex: 0xDDD8FF)
             case .lightPage: RGB(hex: 0x8A7EEE)
-            case .darkHearing: RGB(hex: 0xFFE3E0)
-            case .lightHearing: RGB(hex: 0xD02B22)
+            case .darkHearing: RGB(hex: 0xFFFFFF)
+            case .lightHearing: RGB(hex: 0x0868CC)
             }
         }
     }
 
     public static func caret(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x5548C4) }
+    public static func hearingCaret(dark: Bool) -> RGB { RGB(hex: dark ? 0x8ACCFF : 0x0078D8) }
 
     public static let suggestion = RGB(hex: 0x867FD4)
     public static let suggestionEnd = 0.65

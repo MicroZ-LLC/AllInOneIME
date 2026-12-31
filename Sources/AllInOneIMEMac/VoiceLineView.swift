@@ -106,7 +106,7 @@ public final class VoiceLineView: NSView {
         let left = bounds.midX - line.width / 2, middle = bounds.midY, isHearing = look.stage == .hearing
         words.frame = NSRect(x: left, y: middle - VoiceLine.height / 2, width: line.width, height: VoiceLine.height)
         words.show(from: line.textX, to: line.caretX - 2)
-        let wide = isHearing ? 3.0 : 2.0, tall = Self.caretHeight + 3 * line.loudness, x = left + line.caretX
+        let wide = isHearing ? 3.0 : 2.0, tall = Self.caretHeight + 5 * line.loudness, x = left + line.caretX
         caretSpot.frame = NSRect(x: x - wide / 2, y: middle - tall / 2, width: wide, height: tall)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -137,15 +137,14 @@ public final class VoiceLineView: NSView {
     private var ground: PanelLight.Ground { isDark ? .dark : .light }
 
     private var caretInk: CGColor {
-        var ink = PanelLight.caret(dark: isDark).cgColor()
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            switch look.stage {
-            case .hearing: ink = NSColor.systemRed.cgColor
-            case .placed: ink = NSColor.systemGreen.cgColor
-            case .idle, .settling, .kept: break
-            }
+        switch look.stage {
+        case .idle, .settling, .kept: return PanelLight.caret(dark: isDark).cgColor()
+        case .hearing: return PanelLight.hearingCaret(dark: isDark).cgColor()
+        case .placed:
+            var ink = NSColor.systemGreen.cgColor
+            effectiveAppearance.performAsCurrentDrawingAppearance { ink = NSColor.systemGreen.cgColor }
+            return ink
         }
-        return ink
     }
 }
 
