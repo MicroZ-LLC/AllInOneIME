@@ -54,6 +54,19 @@ struct SpeechHelperTests {
         #expect(abs(samples - 32_000) < 800)
     }
 
+    @Test func withTheTrialOffNothingIsEvenLookedFor() {
+        var looked = 0
+        let ready = { () -> Bool in
+            looked += 1
+            return true
+        }
+        var settings = Config()
+        #expect(Language.allCases.allSatisfy { !ModelDictation.isChosen($0, settings, isReady: ready) } && looked == 0)
+        settings.setTrial(.voiceModel, on: true)
+        #expect(ModelDictation.isChosen(.chinese, settings, isReady: ready) && looked == 1)
+        #expect(!ModelDictation.isChosen(.chinese, settings, isReady: { false }))
+    }
+
     private static func write(seconds: Double, to url: URL) throws {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
         let count = AVAudioFrameCount(seconds * 48_000)
