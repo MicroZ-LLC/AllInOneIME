@@ -46,6 +46,7 @@ jobs:
                       for (row, (look, frames, level)) in looks.enumerated() {
                           let view = VoiceLineView(frame: NSRect(x: 10, y: 385 - CGFloat(row) * 54, width: 440, height: 40))
                           views.append(view)
+                          view.display = { VoiceDisplay(seesThrough: true, moves: true) }
                           view.level = { level }
                           view.look = look
                           for _ in 0..<frames { view.advance(by: 1.0 / 60, moves: true) }
