@@ -60,7 +60,7 @@ struct SpeechModelRow: View {
                     Text(String(format: "%.0f%%", progress * 100)).foregroundStyle(.secondary).monospacedDigit()
                 }
             } else if download.isInstalled {
-                Button(tr("删除", "Delete")) { download.remove() }
+                Button(tr("移除", "Remove")) { download.remove() }
             } else {
                 Button(tr("下载（只需一次）", "Download (once)")) { download.start() }
             }
