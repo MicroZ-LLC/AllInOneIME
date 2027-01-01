@@ -104,7 +104,7 @@ struct ControllerOffMainTests {
         #expect(report["finishing"] == "true" && report["typed"] == "hello there", "\(report)")
     }
 
-    @Test(arguments: ["same", "twice", "blur", "background", "terminal"])
+    @Test(arguments: ["same", "twice", "blur", "background", "terminal", "start", "middle"])
     func aClickInTheSameFieldTypesTheRestWhereItWas(_ way: String) throws {
         let report = try ControllerOffMainChild.run("click-" + way)
         #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
@@ -272,6 +272,7 @@ enum ControllerOffMainChild {
         var app = "com.example.offmain"
         var asked = 0
         var caret: NSRange?
+        var reach = Int.max
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let text = (string as? NSAttributedString)?.string ?? string as? String ?? ""
@@ -292,7 +293,9 @@ enum ControllerOffMainChild {
         func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
             let whole = told as NSString
-            guard range.location != NSNotFound, NSMaxRange(range) <= whole.length else { return nil }
+            let at = caret?.location ?? whole.length
+            guard range.location != NSNotFound, NSMaxRange(range) <= whole.length,
+                  reach == .max || range.location >= at - reach && NSMaxRange(range) <= at + reach else { return nil }
             return NSAttributedString(string: whole.substring(with: range))
         }
         func length() -> Int { (told as NSString).length }
@@ -407,7 +410,8 @@ enum ControllerOffMainChild {
             controller.typeOutRandom = { 0.99 }
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 10_000_000) }
             controller.apply([.typeOut(intended)], client: page)
-            let typed = pump(10) { page.document.utf16.count >= 20 }
+            let far = way == "start" || way == "middle"
+            let typed = pump(10) { page.document.utf16.count >= (far ? 55 : 20) }
             let caught = typed && page.document != intended && intended.hasPrefix(page.document)
             func moveOn() {
                 page.insertText("", replacementRange: NSRange(location: 0, length: page.length()))
@@ -417,6 +421,10 @@ enum ControllerOffMainChild {
             switch way {
             case "same":
                 page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+            case "start", "middle":
+                page.reach = 25
+                page.caret = NSRange(location: way == "start" ? 0 : 27, length: 0)
                 controller.pointerDown()
             case "twice":
                 page.caret = NSRange(location: 3, length: 0)

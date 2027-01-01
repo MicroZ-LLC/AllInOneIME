@@ -15,7 +15,6 @@ struct LateText {
 
 extension AllInOneIMEInputController {
     static let clickSettles = 0.3
-    private static let comparedAfterClick = 200
 
     @MainActor
     func textForThisField(after event: SessionEvent, client: IMKTextInput? = nil) -> [SessionOutput] {
@@ -51,16 +50,14 @@ extension AllInOneIMEInputController {
             guard !SecureInput.blocksComposing(field.client) else { return }
             return insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound)
         }
-        let typed = typist.typing.text(from: max(0, typist.typing.length - Self.comparedAfterClick))
-        let end = typist.start + typist.typing.length
-        let there = NSRange(location: end - typed.utf16.count, length: typed.utf16.count)
+        let typed = typist.typing.text(from: 0), start = typist.start
         let session = fieldSession
         late.rest = { controller in
             guard controller.fieldSession == session, !SecureInput.blocksComposing(field.client),
-                  terminal || !typed.isEmpty && field.read(there) == typed else {
+                  terminal || field.stillHolds(typed, at: start) else {
                 return log.notice("typing out: the rest dropped (after the click the field isn't known to be the same)")
             }
-            controller.insert(rest, into: field.client, replacing: terminal ? Self.notFound : NSRange(location: end, length: 0))
+            controller.insert(rest, into: field.client, replacing: terminal ? Self.notFound : NSRange(location: start + typed.utf16.count, length: 0))
         }
         if keysWhileStopping.isEmpty { waitForClickToSettle() } else { putLateText() }
     }

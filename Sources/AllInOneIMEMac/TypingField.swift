@@ -27,6 +27,19 @@ public final class TypingField: TypeOut.Field {
 
     public func read(_ range: NSRange) -> String? { client.attributedSubstring(from: range)?.string }
 
+    private static let comparedAroundCaret = 20
+
+    public func stillHolds(_ typed: String, at start: Int) -> Bool {
+        let typed = Array(typed.utf16)
+        guard !typed.isEmpty else { return false }
+        let selected = client.selectedRange().location
+        let caret = selected == NSNotFound ? typed.count : min(max(selected - start, 0), typed.count)
+        var (first, end) = (max(caret - Self.comparedAroundCaret, 0), min(caret + Self.comparedAroundCaret, typed.count))
+        if UTF16.isTrailSurrogate(typed[first]) { first -= 1 }
+        if end < typed.count, UTF16.isTrailSurrogate(typed[end]) { end += 1 }
+        return read(NSRange(location: start + first, length: end - first)).map { Array($0.utf16) } == Array(typed[first..<end])
+    }
+
     public func type(_ text: String) {
         if pastesControls, let character = text.first, text.count == 1, Composer.actsInTerminal(text) {
             toPaste.append(character.isNewline ? "\n" : text)
