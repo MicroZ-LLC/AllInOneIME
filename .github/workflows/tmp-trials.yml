@@ -1,0 +1,54 @@
+# Temporary: the whole Mac test run of the merged trials. Removed before any pull request.
+name: Trials together
+on:
+  push:
+    branches: [claude/project-thread-qd195n]
+concurrency:
+  group: trials-together
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make deps
+      - run: |
+          cat > /tmp/env.sh <<'E'
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          limited() { local most=$1 log=$2; shift 2; "$@" > "$log" 2>&1 & local run=$!; for second in $(seq $most); do kill -0 $run 2>/dev/null || break; sleep 1; done; kill -9 $run 2>/dev/null && echo "TOO LATE"; local status=0; wait $run || status=$?; echo "$log LEFT WITH $status"; }
+          E
+          cat > /tmp/failed.py <<'E'
+          import re, sys, xml.etree.ElementTree as ET
+          log, xml, out = sys.argv[1:]
+          names = set()
+          try:
+              for c in ET.parse(xml).getroot().iter("testcase"):
+                  if c.find("failure") is not None or c.find("error") is not None:
+                      names.add(c.get("classname") + "/" + c.get("name"))
+          except Exception as e: print("NO RESULTS FILE", e)
+          said = {m[1] for m in re.finditer(r"^✘ Test (.+?) (?:with \d+ test cases? )?failed after", open(log, errors="replace").read(), re.M)}
+          print("FAILED IN RESULTS", len(names)); [print("  F", n) for n in sorted(names)]
+          print("FAILED IN LOG", len(said)); [print("  L", n) for n in sorted(said)]
+          functions = {n.split("/")[-1].split("(")[0] for n in names} | {n.split("(")[0] for n in said if "(" in n}
+          open(out, "w").write("|".join(sorted(functions)))
+          E
+      - run: |
+          . /tmp/env.sh; export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4
+          limited 9000 /tmp/all.txt Scripts/test-tmpdir.sh swift test --filter '^AllInOneIMEMacTests\.' --xunit-output /tmp/all.xml
+          ls /tmp/*.xml; x=/tmp/all-swift-testing.xml; [ -f $x ] || x=/tmp/all.xml
+          grep -E 'error:|^✘ .*(recorded an issue|failed after)|Test run with' /tmp/all.txt | cut -c1-500
+          python3 /tmp/failed.py /tmp/all.txt $x /tmp/names
+      - run: |
+          . /tmp/env.sh; [ -s /tmp/names ] || exit 0
+          for n in 1 2 3; do limited 3000 /tmp/head$n.txt Scripts/test-tmpdir.sh swift test --no-parallel --filter "/($(cat /tmp/names))\\("; grep -E '^(✘|✔) Test [^r].* (passed|failed) after|Test run with' /tmp/head$n.txt | cut -c1-300 | sed "s/^/HEAD$n /"; done
+      - run: |
+          [ -s /tmp/names ] || exit 0
+          git checkout -q --detach 2d63aa0eb8b24735055e3bcb652d5bcf7f47a88a; make deps > /tmp/deps.txt 2>&1 || tail -20 /tmp/deps.txt
+          . /tmp/env.sh
+          for n in 1 2 3; do limited 3000 /tmp/base$n.txt Scripts/test-tmpdir.sh swift test --no-parallel --filter "/($(cat /tmp/names))\\("; grep -E 'error:|^(✘|✔) Test [^r].* (passed|failed) after|Test run with' /tmp/base$n.txt | cut -c1-300 | sed "s/^/BASE$n /"; done
