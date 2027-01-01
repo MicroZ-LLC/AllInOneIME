@@ -34,10 +34,15 @@ public final class TypingField: TypeOut.Field {
         guard !typed.isEmpty else { return false }
         let selected = client.selectedRange().location
         let caret = selected == NSNotFound ? typed.count : min(max(selected - start, 0), typed.count)
+        return holds(typed, around: caret, at: start) == true && holds(typed, around: typed.count, at: start) != false
+    }
+
+    private func holds(_ typed: [UInt16], around caret: Int, at start: Int) -> Bool? {
         var (first, end) = (max(caret - Self.comparedAroundCaret, 0), min(caret + Self.comparedAroundCaret, typed.count))
         if UTF16.isTrailSurrogate(typed[first]) { first -= 1 }
         if end < typed.count, UTF16.isTrailSurrogate(typed[end]) { end += 1 }
-        return read(NSRange(location: start + first, length: end - first)).map { Array($0.utf16) } == Array(typed[first..<end])
+        guard let there = read(NSRange(location: start + first, length: end - first)), there.utf16.count == end - first else { return nil }
+        return there.utf16.elementsEqual(typed[first..<end])
     }
 
     public func type(_ text: String) {
