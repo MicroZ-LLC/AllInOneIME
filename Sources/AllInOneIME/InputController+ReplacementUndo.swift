@@ -62,17 +62,17 @@ extension AllInOneIMEInputController {
             let seen = Self.seen(undo, in: target), isSteady = seen == last
             (last, looksUntold) = (seen, looksUntold + (seen == .untold ? 1 : 0))
             if seen == .selected {
-                Self.pressRight()
+                collapse(undo, in: target)
                 return .toldSelected
             }
             let shown = await Self.shown(undo, app: app, wakesTree: wakesTree)
             guard mayMove() else { return .left }
             switch (shown, seen) {
             case (.restoredSelected, _):
-                Self.pressRight()
+                collapse(undo, in: target)
                 return .shownSelected
-            case (.nothing, .untold) where isAtTheEnd && looksUntold >= looksNeeded:
-                Self.pressRight()
+            case (.nothing, .untold) where (isAtTheEnd || UndoCaretTrial.chosen != .press) && looksUntold >= looksNeeded:
+                collapse(undo, in: target)
                 return .untoldAtTheEnd
             case let (.caret(field, caret), .short(missing)) where isSteady && caret == lastCaret && Self.seen(undo, in: target) == seen:
                 let moveCaret = LinesCaret.access.moveCaret
@@ -83,6 +83,21 @@ extension AllInOneIMEInputController {
             }
         }
         return .notSeen
+    }
+
+    @MainActor
+    private func collapse(_ undo: ReplacementUndo, in target: IMKTextInput) {
+        let way = UndoCaretTrial.chosen, behind = NSRange(location: undo.start + undo.original.utf16.count, length: 0)
+        switch way {
+        case .press: Self.pressRight()
+        case .mark: target.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: behind)
+        case .insert: target.insertText("", replacementRange: behind)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            let told = target.selectedRange()
+            log.notice("⌘Z after a replacement: \(way.rawValue, privacy: .public), \(behind.location, privacy: .public) asked, \(told.location, privacy: .public)+\(told.length, privacy: .public) told")
+        }
     }
 
     @MainActor
@@ -106,10 +121,16 @@ extension AllInOneIMEInputController {
     }
 }
 
+private enum UndoCaretTrial: String {
+    case press, mark, insert
+
+    static var chosen: Self { UserDefaults.standard.string(forKey: "undoCaretTrial").flatMap(Self.init(rawValue:)) ?? .press }
+}
+
 private enum UndoEnding: String {
-    case toldSelected = "what came back was told as selected, → pressed"
-    case shownSelected = "what came back was seen selected with Accessibility, → pressed"
-    case untoldAtTheEnd = "the app told nothing new and nothing follows, → pressed"
+    case toldSelected = "what came back was told as selected, put behind it"
+    case shownSelected = "what came back was seen selected with Accessibility, put behind it"
+    case untoldAtTheEnd = "the app told nothing new and nothing follows, put behind it"
     case movedOn = "the caret was inside what came back, moved on to its end"
     case left = "a key, a click or another field came first, or Accessibility isn't allowed: the caret left alone"
     case notSeen = "nothing seen to put right, the caret left alone"
