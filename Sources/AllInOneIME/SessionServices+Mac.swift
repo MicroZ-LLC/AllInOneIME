@@ -184,7 +184,9 @@ extension SessionServices {
         }
         services.noteDestination = { settings in MainActor.assumeIsolated { NoteSaving.destination(settings) } }
         services.parseReminder = { ReminderParser().parse($0, now: Date()) }
-        services.addReminder = { _ = try await RemindersBridge.add($0) }
+        services.addReminder = { draft in
+            try await StartWindow.backInFront { _ = try await RemindersBridge.add(draft) }
+        }
         services.loadContacts = {
             if case let .contacts(contacts) = await ContactBook.load() { return contacts }
             return nil

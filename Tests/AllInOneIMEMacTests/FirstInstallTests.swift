@@ -24,7 +24,7 @@ struct FirstInstallTests {
         let back = try source.block(window, "private static func comeBackSwitched(")
         #expect(back.contains("comeBack()") && back.contains("switchToOurs(for: model)"), "\(back)")
         let again = try source.block(window, "static func comeBack()")
-        #expect(again.contains("if SystemSettings.covers(window) { bringToFront(window) }"), "System Settings covers it again: \(again)")
+        #expect(again.contains("if SystemSettings.covers(window) || look < 3 && !NSApp.isActive { bringToFront(window) }"), "System Settings covers it again: \(again)")
         let tries = try source.block(window, "static func switchToOurs(")
         #expect(tries.contains("model.step == 1"), "tries again after the user moved on or chose another: \(tries)")
     }
@@ -97,6 +97,18 @@ struct FirstInstallTests {
         let view = try source.code("Sources/AllInOneIME/StartView.swift")
         let body = try source.block(view, "var body: some View")
         #expect(body.contains("if let choices = chinese.question"), "the steps can be finished with no way chosen: \(body)")
+    }
+
+    @Test func theStartComesBackOnceRemindersIsAnswered() throws {
+        let services = try source.code("Sources/AllInOneIME/SessionServices+Mac.swift")
+        #expect(services.contains("StartWindow.backInFront { _ = try await RemindersBridge.add(draft) }"), "System Settings covers it after the answer")
+        let back = try source.block(try source.code("Sources/AllInOneIME/StartWindow.swift"), "nonisolated static func backInFront(")
+        #expect(back.contains("if wasInFront { await comeBack() }"), "\(back)")
+    }
+
+    @Test func updatesAreNotSpokenOfWhileTheStartIsOpen() throws {
+        let updates = try source.code("Sources/AllInOneIME/Updates+Automatic.swift")
+        #expect(try source.block(updates, "func automaticNotice()").contains("!StartWindow.isOpen"), "the list grows over Done")
     }
 
     @Test func theListUnderTheFieldLeavesTheExamplesInSight() throws {

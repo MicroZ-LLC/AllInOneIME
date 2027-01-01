@@ -55,7 +55,8 @@ extension UpdateController {
     }
 
     func automaticNotice() -> String? {
-        guard checksInBackground, let lastKey, ProcessInfo.processInfo.systemUptime - lastKey < 300, !SecureInput.isOn else { return nil }
+        guard checksInBackground, !StartWindow.isOpen, let lastKey, ProcessInfo.processInfo.systemUptime - lastKey < 300,
+              !SecureInput.isOn else { return nil }
         let told = defaults.object(forKey: AutomaticUpdateKeys.told) as? Date
         let notice = automatic.takeNotice()
         if let notice, told == nil, defaults.object(forKey: AutomaticUpdateKeys.told) != nil { tellAgainUnlessShown(notice) }

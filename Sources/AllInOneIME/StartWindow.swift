@@ -139,6 +139,8 @@ enum StartWindow {
 
     static var isKey: Bool { NSApp.isActive && window != nil && NSApp.keyWindow === window }
 
+    static var isOpen: Bool { window != nil }
+
     private(set) static var keysAsked = 0
 
     static func askKeys() -> Int {
@@ -238,12 +240,20 @@ enum StartWindow {
         bringToFront(window)
         comingBack?.cancel()
         comingBack = Task {
-            for _ in 0..<8 {
+            for look in 0..<8 {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, window === self.window else { return }
-                if SystemSettings.covers(window) { bringToFront(window) }
+                if SystemSettings.covers(window) || look < 3 && !NSApp.isActive { bringToFront(window) }
             }
         }
+    }
+
+    nonisolated static func backInFront(after asking: @Sendable () async throws -> Void) async throws {
+        let wasInFront = await isKey
+        var failure: Error?
+        do { try await asking() } catch { failure = error }
+        if wasInFront { await comeBack() }
+        if let failure { throw failure }
     }
 
     static func lookForOurs(_ model: StartModel) {
