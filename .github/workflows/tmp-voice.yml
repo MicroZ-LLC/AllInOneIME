@@ -1,0 +1,41 @@
+# Temporary: this branch's build, while the Mac mini is short of disk. Removed before any pull request.
+name: Voice trial build
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: voice-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          cat > /tmp/voice.sh <<'E'
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest "out$1" --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
+          for second in $(seq 180); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep -E '✗|password|after the stop|Put in Field|nothing goes|SELFTEST-RESULT' said.txt | sed "s/^/$1 /"; echo "$1 LEFT WITH $status"
+          E
+          git checkout -q --detach f5c056adf7fdc3c89260934c8f1f74f5920ee4f2
+          make app deps SIGN_IDENTITY= > build.txt 2>&1 || { grep error: build.txt; exit 1; }
+          bash /tmp/voice.sh BEFORE
+      - run: |
+          git checkout -q --detach e6b76c5080fe7ef61df0b8ce208a9a9ba5ea1ce0
+          make app deps SIGN_IDENTITY= > build.txt 2>&1 || { grep error: build.txt; exit 1; }
+          bash /tmp/voice.sh AFTER
+      - if: always()
+        run: make core-resolved lint-local LINT_BASE=d1aba3006027a1d042160d3d9862b6fa57001b8f > /tmp/lint.txt 2>&1 || { echo LINT FAILED; grep -vE '^\.|not published' /tmp/lint.txt | tail -50; }
+      - if: always()
+        run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --filter 'Speech|ModelDictation|VoiceLine|VoiceMode|FirstLetterWake|FieldTextReading|FrontContext|Password|SecureInput|StringCatalog' > /tmp/some.txt 2>&1 & run=$!
+          for second in $(seq 2400); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
+          grep -E '^✘|error:|Test run with' /tmp/some.txt | cut -c1-400; echo "TESTS LEFT WITH $status"
