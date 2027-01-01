@@ -155,6 +155,20 @@ until you turn it off (`autocomplete` in the config).
   caret is, or tells two places more than a line apart, the suggestion is a line of the candidate panel instead ("Tab").
   Where it can't read its text (WeChat), what you typed into it since it took the focus stands in; a click forgets it.
 
+### Slips fixed (new)
+
+When the line you stopped in has a slip of typing, the wrong word shows struck out after the caret, then an arrow, the
+right word and what comes next. One **Tab** changes the word and puts the rest in; Esc or typing on leaves it. The fix
+comes with the suggestion: no other request is made, and nothing else is sent.
+
+- Only what is surely a slip: in Chinese another character with the same sound (`油箱→邮箱`), two at most; in English a
+  lowercase word one key away (`recieve→receive`). Numbers, names, words in capitals, pairs such as 买 and 卖 or `can` and
+  `can't`, and the word you are still typing are left alone.
+- Behind the fix comes what this Mac answers by itself for the corrected line (`发到我油箱：` gives your email; see below),
+  otherwise the rest of the sentence. Days and times aren't added behind a fix.
+- A line that already has an answer in violet isn't checked for slips.
+- It needs an app that tells its text, so not WeChat. Text that changed before the Tab is left alone.
+
 ### Answers in violet (new)
 
 With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same violet, and takes
@@ -171,14 +185,14 @@ end of the line.
 | `5 miles`, `5英里` | Metric: `8 km` |
 | `1766448000` | The date and time of a Unix timestamp |
 | `300 EUR`, `300美元`, `3万日元` | The amount in the currency of the Mac's region (nothing when it is that one already). `300 USD to TWD`, `300美元换成日元` name another. `$100` and `100元` give nothing |
-| `my email is`, `我的邮箱是`, `我的邮箱` | The email you signed in to AllInOneIME with |
+| `my email is`, `我的邮箱是`, `我的邮箱`, `我邮箱：` | The email you signed in to AllInOneIME with |
 | `link:`, `链接：`, `网址：`, `看这里：` | The link you copied last, from clipboard history, for 30 minutes |
 | `15% of 230`, `30% off 200`, `2300 的 15%`, `399 打八折` | The result |
 | `480 split 3 ways`, `480 三个人分` | What each one pays |
 | `9am to 5pm`, `9:30 到 11:15` | How long that is |
 | `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
 
-- Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
+- Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced, except a slip shown struck out.
 - One space typed after it keeps the answer, and no second space is added. The next key takes it down.
 - No answer rather than a doubtful one: an amount right after another number gives nothing (`12/29 300 USD`), nor does a
   time where only the end says pm and the start could be either (`1:00-3:00pm`; write `1pm-3pm`).

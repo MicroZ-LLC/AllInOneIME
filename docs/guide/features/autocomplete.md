@@ -28,6 +28,12 @@ Type one of these at the end of a line, then press `Tab` to put the violet answe
 
 `Tab` always adds the answer after what you typed: `3+5=8`, `5 miles (8 km)`. A space typed after it is fine: the answer stays, with no second space.
 
+## Fix a slip in the line
+
+1. Write `Did you recieve it?`, then stop for a moment. The wrong word shows struck out after the cursor, with the right one: `recieve→receive`.
+2. Press `Tab` to fix it. What comes next goes in with it.
+3. Press `⌘Z` to take both back, or keep typing to leave the word as it is.
+
 ## Turn a promise into a reminder
 
 1. Write `I'll send you the quote tomorrow at 3pm`, then stop for a moment.
