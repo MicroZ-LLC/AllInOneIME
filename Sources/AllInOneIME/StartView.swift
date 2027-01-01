@@ -223,6 +223,11 @@ struct StartView: View {
                 put(field.typed, in: editor)
             case .keys?:
                 guard let editor else { return }
+                guard StartKeys.field() != nil else {
+                    if StartKeys.mayComeYet, attempt < 20 { return type(example, attempt: attempt + 1, asked: asked) }
+                    model.triggerWasTyped()
+                    return put(field.typed, in: editor)
+                }
                 model.triggerWasTyped()
                 typeKeys(strokes, into: editor, preset: field.preset, asked: asked)
             case nil:
@@ -234,15 +239,15 @@ struct StartView: View {
     private func typeKeys(_ strokes: [StartModel.Stroke], into editor: NSTextView, preset: String, asked: Int) {
         let cancel = Array(strokes.prefix { $0 == .escape })
         let keys = Array(strokes.dropFirst(cancel.count))
-        guard !cancel.isEmpty else {
-            empty(editor, preset: preset, then: keys)
+        guard !cancel.isEmpty, Self.draftOpen() else {
+            empty(editor, preset: preset, then: keys, asked: asked)
             return
         }
         StartFieldSettle.watch(editor, draftOpen: Self.draftOpen) {
             guard asked == StartWindow.keysAsked, StartWindow.isKey, NSApp.keyWindow?.firstResponder === editor else { return }
-            empty(editor, preset: preset, then: keys)
+            empty(editor, preset: preset, then: keys, asked: asked)
         }
-        Self.post(cancel)
+        Self.post(cancel, into: editor, asked: asked)
     }
 
     private func put(_ text: String, in editor: NSTextView?) {
@@ -260,27 +265,25 @@ struct StartView: View {
         return CandidatePanel.shared.isShowing || controller?.composer.isComposing == true || controller?.isTypingOut == true
     }
 
-    private func empty(_ editor: NSTextView, preset: String, then keys: [StartModel.Stroke]) {
+    private func empty(_ editor: NSTextView, preset: String, then keys: [StartModel.Stroke], asked: Int) {
         editor.inputContext?.discardMarkedText()
         text = preset
         editor.string = preset
-        Self.post(keys)
+        Self.post(keys, into: editor, asked: asked)
     }
 
     private static let modifierFlags: [(Modifiers, CGEventFlags)] = [
         (.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand),
     ]
 
-    private static func post(_ strokes: [StartModel.Stroke]) {
-        let source = CGEventSource(stateID: .privateState)
-        for stroke in strokes {
-            let units = Array(stroke.characters.utf16)
-            for down in [true, false] {
-                guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: down) else { continue }
-                event.flags = CGEventFlags(modifierFlags.filter { stroke.held.contains($0.0) || $0.0 == .shift && stroke.shift }.map(\.1))
-                if !units.isEmpty { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units) }
-                event.post(tap: .cgSessionEventTap)
-            }
+    private static func post(_ strokes: [StartModel.Stroke], into editor: NSTextView, asked: Int) {
+        guard let stroke = strokes.first, asked == StartWindow.keysAsked, StartWindow.isKey else { return }
+        let units = Array(stroke.characters.utf16)
+        if let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: stroke.keyCode, keyDown: true) {
+            event.flags = CGEventFlags(modifierFlags.filter { stroke.held.contains($0.0) || $0.0 == .shift && stroke.shift }.map(\.1))
+            if !units.isEmpty { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units) }
+            StartKeys.give(event, to: StartKeys.field()) { editor.insertText($0, replacementRange: NSRange(location: NSNotFound, length: 0)) }
         }
+        DispatchQueue.main.async { post(Array(strokes.dropFirst()), into: editor, asked: asked) }
     }
 }
