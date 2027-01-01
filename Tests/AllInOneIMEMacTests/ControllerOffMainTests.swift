@@ -84,6 +84,12 @@ struct ControllerOffMainTests {
         #expect(report["firstAskedAgain"] == "false", "the first field was asked for the second's place: \(report)")
     }
 
+    @Test func theSuggestionEndsWithTheSettingsSearchField() throws {
+        let report = try ControllerOffMainChild.run("settings-ghost")
+        #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
+        #expect(report["reads"] == "1" && report["inside"] == "true", "the gray text runs past the field: \(report)")
+    }
+
     @Test func theWindowFrameToldDuringTheFirstPlacementIsLearned() throws {
         let report = try ControllerOffMainChild.run("window")
         #expect(report["asked"] == "1", "\(report)")
@@ -478,6 +484,25 @@ enum ControllerOffMainChild {
             say("reads", count.get("frame"))
         }
 
+        static func settingsGhost() {
+            make()
+            let count = OffMainCount()
+            let screen = NSScreen.screens.first?.frame ?? .zero
+            let search = NSRect(x: screen.midX - 200, y: screen.midY - 4, width: 220, height: 26)
+            AllInOneIMEInputController.focusedFieldReaders.frame = { _ in
+                count.add("frame")
+                return search
+            }
+            let field = OffMainField()
+            field.app = Updater.settingsBundleID
+            field.rect = NSRect(x: search.minX + 20, y: screen.midY, width: 1, height: 18)
+            controller.placeGhost("a suggestion much longer than the search field of the settings is wide", in: field)
+            pump(0.5)
+            say("shown", GhostOverlay.shared.isVisible)
+            say("reads", count.get("frame"))
+            say("inside", GhostOverlay.shared.frame.maxX <= search.maxX)
+        }
+
         static func ghostLight() {
             make()
             GhostOverlay.watchesPointer = false
@@ -602,6 +627,7 @@ enum ControllerOffMainChild {
         case "pause": OffMain.pause()
         case "password-field": OffMain.passwordField()
         case "ghost": OffMain.ghost()
+        case "settings-ghost": OffMain.settingsGhost()
         case "ghost-light": OffMain.ghostLight()
         case "window": OffMain.window()
         case "untrusted": OffMain.untrusted()
