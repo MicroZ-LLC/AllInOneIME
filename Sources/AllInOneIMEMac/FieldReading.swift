@@ -72,7 +72,9 @@ public struct FieldReading {
         }
         if !context.secure, context.field?.secure != true {
             context.selectedRange = target.flatMap { Self.range($0.selectedRange()) }
-            context.text = id < 0
+            context.text = InputSession.isForTypedPinyin(reading: id)
+                ? typedPinyinText(in: target)
+                : id < 0
                 ? FieldTextReading.read(from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
                                         purpose: "Code's words", secureInputActive: secureInputActive, isTerminal: isTerminal)
                 : FieldTextReading.read(from: target, before: Autocomplete.beforeLimit, after: Autocomplete.afterLimit,
@@ -80,6 +82,12 @@ public struct FieldReading {
             context.read.formUnion([.selectedRange, .text])
         }
         return context
+    }
+
+    private func typedPinyinText(in target: IMKTextInput?) -> FieldText? {
+        FieldTextReading.read(from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
+                              nearCaret: FieldTextReading.toldAroundTheCaret, purpose: "typed pinyin",
+                              secureInputActive: secureInputActive, isTerminal: isTerminal)
     }
 
     nonisolated public static func fieldInfo(_ client: IMKTextInput?, isTerminal: (String?) -> Bool) -> FieldInfo {
@@ -140,11 +148,11 @@ public struct FieldReading {
 
 extension FieldTextReading {
     @MainActor
-    public static func read(from target: IMKTextInput?, before beforeLimit: Int, after afterLimit: Int, purpose: String,
-                            secureInputActive: () -> Bool, isTerminal: (String?) -> Bool) -> FieldText? {
+    public static func read(from target: IMKTextInput?, before beforeLimit: Int, after afterLimit: Int, nearCaret: Int? = nil,
+                            purpose: String, secureInputActive: () -> Bool, isTerminal: (String?) -> Bool) -> FieldText? {
         guard !secureInputActive(), let target, !isTerminal(target.bundleIdentifier()) else { return nil }
         let signals = Signals(length: target.length(), selected: target.selectedRange(), marked: target.markedRange())
-        guard let text = read(signals, before: beforeLimit, after: afterLimit,
+        guard let text = read(signals, before: beforeLimit, after: afterLimit, nearCaret: nearCaret,
                               substring: { target.attributedSubstring(from: $0)?.string }) else {
             let caret = signals.selected.location == NSNotFound ? "none" : String(signals.selected.location)
             fieldLog.notice("field text can't be read for \(purpose, privacy: .public) (length \(signals.length), caret \(caret, privacy: .public))")
