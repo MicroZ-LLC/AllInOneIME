@@ -31235,13 +31235,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar esta fila"
+            "value" : "Quitar esta fila"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer cette ligne"
+            "value" : "Retirer cette ligne"
           }
         },
         "ja" : {
