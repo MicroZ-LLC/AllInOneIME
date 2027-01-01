@@ -27,17 +27,17 @@ jobs:
           build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
           for second in $(seq 120); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep '✗' said.txt || true; tail -2 said.txt; exit $status
-      - if: always()
-        run: |
-          cat > /tmp/part.sh <<'PART'
-          core="$PWD/.build/checkouts/AllInOneIME-Core"
-          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=$1 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$core" ALLINONEIME_REQUIRE_RIME_DATA=1
-          shift; log=$1; shift; limit=$1; shift
-          Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test "$@" > /tmp/$log 2>&1 & run=$!
-          for second in $(seq $limit); do kill -0 $run 2>/dev/null || break; sleep 1; done
+      - run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'aKeyForThePanelInTheSameBatchComesAfterTheWord|aWordTypedVeryFastInAPageKeepsItsOrder|aWordTypedWhenTheOtherControllerIsActivated|aWordTypedWhileTheAppHandsOver|bothOfTwoSameLettersComeInTheirPlaces|nothingRunsWhileItIsClosed|otherKeysAroundShiftGoAsBefore|Cleanup079SettingsText|thePinyinCandidatesInARowKeepTheirPanelsWidth|throughTheTapAHeldKeyIsNotHeldUp|SpeechHelperTests|ModelDictation' > /tmp/some.txt 2>&1 & run=$!
+          for second in $(seq 1800); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
-          grep -E '✘|error:|Test run with|flaky|::warning|again' /tmp/$log | cut -c1-500 | tail -90; echo "TESTS LEFT WITH $status"; exit $status
-          PART
-          bash /tmp/part.sh 4 voice.txt 1500 --filter 'Speech|Voice|Dictation|Trial|BundleAudit|Notices|ThirdParty'
-      - if: always()
-        run: bash /tmp/part.sh 4 all.txt 3600
+          grep -E '^(✘|✔) Test |error:|Test run with' /tmp/some.txt | cut -c1-500; echo "TESTS LEFT WITH $status"; exit $status
+      - if: failure()
+        run: |
+          git checkout -q HEAD -- .; git checkout -q --detach abb037f8dceb7193676d47c6003d85e85713bfc9; echo ON THE BASE
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'aKeyForThePanelInTheSameBatchComesAfterTheWord|aWordTypedVeryFastInAPageKeepsItsOrder|aWordTypedWhenTheOtherControllerIsActivated|aWordTypedWhileTheAppHandsOver|bothOfTwoSameLettersComeInTheirPlaces|nothingRunsWhileItIsClosed|otherKeysAroundShiftGoAsBefore|Cleanup079SettingsText|thePinyinCandidatesInARowKeepTheirPanelsWidth|throughTheTapAHeldKeyIsNotHeldUp|SpeechHelperTests|ModelDictation' > /tmp/some.txt 2>&1 & run=$!
+          for second in $(seq 1800); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
+          grep -E '^(✘|✔) Test |error:|Test run with' /tmp/some.txt | cut -c1-500; echo "TESTS LEFT WITH $status"; exit $status
