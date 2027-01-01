@@ -188,6 +188,7 @@ enum SelectionReplacedHarness {
 
     static let swift = #"""
     import AllInOneIMECore
+    import AllInOneIMEMac
     import AppKit
     import InputMethodKit
     import os
@@ -316,6 +317,10 @@ enum SelectionReplacedHarness {
     extension PressRightMissing {
         static var pressRight: @MainActor () -> Void {
             get { {} }
+            set {}
+        }
+        static var pressForward: @MainActor (_ keyboard: KeyboardLayout?) -> Void {
+            get { { _ in } }
             set {}
         }
         static var isInPageTerminal: @Sendable (_ app: String?) -> Bool {

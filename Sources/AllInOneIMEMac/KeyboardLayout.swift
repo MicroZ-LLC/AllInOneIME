@@ -78,6 +78,13 @@ public struct KeyboardLayout: KeyTranslator, @unchecked Sendable {
         return nil
     }
 
+    public func keyCode(typing character: String) -> UInt16? {
+        (0..<UInt16(kVK_Space)).first { keyCode in
+            var state: UInt32 = 0
+            return translate(keyCode, [], state: &state, deadKeys: false) == character
+        }
+    }
+
     public func translate(usage: UInt16, _ modifiers: KeyModifiers, state: inout UInt32, deadKeys: Bool) -> String {
         guard let keyCode = MacKeyboard.keyCode(usage: usage) else {
             state = 0

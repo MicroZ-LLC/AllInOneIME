@@ -145,6 +145,8 @@ A slip that is fixed (`油箱→邮箱`) shows in the same apps where the text a
 Tried on screen in signed test builds on 2027-01-01: TextEdit, Slack, and Chrome, just started and with Accessibility in
 use. One `⌘Z` brings the slip back in Chrome and Slack, with the caret after it. In a Chrome that tells Accessibility
 nothing, with more text after the slip, the words that came back stay selected, and the next letter goes over them.
+In Chrome the app presses `⌃F`, the Mac's own key for moving forward, to get there; a page that uses `⌃F` itself may take
+it, and Google Sheets wasn't tried.
 TextEdit takes the whole line back, as it does without the fix. Teams and Lark weren't tried.
 
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.

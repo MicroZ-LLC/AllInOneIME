@@ -1,4 +1,13 @@
+import AllInOneIMEMac
 import Testing
+
+protocol TypingKeyMissing {}
+
+extension TypingKeyMissing {
+    func keyCode(typing _: String) -> UInt16? { nil }
+}
+
+extension KeyboardLayout: TypingKeyMissing {}
 
 @Suite(.serialized)
 struct ReplacementUndoInAPageTests {
@@ -24,6 +33,12 @@ struct ReplacementUndoInAPageTests {
         let report = try ControllerOffMainChild.run("replace-undo-\(way)")
         #expect(report["typedOn"] == typedOn && report["presses"] == "0", "\(report)")
     }
+
+    @Test(arguments: [("US", 0x03), ("French", 0x03), ("Dvorak", 0x10)] as [(String, UInt16)])
+    func theKeyPressedTypesAnFInTheKeyboardLayout(_ layout: String, _ key: UInt16) throws {
+        let layout = try #require(KeyboardLayout(id: "com.apple.keylayout.\(layout)"))
+        #expect(layout.keyCode(typing: "f") == key)
+    }
 }
 
 enum ReplacementUndoHarness {
@@ -46,7 +61,7 @@ enum ReplacementUndoHarness {
                 let reads = caretReads.withLock { $0 += 1; return $0 }
                 return isLagging && reads <= 2 ? 19 : shownCaret(field)
             }
-            AllInOneIMEInputController.pressRight = {
+            AllInOneIMEInputController.pressForward = { _ in
                 presses += 1
                 DispatchQueue.main.async {
                     page.toldBeforeAnUndo = nil
