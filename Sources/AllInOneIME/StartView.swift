@@ -177,15 +177,15 @@ struct StartView: View {
             title(tr("\(magicKey) 后面，想说什么就打什么", "After \(magicKey), type what you want"),
                   tr("不用记命令。打完它会列出能帮你做的事，↑↓ 选一个，回车执行。在下面试一次。",
                      "No commands to remember. Once you've typed, it lists what it can do; ↑↓ choose one, Return does it. Try it below."))
-            TextField("", text: $text)
-                .textFieldStyle(.roundedBorder).controlSize(.large)
-                .focused($fieldFocused)
-                .accessibilityLabel(tr("试一试", "Try it"))
             HStack(spacing: 8) {
                 ForEach(StartModel.examples, id: \.self) { example in
                     Button(prefix + example) { type(example) }
                 }
             }
+            TextField("", text: $text)
+                .textFieldStyle(.roundedBorder).controlSize(.large)
+                .focused($fieldFocused)
+                .accessibilityLabel(tr("试一试", "Try it"))
             if !model.keysAllowed {
                 Text(tr("没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(magicKey) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
                         "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))

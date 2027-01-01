@@ -24,7 +24,7 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - Once you've allowed Accessibility, AllInOneIME is still your input source: macOS could leave you on the U.S. keyboard after
   asking for your password.
 - On Get Started's last page, the list opens when you type on after the `@` that is already there, and when you click an
-  example. Before, both only put text in the field.
+  example. Before, both only put text in the field. The examples are above the field now, so the list doesn't cover them.
 
 ## zh-CN
 
@@ -37,4 +37,4 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - 在「开始使用」里点「允许」，系统设置里的输入法列表还开着时也会打开对的那一页；以前会停在列表上。
 - 允许「辅助功能」以后，还是用着 AllInOneIME：macOS 问完密码，可能把你留在「美国」键盘上。
 - macOS 27.3 把「辅助功能」改叫「系统与App保护覆盖」，允许它要多点几下；每一步现在都留在屏幕左边，照着点就行。
-- 「开始使用」最后一页，接着已经填好的 `@` 往下打，或者点一个例子，列表都会出来；以前只是把字填进框里。
+- 「开始使用」最后一页，接着已经填好的 `@` 往下打，或者点一个例子，列表都会出来；以前只是把字填进框里。例子移到了输入框上面，不会被列表盖住。

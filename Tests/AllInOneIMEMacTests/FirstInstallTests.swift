@@ -99,6 +99,12 @@ struct FirstInstallTests {
         #expect(body.contains("if let choices = chinese.question"), "the steps can be finished with no way chosen: \(body)")
     }
 
+    @Test func theListUnderTheFieldLeavesTheExamplesInSight() throws {
+        let step = try source.block(try source.code("Sources/AllInOneIME/StartView.swift"), "private var tryStep: some View")
+        let examples = try #require(step.range(of: "StartModel.examples")), field = try #require(step.range(of: "TextField("))
+        #expect(examples.lowerBound < field.lowerBound, "the list opens over the examples: \(step)")
+    }
+
     @Test func aNewInstallEndsOnlyInGetStarted() throws {
         let installer = try source.code("Sources/AllInOneIMEInstaller/main.swift")
         #expect(try source.block(installer, "func installed()").contains("canSkip: !fresh"), "Done leaves the input method never started")
