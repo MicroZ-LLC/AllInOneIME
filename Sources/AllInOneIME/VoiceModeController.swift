@@ -34,6 +34,7 @@ final class VoiceModeController: ObservableObject {
     var isOpen: Bool { Self.isOffered() && !UserDefaults.standard.bool(forKey: Self.closedKey) }
 
     func start() {
+        clip = UserDefaults.standard.string(forKey: "voiceModeTestRecording").map { (URL(fileURLWithPath: $0), speed: 1) }
         observer = NotificationCenter.default.addObserver(forName: .allInOneIMEConfigChanged, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 _ = LiveConfig.current
