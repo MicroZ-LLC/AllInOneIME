@@ -340,6 +340,7 @@ enum SelectionReplacedHarness {
             if name == "manylines" { return lines(slack, marking: false, (1...60).map { "line \($0)" }.joined(separator: "\n"), before: "") }
             if let way = after("put-", name) { return untold("com.microsoft.VSCode", thenPutting: way) }
             if name == "starting" { return starting() }
+            if let way = after("undo-", name) { return undo(way) }
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
             if name == "caretmark" { return caretMark() }
