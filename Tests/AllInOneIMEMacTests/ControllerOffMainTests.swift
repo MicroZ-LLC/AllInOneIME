@@ -198,7 +198,7 @@ enum ControllerOffMainChild {
         }
 
         """
-        try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
+        try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + SystemPasswordDialogTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
         try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
@@ -634,7 +634,7 @@ enum ControllerOffMainChild {
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
             guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "")
-                || DraftClickAway.run(arguments.first ?? "") else {
+                || DraftClickAway.run(arguments.first ?? "") || SystemPasswordDialog.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }
