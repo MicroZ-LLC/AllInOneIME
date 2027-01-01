@@ -12,6 +12,8 @@ final class VoiceModeController: ObservableObject {
     @Published var isPointedAt = false
     var clip: (url: URL, speed: Double)?
     var standIn: (@MainActor (_ id: Int, _ hears: @escaping ModelDictation.Text, _ ends: @escaping ModelDictation.Finish) -> AnyObject)?
+    var touched: @MainActor (_ within: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
+    private var stoppedAt: TimeInterval = 0
     private var dictation: AnyObject?
     private var clock: Timer?
     private(set) var panel: VoiceModePanel?
@@ -76,15 +78,19 @@ final class VoiceModeController: ObservableObject {
     func discard() { perform(mode.discard()) }
 
     func putKept() {
-        guard field != nil else { return NSSound.beep() }
-        perform(mode.putKept())
+        findField(byItself: false) { [self] name in
+            guard name != nil else { return NSSound.beep() }
+            perform(mode.putKept())
+        }
     }
 
     private func perform(_ actions: [VoiceMode.Action]) {
         for action in actions {
             switch action {
             case let .start(id): listen(id)
-            case let .stop(id): if #available(macOS 26.0, *), let session = current(id) { session.stop() }
+            case let .stop(id):
+                stoppedAt = now
+                if #available(macOS 26.0, *), let session = current(id) { session.stop() }
             case let .cancel(id): cancel(id)
             case let .put(text): put(text)
             case let .copy(text):
@@ -122,6 +128,25 @@ extension VoiceModeController {
               let client: IMKTextInput = controller.clientOverride ?? controller.client(),
               client.bundleIdentifier() == NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return nil }
         return Field(controller: controller, client: client)
+    }
+
+    private func findField(byItself: Bool, _ found: @escaping @MainActor (_ name: String?) -> Void) {
+        guard let asked = field else { return found(nil) }
+        let name = asked.name, mustTell = byItself && asked.controller.wakesTree(asked.client.bundleIdentifier())
+        askForPassword(asked) { [self] isPassword in
+            let takesText = isPassword.map { !$0 } ?? !mustTell
+            found(takesText && field?.name == name ? name : nil)
+        }
+    }
+
+    private func askForPassword(_ field: Field, _ told: @escaping @MainActor (Bool?) -> Void) {
+        if let harness = field.controller.passwordField { return told(harness()) }
+        let (readers, app) = (AllInOneIMEInputController.focusedFieldReaders, field.client.bundleIdentifier())
+        let asksPage = field.controller.wakesTree(app)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let isPassword = readers.isSecure(app) ?? (asksPage ? readers.isSecureInPage(app) : nil)
+            DispatchQueue.main.async { MainActor.assumeIsolated { told(isPassword) } }
+        }
     }
 
     private func put(_ text: String) {
@@ -165,7 +190,10 @@ extension VoiceModeController {
         dictation = nil
         switch result {
         case let .success(text):
-            perform(mode.finished(text, id: id, field: field?.name, now: now, nothingHeard: nothingHeard))
+            findField(byItself: true) { [self] name in
+                let stays = name != nil && !touched(now - stoppedAt)
+                perform(mode.finished(text, id: id, field: stays ? name : nil, now: now, nothingHeard: nothingHeard))
+            }
         case let .failure(VoiceError.modelMissing(missing)):
             VoiceInput.startDownload(missing, chinese: LiveConfig.current.typedChinese) { _ in }
             mode.failed(tr("正在下载语音模型，好了再点", "Downloading the speech model. Click again once it's ready"), id: id, now: now)

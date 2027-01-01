@@ -37,8 +37,9 @@ extension SelfTest {
         CandidatePanel.shared.alphaValue = 0
         controller.ensureEngine()
         let password = controller.passwordField
-        defer { controller.passwordField = password }
-        controller.passwordField = { false }
+        let touched = mode.touched
+        defer { (controller.passwordField, mode.touched) = (password, touched) }
+        (controller.passwordField, mode.touched) = ({ false }, { _ in false })
         client.bundleIDOverride = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         controller.activateServer(client)
         mode.start()
@@ -117,6 +118,12 @@ extension SelfTest {
         mode.putKept()
         check(client.inserted.count == before, "and nothing goes into it, by itself or with Put in Field")
         controller.passwordField = { false }
+        mode.discard()
+        record(mode, nil, in: directory)
+        mode.press()
+        mode.touched = { _ in true }
+        check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before, "a click or a key after the stop: it is kept too")
+        mode.touched = { _ in false }
         mode.discard()
     }
 
