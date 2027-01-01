@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
       - run: make deps
       - name: Placing text and reading the selection
-        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076|Selection|Reselect|AskSelected'
+        run: swift test --filter 'Placing|CommitWay|ReplaceWay|SelectionReplacedInAPage|CommandKeyMark|WeChat|Obsidian|Review076|Selection|Reselect|AskSelected|Cleanup079SettingsText'
       - if: always()
         run: make swiftlint
       - if: always()
