@@ -192,8 +192,8 @@ extension SelfTest {
         check(model.requests == 1 && assistant.lines == ["候选排列：横排 → 竖排", "按 App · WeChat · 这个 App 里不用 AI：关 → 开",
                                                          "✕ customCommands：请到设置里对应的那一页改"],
               "the request goes to the on-device model; the preview shows each change and the refused part (\(assistant.lines))")
-        check(assistant.preview?.note == "竖排候选，微信里不用 AI。" && rig.file().candidateLayout == .horizontal,
-              "its note shows; nothing changed before Apply")
+        check(assistant.preview?.note == nil && rig.file().candidateLayout == .horizontal,
+              "the AI's own note isn't shown beside the changes; nothing changed before Apply")
 
         assistant.apply()
         let applied = rig.file()
