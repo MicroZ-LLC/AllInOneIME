@@ -1,0 +1,43 @@
+# Temporary: this branch's build, while the Mac mini is short of disk. Removed before any pull request.
+name: Voice trial build
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: voice-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make app deps SIGN_IDENTITY=
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet strings-check no-comments release-parts-check
+      - if: always()
+        run: |
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
+          for second in $(seq 120); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep '✗' said.txt || true; tail -2 said.txt; exit $status
+      - if: always()
+        run: |
+          cat > /tmp/part.sh <<'PART'
+          core="$PWD/.build/checkouts/AllInOneIME-Core"
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=$1 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          shift; log=$1; shift; limit=$1; shift
+          Scripts/test-tmpdir.sh "$core/Scripts/retry-failed-tests.sh" swift test "$@" > /tmp/$log 2>&1 & run=$!
+          for second in $(seq $limit); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
+          grep -E '✘|error:|Test run with|flaky|::warning|again' /tmp/$log | cut -c1-500 | tail -90; echo "TESTS LEFT WITH $status"; exit $status
+          PART
+          bash /tmp/part.sh 4 voice.txt 1500 --filter 'Speech|Voice|Dictation|Trial|BundleAudit|Notices|ThirdParty'
+      - if: always()
+        run: bash /tmp/part.sh 4 all.txt 3600
