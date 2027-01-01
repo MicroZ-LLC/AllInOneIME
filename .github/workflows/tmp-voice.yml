@@ -1,0 +1,26 @@
+# Temporary: this branch's build, while the Mac mini is short of disk. Removed before any pull request.
+name: Voice trial build
+on:
+  push:
+    branches: [claude/project-thread-qjkwvl]
+concurrency:
+  group: voice-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make deps
+      - run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --filter '^AllInOneIMEMacTests\.(AddMenusInSettings|CommandNamesInSettings|CommandNamesSource|CommandTitlesInSettings|ExtensionListNames|PluginSummaryKeptWhole|ProblemsInTheNewLanguage|SettingsAllKept|SettingsCodePage|SettingsFivePages|SettingsFoundRows|SettingsLanguageWhileOpen|SettingsRedesign|ShiftWhileRecording)AcceptanceTests/' --xunit-output some.xml > /tmp/some.txt 2>&1 & run=$!
+          for second in $(seq 4200); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
+          grep -E '^(✘|✔) (Test|Suite) |error:' /tmp/some.txt | cut -c1-400; echo "TESTS LEFT WITH $status"; exit $status
