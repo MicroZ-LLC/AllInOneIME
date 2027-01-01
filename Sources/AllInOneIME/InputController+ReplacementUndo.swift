@@ -55,7 +55,7 @@ extension AllInOneIMEInputController {
     private func putCaretBehind(_ undo: ReplacementUndo, isAtTheEnd: Bool, app: String, in target: IMKTextInput,
                                 mayMove: @MainActor () -> Bool) async -> UndoEnding {
         let wakesTree = wakesTree(app), looksNeeded = electronApp(app) ? Self.looksUntoldInElectron : Self.looksUntold
-        var looksUntold = 0, last: ReplacementUndo.Seen?
+        var looksUntold = 0, last: ReplacementUndo.Seen?, lastCaret: Int?
         for look in Self.undoLooks {
             try? await Task.sleep(for: look)
             guard mayMove() else { return .left }
@@ -74,10 +74,11 @@ extension AllInOneIMEInputController {
             case (.nothing, .untold) where isAtTheEnd && looksUntold >= looksNeeded:
                 Self.pressRight()
                 return .untoldAtTheEnd
-            case let (.caret(field, caret), .short(missing)) where isSteady && Self.seen(undo, in: target) == seen:
+            case let (.caret(field, caret), .short(missing)) where isSteady && caret == lastCaret && Self.seen(undo, in: target) == seen:
                 let moveCaret = LinesCaret.access.moveCaret
                 await Task.detached(priority: .userInitiated) { moveCaret(field, caret + missing) }.value
                 return .movedOn
+            case let (.caret(_, caret), .short) where isSteady: lastCaret = caret
             default: log.notice("⌘Z after a replacement: told \(String(describing: seen), privacy: .public), shown \(shown.name, privacy: .public)")
             }
         }
@@ -110,7 +111,7 @@ private enum UndoEnding: String {
     case shownSelected = "what came back was seen selected with Accessibility, → pressed"
     case untoldAtTheEnd = "the app told nothing new and nothing follows, → pressed"
     case movedOn = "the caret was inside what came back, moved on to its end"
-    case left = "a key, a click or another field came first, the caret left alone"
+    case left = "a key, a click or another field came first, or Accessibility isn't allowed: the caret left alone"
     case notSeen = "nothing seen to put right, the caret left alone"
 }
 

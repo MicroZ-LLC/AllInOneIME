@@ -6,7 +6,7 @@ struct ReplacementUndoInAPageTests {
         ("told", "Did you recieve it?x"), ("untold", "Did you recieve it?x"), ("untold-electron", "Did you recieve it?x"),
         ("untold-oldcaret", "Did you recieve it?x"), ("untold-late-electron", "Did you recieve it?x"), ("untold-marked", "Did you recieve it?x"),
         ("untold-shown", "Did you recieve it?x"), ("untold-shown-tail", "Did you recieve it?x Thanks."), ("within-shown", "Did you recieve it?x"),
-        ("within-shown-settling", "Did you recieve it?x"),
+        ("within-shown-settling", "Did you recieve it?x"), ("within-shown-lagging-tail", "Did you recieve it?x Thanks."),
     ])
     func typingOnAfterAnUndoKeepsWhatCameBack(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-undo-\(way)")
@@ -17,7 +17,7 @@ struct ReplacementUndoInAPageTests {
     @Test(arguments: [
         ("elsewhere", "Dixd you recieve it?"), ("whole-line", "x"), ("untold-refused-tail", "Did you receive it?x Thanks."),
         ("untold-tail", "Did you recx Thanks."), ("untold-key", "Did you recx"), ("untold-control", "Did you recx"),
-        ("clicked", "Did you recievxe it?"), ("within", "Did you recievxe it?"), ("untold-nopage", "Did you recx"),
+        ("untold-clicked", "Did you recievxe it?"), ("within", "Did you recievxe it?"), ("untold-nopage", "Did you recx"),
         ("untold-left", "Did you recx"),
     ])
     func anotherCaretIsLeftAlone(_ way: String, _ typedOn: String) throws {
@@ -41,6 +41,11 @@ enum ReplacementUndoHarness {
             tellCaret(of: field)
             tellSelection(of: field)
             if !asked.contains("shown") { ResultCaret.access.focused = { _, _ in nil } }
+            let isLagging = asked.contains("lagging"), caretReads = OSAllocatedUnfairLock(initialState: 0), shownCaret = LinesCaret.access.caret
+            LinesCaret.access.caret = { field in
+                let reads = caretReads.withLock { $0 += 1; return $0 }
+                return isLagging && reads <= 2 ? 19 : shownCaret(field)
+            }
             AllInOneIMEInputController.pressRight = {
                 presses += 1
                 DispatchQueue.main.async {
