@@ -164,7 +164,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func received(_ event: SessionEvent) {
         commitRow()
-        apply(session.handle(event).outputs, client: nil)
+        apply(textForThisField(after: event), client: nil)
     }
 
     @MainActor
@@ -278,7 +278,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 return false
             }
             if waiting { rememberFailure(field.client.bundleIdentifier() ?? "") }
-            if !rest.isEmpty { insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
+            if !rest.isEmpty { insertRest(rest, in: field) }
         }
         log.notice("typing out stopped (\(insertingRest ? "the rest inserted" : "the rest dropped"), privacy: .public)")
         (typingTask, typist, typingField, typingPastes, stopsInsertingRest) = (nil, TypeOut.Typist([], start: 0), nil, false, nil)

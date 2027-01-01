@@ -26,6 +26,10 @@ extension AllInOneIMEInputController {
             while true {
                 if !waited, let delay = self?.typist.nextDelay { await sleep(delay) }
                 guard let self, !Task.isCancelled, let field = self.typingField else { return }
+                if self.services.secureInputActive() {
+                    self.stopTyping(insertingRest: false, waiting: false)
+                    return
+                }
                 let progress = self.typist.step(in: field)
                 self.rememberFailure(app)
                 if progress == .done { break }
@@ -50,6 +54,28 @@ extension AllInOneIMEInputController {
                 self.caretAfterTyping = nil
                 self.moveCaret(back: back, after: text, in: typedInto)
             }
+        }
+    }
+
+    private static let comparedAfterClick = 200
+
+    @MainActor
+    func insertRest(_ rest: String, in field: TypingField) {
+        guard field.clicked else { return insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
+        let typed = typist.typing.text(from: max(0, typist.typing.length - Self.comparedAfterClick))
+        let end = typist.start + typist.typing.length
+        guard !typed.isEmpty, keysWhileStopping.isEmpty else { return }
+        let there = NSRange(location: end - typed.utf16.count, length: typed.utf16.count)
+        let (sleep, session) = (typeOutSleep, fieldSession)
+        pendingReplace = Task { @MainActor [weak self] in
+            await sleep(Self.clickSettles)
+            guard let self, !Task.isCancelled else { return }
+            self.endReplace(inserted: false)
+            guard self.fieldSession == session, !self.services.secureInputActive(), field.read(there) == typed else {
+                log.notice("typing out: the rest dropped (after the click the field isn't known to be the same)")
+                return
+            }
+            self.insert(rest, into: field.client, replacing: NSRange(location: end, length: 0))
         }
     }
 

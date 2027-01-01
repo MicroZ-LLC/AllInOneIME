@@ -84,6 +84,32 @@ struct ControllerOffMainTests {
         #expect(report["firstAskedAgain"] == "false", "the first field was asked for the second's place: \(report)")
     }
 
+    @Test(arguments: ["password", "another", "late", "secure"])
+    func aClickInAnotherFieldOfThePageLeavesItWithoutTheRest(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("click-" + way)
+        #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
+        #expect(report["typed"] == "", "the rest went into the field clicked: \(report)")
+        #expect(report["typingOut"] == "false", "still typing out: \(report)")
+    }
+
+    @Test(arguments: ["password", "late", "finished"])
+    func wordsHeardDoNotGoIntoThePasswordFieldClicked(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("heard-" + way)
+        #expect(report["finishing"] == "true", "the dictation wasn't waiting for its text: \(report)")
+        #expect(report["typed"] == "", "the words heard went into the password field: \(report)")
+    }
+
+    @Test func wordsHeardStillGoInAfterAClick() throws {
+        let report = try ControllerOffMainChild.run("heard-same")
+        #expect(report["finishing"] == "true" && report["typed"] == "hello there", "\(report)")
+    }
+
+    @Test func aClickInTheSameFieldTypesTheRestWhereItWas() throws {
+        let report = try ControllerOffMainChild.run("click-same")
+        #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
+        #expect(report["typed"] == ControllerOffMainChild.intended, "\(report)")
+    }
+
     @Test func theSuggestionEndsWithTheSettingsSearchField() throws {
         let report = try ControllerOffMainChild.run("settings-ghost")
         #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
@@ -369,6 +395,70 @@ enum ControllerOffMainChild {
             say("typingOut", controller.isTypingOut)
         }
 
+        static func clicked(_ way: String) {
+            make()
+            var secure = false
+            controller.services.secureInputActive = { secure }
+            let page = OffMainField()
+            controller.typeOutRandom = { 0.99 }
+            controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 10_000_000) }
+            controller.apply([.typeOut(intended)], client: page)
+            let typed = pump(10) { page.document.utf16.count >= 20 }
+            let caught = typed && page.document != intended && intended.hasPrefix(page.document)
+            func moveOn() {
+                page.insertText("", replacementRange: NSRange(location: 0, length: page.length()))
+                secure = way == "password" || way == "secure"
+            }
+            controller.typeOutSleep = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+            switch way {
+            case "same":
+                page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+            case "late":
+                controller.pointerDown()
+                pump(0.1)
+                moveOn()
+            case "secure":
+                moveOn()
+            default:
+                moveOn()
+                controller.pointerDown()
+            }
+            pump(1)
+            say("caught", caught)
+            say("typed", page.document)
+            say("typingOut", controller.isTypingOut)
+        }
+
+        static func heard(_ way: String) {
+            make()
+            var secure = false
+            controller.services.secureInputActive = { secure }
+            let page = OffMainField()
+            controller.activateServer(page)
+            controller.clientOverride = page
+            _ = controller.session.ensureEngine()
+            let composer = controller.composer, control: Modifiers = [.control, .leftControl]
+            composer.voiceEnabled = true
+            func tapPair(at time: TimeInterval) {
+                _ = composer.handleFlagsChanged(key: .function, modifiers: .function, timestamp: time)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: control.union(.function), timestamp: time + 0.05)
+                _ = composer.handleFlagsChanged(key: .function, modifiers: control, timestamp: time + 0.1)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: [], timestamp: time + 0.15)
+            }
+            tapPair(at: 1000)
+            guard case let .listening(id, _) = composer.voice else { return say("finishing", false) }
+            _ = composer.voiceText("hello there", id: id)
+            tapPair(at: 1010)
+            say("finishing", composer.voice == .finishing(id: id, text: "hello there"))
+            secure = way == "password" || way == "finished"
+            if way == "finished" { controller.received(.voice(.finished("hello there", id: id))) } else { controller.pointerDown() }
+            pump(0.1)
+            if way == "late" { secure = true }
+            pump(0.8)
+            say("typed", page.document)
+        }
+
         static let keys: [(String, UInt16)] = [("a", 0), ("b", 11), ("c", 8)]
         static let keysThenReturn: [(String, UInt16)] = [("a", 0), ("\r", 36)]
 
@@ -635,6 +725,8 @@ enum ControllerOffMainChild {
         case "control-return": OffMain.control(OffMain.keysThenReturn)
         case "keys-return": OffMain.keysWhileSettling(OffMain.keysThenReturn)
         case "pause": OffMain.pause()
+        case let way? where way.hasPrefix("heard-"): OffMain.heard(String(way.dropFirst("heard-".count)))
+        case let way? where way.hasPrefix("click-"): OffMain.clicked(String(way.dropFirst("click-".count)))
         case "password-field": OffMain.passwordField()
         case "ghost": OffMain.ghost()
         case "settings-ghost": OffMain.settingsGhost()
