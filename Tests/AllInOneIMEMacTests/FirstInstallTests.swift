@@ -19,6 +19,8 @@ struct FirstInstallTests {
         #expect(show.contains("model.inputSourcesChanged(added: sourceAdded(), switchTo: { comeBackSwitched(model) })"), "\(show)")
         let back = try source.block(window, "private static func comeBackSwitched(")
         #expect(back.contains("comeBack()") && back.contains("switchToOurs(for: model)"), "\(back)")
+        let again = try source.block(window, "static func comeBack()")
+        #expect(again.contains("if SystemSettings.covers(window) { bringToFront(window) }"), "System Settings covers it again: \(again)")
         let tries = try source.block(window, "static func switchToOurs(")
         #expect(tries.contains("model.step == 1"), "tries again after the user moved on or chose another: \(tries)")
     }
@@ -38,11 +40,12 @@ struct FirstInstallTests {
         let report = try Review076SecondPassChild.run("start-settings-sheet")
         #expect(report["listOpen"] == "true" && report["listOpenOn15"] == "true", "System Settings stays on the list: \(report)")
         #expect(report["listClosed"] == "false", "System Settings is quit for nothing: \(report)")
+        #expect(report["startBehind"] == "true" && report["startInFront"] == "false", "\(report)")
         let settings = try source.code("Sources/AllInOneIME/SystemSettings.swift")
         #expect(try source.block(settings, "static func open(").contains("running.terminate()"))
         let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
-        let prompt = try source.block(card, "static func promptForAccessibility()")
-        #expect(prompt.contains("SystemSettings.open(") && prompt.contains("AccessibilityStepsPanel.show()"), "\(prompt)")
+        let prompt = try source.block(card, "static func promptForAccessibility(afresh")
+        #expect(prompt.contains("StartWindow.stayBehindSettings()") && prompt.contains("SystemSettings.open(") && prompt.contains("AccessibilityStepsPanel.show()"), "\(prompt)")
     }
 
     @Test func everyStepFitsTheWindowWithMacOS273sSteps() throws {
@@ -55,8 +58,6 @@ struct FirstInstallTests {
             #expect(heights.count == 4 && heights.allSatisfy { $0 <= room }, "\(language): a step's last row is out of the window: \(heights) of \(room)")
         }
         #expect(languages.allSatisfy { (report["\($0).card"].flatMap { Int($0) } ?? .max) <= room }, "\(report)")
-        print("cards", languages.map { "\($0) \(report["\($0).card"] ?? "")" })
-        print("start heights", languages.map { "\($0) \(report[$0] ?? "")" })
     }
 
     @Test func theStartComesBackOnceAccessibilityIsAllowed() throws {

@@ -115,11 +115,15 @@ enum StartTryFieldReviewChild {
         }
 
         static func settingsSheet() {
-            func sheet(_ windows: [(pid_t, Int)]) -> Bool {
-                SystemSettings.hasSheet(windows.map { SystemSettings.Window(owner: $0.0, layer: $0.1) }, of: 700)
+            func listed(_ windows: [(pid_t, Int)]) -> [SystemSettings.Window] {
+                windows.enumerated().map { SystemSettings.Window(owner: $1.0, layer: $1.1, number: $0) }
             }
+            func sheet(_ windows: [(pid_t, Int)]) -> Bool { SystemSettings.hasSheet(listed(windows), of: 700) }
+            func covered(_ windows: [(pid_t, Int)]) -> Bool { SystemSettings.covers(2, in: listed(windows), of: 700) }
             say("listOpen", sheet([(700, 0), (700, 0), (81, 25), (502, 0)]))
             say("listOpenOn15", sheet([(502, 0), (700, 0), (81, 25), (700, 0)]))
+            say("startBehind", covered([(81, 25), (700, 0), (900, 0)]))
+            say("startInFront", covered([(81, 25), (502, 0), (900, 0), (700, 0)]))
             say("listClosed", sheet([(700, 0), (81, 25), (502, 0), (502, 0)]))
         }
 

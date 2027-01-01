@@ -5,7 +5,7 @@ import SwiftUI
 struct StartView: View {
     static let size = windowSize(itemByItem: AccessibilityPane.opensItemByItem)
 
-    static func windowSize(itemByItem: Bool) -> NSSize { NSSize(width: 560, height: itemByItem ? 560 : 440) }
+    static func windowSize(itemByItem: Bool) -> NSSize { NSSize(width: 560, height: itemByItem ? 530 : 440) }
 
     @ObservedObject var model: StartModel
     @ObservedObject var settings: SettingsModel

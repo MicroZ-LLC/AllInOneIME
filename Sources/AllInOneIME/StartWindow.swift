@@ -134,6 +134,7 @@ enum StartWindow {
     private static var observers: [NSObjectProtocol] = []
     private static var signIn: AnyCancellable?
     private static var ready: AnyCancellable?
+    private static var comingBack: Task<Void, Never>?
     private(set) static var shownAt: Date?
 
     static var isKey: Bool { NSApp.isActive && window != nil && NSApp.keyWindow === window }
@@ -233,8 +234,19 @@ enum StartWindow {
     }
 
     static func comeBack() {
-        if let window { bringToFront(window) }
+        guard let window else { return }
+        bringToFront(window)
+        comingBack?.cancel()
+        comingBack = Task {
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, window === self.window else { return }
+                if SystemSettings.covers(window) { bringToFront(window) }
+            }
+        }
     }
+
+    static func stayBehindSettings() { comingBack?.cancel() }
 
     private static func comeBackSwitched(_ model: StartModel) {
         comeBack()

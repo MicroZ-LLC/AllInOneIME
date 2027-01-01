@@ -94,14 +94,16 @@ struct StartPermissionsCard: View {
                 await refresh()
             }
         case .openSettings:
+            StartWindow.stayBehindSettings()
             SystemSettings.open(StartPermissions.settingsURL(for: permission))
         }
     }
 
-    static func promptForAccessibility() {
+    static func promptForAccessibility(afresh: Bool = false) {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility))
+        StartWindow.stayBehindSettings()
+        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility), afresh: afresh)
         AccessibilityStepsPanel.show()
     }
 

@@ -9,7 +9,7 @@ enum AccessibilityStepsPanel {
     static func show() {
         guard let clicks = AccessibilityPane.clicks(), !AXIsProcessTrusted() else { return }
         close()
-        let host = NSHostingController(rootView: AccessibilityStepsView(clicks: clicks, again: StartPermissionsCard.promptForAccessibility, allowed: close))
+        let host = NSHostingController(rootView: AccessibilityStepsView(clicks: clicks, again: openAgain, allowed: close))
         let panel = NSPanel(contentViewController: host)
         panel.styleMask = [.titled, .closable, .nonactivatingPanel, .fullSizeContentView]
         panel.titlebarAppearsTransparent = true
@@ -23,6 +23,8 @@ enum AccessibilityStepsPanel {
         panel.orderFrontRegardless()
         self.panel = panel
     }
+
+    private static func openAgain() { StartPermissionsCard.promptForAccessibility(afresh: true) }
 
     static func close() {
         panel?.close()
@@ -48,7 +50,7 @@ struct AccessibilityStepsView: View {
             }
             Button(tr("没看到？再打开一次", "Not listed? Open it again"), action: again).buttonStyle(.link)
         }
-        .padding(.horizontal, 16).padding(.top, 32).padding(.bottom, 16)
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16)
         .frame(width: Self.width, alignment: .topLeading)
         .task {
             while !Task.isCancelled, !AXIsProcessTrusted() {
