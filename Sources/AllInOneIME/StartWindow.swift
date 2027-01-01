@@ -263,6 +263,7 @@ enum StartWindow {
     private static func closed(_ model: StartModel) {
         model.close()
         dropKeys()
+        AccessibilityStepsPanel.close()
 
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)

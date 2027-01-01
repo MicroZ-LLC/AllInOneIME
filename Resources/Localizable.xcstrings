@@ -6634,6 +6634,53 @@
         }
       }
     },
+    "Allow AllInOneIME" : {
+      "comment" : "允许 AllInOneIME",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir AllInOneIME"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser AllInOneIME"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME を許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir o AllInOneIME"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許 AllInOneIME"
+          }
+        }
+      }
+    },
     "Allow AllInOneIME in System Settings → Privacy & Security → Accessibility, then lock it again." : {
       "comment" : "先在系统设置的「隐私与安全性 → 辅助功能」里允许 AllInOneIME，再锁一次。",
       "localizations" : {
@@ -10496,6 +10543,194 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已清除"
+          }
+        }
+      }
+    },
+    "Click +, then AllInOneIME Input under Recently Requested" : {
+      "comment" : "点 +，选「最近请求」里的 AllInOneIME Input",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf +, dann auf AllInOneIME Input unter „Zuletzt angefordert“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en + y luego en AllInOneIME Input, en Solicitudes recientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur +, puis sur AllInOneIME Input sous « Demande récente »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ をクリックし、「最近の要求」の AllInOneIME Input を選ぶ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+를 클릭하고 ‘최근 요청’에서 AllInOneIME Input 선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em + e depois em AllInOneIME Input, em Solicitações recentes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點 +，選「最近要求」裡的 AllInOneIME Input"
+          }
+        }
+      }
+    },
+    "Click Allow System & App Protection Override, then type your login password" : {
+      "comment" : "点「允许系统与App保护覆盖」，再输入登录密码",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Umgehen der Schutzfunktionen für System und Apps erlauben“ und gib dein Anmeldepasswort ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Permitir anular las protecciones del sistema y las apps y escribe tu contraseña de inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Permettre d’ignorer les protections du système et des apps », puis saisissez votre mot de passe de session"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システムとアプリの保護の上書きを許可」をクリックし、ログインパスワードを入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘시스템 및 앱 보호 기능 오버라이드’ 허용을 클릭하고 로그인 암호 입력"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Permitir Anulação da Proteção do Sistema e dos Apps e digite sua senha de início de sessão"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點最下面的「允許覆蓋系統與App防護」（香港是「允許系統與App保護覆蓋」），再輸入登入密碼"
+          }
+        }
+      }
+    },
+    "Click OK on all 5 items; scroll down for the rest" : {
+      "comment" : "5 项都点「好」，往下滚还有",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke bei allen 5 Punkten auf OK; scrolle dazu nach unten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Aceptar en los 5 puntos; desplázate hacia abajo para ver el resto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur OK pour les 5 éléments ; faites défiler pour voir la suite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5項目すべてで「OK」をクリック。残りは下にスクロール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5개 항목에서 모두 확인 클릭. 나머지는 아래로 스크롤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em OK nos 5 itens; role para baixo para ver o resto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 項都點「好」，往下捲還有"
+          }
+        }
+      }
+    },
+    "Click Override System Protections" : {
+      "comment" : "点「覆盖系统保护」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Schutzfunktionen des Systems umgehen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Anular protecciones del sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Ignorer les protections système »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システム保護を上書き」をクリック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘시스템 보호 기능 오버라이드’ 클릭"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Ignorar Proteções do Sistema"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「覆蓋系統防護」（香港是「覆蓋系統保護」）"
           }
         }
       }
@@ -23046,6 +23281,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安裝"
+          }
+        }
+      }
+    },
+    "Not listed? Open it again" : {
+      "comment" : "没看到？再打开一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht dabei? Erneut öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No aparece? Ábrelo otra vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absent ? Rouvrir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見当たらない？もう一度開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안 보이나요? 다시 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não aparece? Abra de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒看到？再打開一次"
           }
         }
       }
@@ -37998,49 +38280,49 @@
         }
       }
     },
-    "This macOS takes a few more clicks: Allow → + → AllInOneIME Input under Recently Requested → Override System Protections → OK on all 5 items (scroll down for the rest) → Allow System & App Protection Override → your login password. The red warning is the same one macOS shows for every app that asks for this. To type Chinese first, just click Continue." : {
-      "comment" : "这版 macOS 要多点几下：点「允许」→ + →「最近请求」里的 AllInOneIME Input →「覆盖系统保护」→ 5 项都点「好」（往下滚还有）→「允许系统与App保护覆盖」→ 输入登录密码。红色警告是 macOS 对每个要这项权限的 App 说的同一段话。只想先打中文，点「继续」就行。",
+    "This macOS takes a few more clicks: click Allow, then follow the steps that appear at the left of the screen. The red warning is the same one macOS shows for every app that asks for this. To type Chinese first, just click Continue." : {
+      "comment" : "这版 macOS 要多点几下：点「允许」，再照着屏幕左边出现的步骤点。红色警告是 macOS 对每个要这项权限的 App 说的同一段话。只想先打中文，点「继续」就行。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses macOS braucht ein paar Klicks mehr: Erlauben → + → AllInOneIME Input unter „Zuletzt angefordert“ → „Schutzfunktionen des Systems umgehen“ → bei allen 5 Punkten OK (nach unten scrollen) → „Umgehen der Schutzfunktionen für System und Apps erlauben“ → dein Anmeldepasswort. Die rote Warnung zeigt macOS bei jeder App, die danach fragt. Willst du erst Chinesisch tippen, klicke einfach auf „Weiter“."
+            "value" : "Dieses macOS braucht ein paar Klicks mehr: Klicke auf „Erlauben“ und folge dann den Schritten, die links auf dem Bildschirm erscheinen. Die rote Warnung zeigt macOS bei jeder App, die danach fragt. Willst du erst Chinesisch tippen, klicke einfach auf „Weiter“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este macOS pide unos clics más: Permitir → + → AllInOneIME Input en Solicitudes recientes → Anular protecciones del sistema → Aceptar en los 5 puntos (desplázate hacia abajo) → Permitir anular las protecciones del sistema y las apps → tu contraseña de inicio de sesión. El aviso rojo es el mismo que macOS muestra para cualquier app que lo pide. Para escribir antes en chino, haz clic en Continuar."
+            "value" : "Este macOS pide unos clics más: haz clic en Permitir y sigue los pasos que aparecen a la izquierda de la pantalla. El aviso rojo es el mismo que macOS muestra para cualquier app que lo pide. Para escribir antes en chino, haz clic en Continuar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce macOS demande quelques clics de plus : Autoriser → + → AllInOneIME Input sous « Demande récente » → « Ignorer les protections système » → OK pour les 5 éléments (faites défiler) → « Permettre d’ignorer les protections du système et des apps » → votre mot de passe de session. L’avertissement rouge est le même pour toutes les apps qui le demandent. Pour taper d’abord en chinois, cliquez simplement sur Continuer."
+            "value" : "Ce macOS demande quelques clics de plus : cliquez sur Autoriser, puis suivez les étapes qui apparaissent à gauche de l’écran. L’avertissement rouge est le même pour toutes les apps qui le demandent. Pour taper d’abord en chinois, cliquez simplement sur Continuer."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この macOS では、あと数回クリックが必要です：「許可」→ + →「最近の要求」の AllInOneIME Input →「システム保護を上書き」→ 5項目すべてで「OK」（下にスクロール）→「システムとアプリの保護の上書きを許可」→ ログインパスワード。赤い警告は、これを求めるすべてのアプリに macOS が出す同じものです。先に中国語を入力したいときは、「続ける」をクリックしてください。"
+            "value" : "この macOS では、あと数回クリックが必要です。「許可」をクリックし、画面の左に出る手順に従ってください。赤い警告は、これを求めるすべてのアプリに macOS が出す同じものです。先に中国語を入力したいときは、「続ける」をクリックしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 macOS에서는 몇 번 더 클릭해야 합니다: 허용 → + → ‘최근 요청’의 AllInOneIME Input → ‘시스템 보호 기능 오버라이드’ → 5개 항목 모두 확인(아래로 스크롤) → ‘시스템 및 앱 보호 기능 오버라이드’ 허용 → 로그인 암호. 빨간 경고는 이 권한을 요청하는 모든 앱에 macOS가 똑같이 보여 줍니다. 중국어부터 입력하려면 계속을 클릭하세요."
+            "value" : "이 macOS에서는 몇 번 더 클릭해야 합니다. 허용을 클릭한 다음 화면 왼쪽에 나타나는 단계를 따라 하세요. 빨간 경고는 이 권한을 요청하는 모든 앱에 macOS가 똑같이 보여 줍니다. 중국어부터 입력하려면 계속을 클릭하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este macOS pede alguns cliques a mais: Permitir → + → AllInOneIME Input em Solicitações recentes → Ignorar Proteções do Sistema → OK nos 5 itens (role para baixo) → Permitir Anulação da Proteção do Sistema e dos Apps → sua senha de início de sessão. O aviso vermelho é o mesmo que o macOS mostra para todo app que pede isso. Para digitar em chinês primeiro, é só clicar em Continuar."
+            "value" : "Este macOS pede alguns cliques a mais: clique em Permitir e siga os passos que aparecem à esquerda da tela. O aviso vermelho é o mesmo que o macOS mostra para todo app que pede isso. Para digitar em chinês primeiro, é só clicar em Continuar."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這版 macOS 要多點幾下：點「允許」→ + →「最近要求」裡的 AllInOneIME Input →「覆蓋系統…」→ 5 項都點「好」（往下捲還有）→ 最下面的「允許…」→ 輸入登入密碼。紅色警告是 macOS 對每個要這項權限的 App 說的同一段話。只想先打中文，點「繼續」就行。"
+            "value" : "這版 macOS 要多點幾下：點「允許」，再照著螢幕左邊出現的步驟點。紅色警告是 macOS 對每個要這項權限的 App 說的同一段話。只想先打中文，點「繼續」就行。"
           }
         }
       }

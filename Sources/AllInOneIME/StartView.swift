@@ -121,7 +121,10 @@ struct StartView: View {
             HStack {
                 Button(tr("跳过上手", "Skip")) { StartWindow.close() }.buttonStyle(.link)
                 Spacer()
-                Button(tr("继续", "Continue")) { model.permissionsDone() }
+                Button(tr("继续", "Continue")) {
+                    AccessibilityStepsPanel.close()
+                    model.permissionsDone()
+                }
                     .controlSize(.large).keyboardShortcut(.defaultAction)
             }
         }

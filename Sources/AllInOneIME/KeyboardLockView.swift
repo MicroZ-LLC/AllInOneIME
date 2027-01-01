@@ -118,7 +118,8 @@ private struct RefusedCard: View {
                 if refusal == .accessibility {
                     Button(tr("打开系统设置", "Open System Settings")) {
                         close()
-                        NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: .accessibility))
+                        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility))
+                        AccessibilityStepsPanel.show()
                     }
                 }
             }

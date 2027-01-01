@@ -13,8 +13,8 @@ struct StartPermissionsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             card
-            if let status = statuses[.accessibility], status != .granted, let steps = AccessibilityPane.steps(itemByItem: itemByItem) {
-                Text(steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let status = statuses[.accessibility], status != .granted, let allowing = AccessibilityPane.allowing(itemByItem: itemByItem) {
+                Text(allowing).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .task {
@@ -94,14 +94,15 @@ struct StartPermissionsCard: View {
                 await refresh()
             }
         case .openSettings:
-            NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: permission))
+            SystemSettings.open(StartPermissions.settingsURL(for: permission))
         }
     }
 
     static func promptForAccessibility() {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-        NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: .accessibility))
+        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility))
+        AccessibilityStepsPanel.show()
     }
 
     private func refresh() async {

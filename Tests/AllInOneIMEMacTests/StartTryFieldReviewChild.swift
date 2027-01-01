@@ -19,6 +19,7 @@ enum StartTryFieldReviewChild {
     }
 
     static let ways = #"""
+
     import SwiftUI
 
     extension P2 {
@@ -107,8 +108,19 @@ enum StartTryFieldReviewChild {
             say("room", Int(StartView.windowSize(itemByItem: true).height))
             for language in UIText.shipped {
                 UIText.choice = InterfaceLanguage.setting(for: language)
+                let card = AccessibilityStepsView(clicks: AccessibilityPane.clicks(itemByItem: true) ?? [], again: {}, allowed: {})
+                say("\(language).card", Int(NSHostingView(rootView: card).fittingSize.height))
                 say(language, (1...StartModel.stepCount).map { String(startHeight($0)) }.joined(separator: " "))
             }
+        }
+
+        static func settingsSheet() {
+            func sheet(_ windows: [(pid_t, Int)]) -> Bool {
+                SystemSettings.hasSheet(windows.map { SystemSettings.Window(owner: $0.0, layer: $0.1) }, of: 700)
+            }
+            say("listOpen", sheet([(700, 0), (700, 0), (81, 25), (502, 0)]))
+            say("listOpenOn15", sheet([(502, 0), (700, 0), (81, 25), (700, 0)]))
+            say("listClosed", sheet([(700, 0), (81, 25), (502, 0), (502, 0)]))
         }
 
         static func startHeight(_ step: Int) -> Int {
@@ -130,6 +142,7 @@ enum StartTryFieldReviewChild {
             case "start-became-key": windowBecameKey()
             case "start-source-added": sourceAdded()
             case "start-chinese-question": chineseQuestion()
+            case "start-settings-sheet": settingsSheet()
             case "start-fits": startFits()
             default: return false
             }

@@ -31,7 +31,18 @@ struct FirstInstallTests {
         }
         let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
         let body = try source.block(card, "var body: some View")
-        #expect(body.contains("status != .granted, let steps = AccessibilityPane.steps(itemByItem: itemByItem)"), "\(body)")
+        #expect(body.contains("status != .granted, let allowing = AccessibilityPane.allowing(itemByItem: itemByItem)"), "\(body)")
+    }
+
+    @Test func allowOpensItsPageWhileTheInputSourcesListIsStillOpen() throws {
+        let report = try Review076SecondPassChild.run("start-settings-sheet")
+        #expect(report["listOpen"] == "true" && report["listOpenOn15"] == "true", "System Settings stays on the list: \(report)")
+        #expect(report["listClosed"] == "false", "System Settings is quit for nothing: \(report)")
+        let settings = try source.code("Sources/AllInOneIME/SystemSettings.swift")
+        #expect(try source.block(settings, "static func open(").contains("running.terminate()"))
+        let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
+        let prompt = try source.block(card, "static func promptForAccessibility()")
+        #expect(prompt.contains("SystemSettings.open(") && prompt.contains("AccessibilityStepsPanel.show()"), "\(prompt)")
     }
 
     @Test func everyStepFitsTheWindowWithMacOS273sSteps() throws {
@@ -43,6 +54,8 @@ struct FirstInstallTests {
             let heights = (report[language] ?? "").split(separator: " ").compactMap { Int($0) }
             #expect(heights.count == 4 && heights.allSatisfy { $0 <= room }, "\(language): a step's last row is out of the window: \(heights) of \(room)")
         }
+        #expect(languages.allSatisfy { (report["\($0).card"].flatMap { Int($0) } ?? .max) <= room }, "\(report)")
+        print("cards", languages.map { "\($0) \(report["\($0).card"] ?? "")" })
         print("start heights", languages.map { "\($0) \(report[$0] ?? "")" })
     }
 
