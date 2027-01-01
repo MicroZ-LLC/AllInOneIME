@@ -26,6 +26,8 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - On Get Started's last page, the list opens when you type on after the `@` that is already there, and when you click an
   example. Before, both only put text in the field. The examples are above the field now, so the list doesn't cover them,
   and the window comes back to the front once you've answered whether AllInOneIME may use Reminders.
+- Settings no longer says AllInOneIME isn't in your input sources when you added it in System
+  Settings.
 
 ## zh-CN
 
@@ -39,3 +41,4 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - 允许「辅助功能」以后，还是用着 AllInOneIME：macOS 问完密码，可能把你留在「美国」键盘上。
 - macOS 27.3 把「辅助功能」改叫「系统与App保护覆盖」，允许它要多点几下；每一步现在都留在屏幕左边，照着点就行。
 - 「开始使用」最后一页，接着已经填好的 `@` 往下打，或者点一个例子，列表都会出来；以前只是把字填进框里。例子移到了输入框上面，不会被列表盖住；回答完能不能用「提醒事项」以后，窗口也会回到最前面。
+- 在系统设置里加好 AllInOneIME 以后，「设置」不再说它不在你的输入法列表里。

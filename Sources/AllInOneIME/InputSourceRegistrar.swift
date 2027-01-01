@@ -107,7 +107,7 @@ enum InputSourceRegistrar {
     }
 
     static var isInUserList: Bool {
-        userList().map { InputSourceList.contains($0, bundleID: bundleID) } ?? false
+        InputSourceList.isListed(bundleID, in: userList(), or: InputSourceList.thirdParty())
     }
 
     enum ListUpdate { case unchanged, written, failed }

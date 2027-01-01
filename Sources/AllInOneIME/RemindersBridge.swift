@@ -20,6 +20,8 @@ enum RemindersBridge {
         case failed(code: Int)
     }
 
+    static var asksFirst: Bool { EKEventStore.authorizationStatus(for: .reminder) == .notDetermined }
+
     @discardableResult
     static func add(_ draft: ReminderDraft) async throws -> String {
         let id = try await withStore { store in

@@ -209,7 +209,7 @@ enum DoctorSession {
             enabling = Task { @MainActor in
                 await before?.value
                 if let source = await R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
-                if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
+                if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0, unlessIn: InputSourceList.thirdParty()) } }
             }
         case let .openPrivacy(pane):
             NSWorkspace.shared.openWithoutWaiting(pane.url)

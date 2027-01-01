@@ -101,9 +101,17 @@ struct FirstInstallTests {
 
     @Test func theStartComesBackOnceRemindersIsAnswered() throws {
         let services = try source.code("Sources/AllInOneIME/SessionServices+Mac.swift")
-        #expect(services.contains("StartWindow.backInFront { _ = try await RemindersBridge.add(draft) }"), "System Settings covers it after the answer")
+        #expect(services.contains("StartWindow.backInFront(ifAsked: RemindersBridge.asksFirst) { _ = try await RemindersBridge.add(draft) }"),
+                "System Settings covers it after the answer")
         let back = try source.block(try source.code("Sources/AllInOneIME/StartWindow.swift"), "nonisolated static func backInFront(")
-        #expect(back.contains("if wasInFront { await comeBack() }"), "\(back)")
+        #expect(back.contains("guard asks, await isKey else") && back.contains("await comeBackToStay()"), "\(back)")
+    }
+
+    @Test func settingsAndTheInstallerKnowAnInputSourceAddedInSystemSettings() throws {
+        for path in ["AllInOneIME/InputSourceRegistrar.swift", "AllInOneIMEInstaller/Installer.swift",
+                     "AllInOneIMEMac/IdentityFinish.swift"] {
+            #expect(try source.code("Sources/" + path).contains("or: InputSourceList.thirdParty())"), "\(path)")
+        }
     }
 
     @Test func updatesAreNotSpokenOfWhileTheStartIsOpen() throws {

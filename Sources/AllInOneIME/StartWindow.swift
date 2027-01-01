@@ -248,12 +248,17 @@ enum StartWindow {
         }
     }
 
-    nonisolated static func backInFront(after asking: @Sendable () async throws -> Void) async throws {
-        let wasInFront = await isKey
+    nonisolated static func backInFront(ifAsked asks: Bool, after asking: @Sendable () async throws -> Void) async throws {
+        guard asks, await isKey else { return try await asking() }
         var failure: Error?
         do { try await asking() } catch { failure = error }
-        if wasInFront { await comeBack() }
+        await comeBackToStay()
         if let failure { throw failure }
+    }
+
+    private static func comeBackToStay() async {
+        comeBack()
+        await Steady.wait { window.map { isKey && !SystemSettings.covers($0) } ?? true }
     }
 
     static func lookForOurs(_ model: StartModel) {

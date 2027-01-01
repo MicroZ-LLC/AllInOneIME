@@ -193,7 +193,7 @@ func register() -> Int32 {
     }
     let enabled = InputSourceRegistrar.waitUntilEnabled(timeout: 2)
     if enabled {
-        switch InputSourceRegistrar.updateUserList({ InputSourceList.adding(InputSourceRegistrar.bundleID, to: $0) }) {
+        switch InputSourceRegistrar.updateUserList({ InputSourceList.adding(InputSourceRegistrar.bundleID, to: $0, unlessIn: InputSourceList.thirdParty()) }) {
         case .written: print("input list:  added to your input sources (Ctrl+Space reaches it now)")
         case .failed: printError("could not add it to your input sources (\(InputSourceList.domain))")
         case .unchanged: break
