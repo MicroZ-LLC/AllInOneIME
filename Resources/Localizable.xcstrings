@@ -33621,49 +33621,49 @@
         }
       }
     },
-    "Since macOS 27.3, that page is called System & App Protection Override." : {
-      "comment" : "从 macOS 27.3 起，这一页叫「系统与App保护覆盖」。",
+    "Since macOS 27.3, it's System Settings → Privacy & Security → System & App Protection Override." : {
+      "comment" : "从 macOS 27.3 起，它在 系统设置 → 隐私与安全 →「系统与App保护覆盖」。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seit macOS 27.3 heißt diese Seite „Umgehen von Schutzfunktionen für System und Apps“."
+            "value" : "Seit macOS 27.3: Systemeinstellungen → Datenschutz & Sicherheit → „Umgehen von Schutzfunktionen für System und Apps“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desde macOS 27.3, esa página se llama Anulación de las protecciones del sistema y las apps."
+            "value" : "Desde macOS 27.3: Ajustes del Sistema → Privacidad y seguridad → Anulación de las protecciones del sistema y las apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Depuis macOS 27.3, cette page s’appelle « Ignorer les protections du système et des apps »."
+            "value" : "Depuis macOS 27.3 : Réglages Système → Confidentialité et sécurité → « Ignorer les protections du système et des apps »."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 27.3 から、このページは「システムとアプリの保護の上書き」という名前です。"
+            "value" : "macOS 27.3 からは、システム設定 → プライバシーとセキュリティ →「システムとアプリの保護の上書き」にあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 27.3부터 이 페이지의 이름은 ‘시스템 및 앱 보호 기능 오버라이드’입니다."
+            "value" : "macOS 27.3부터는 시스템 설정 → 개인정보 보호 및 보안 → ‘시스템 및 앱 보호 기능 오버라이드’에 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desde o macOS 27.3, essa página se chama Ignorar Proteção do Sistema e dos Apps."
+            "value" : "Desde o macOS 27.3: Ajustes do Sistema → Privacidade e Segurança → Ignorar Proteção do Sistema e dos Apps."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從 macOS 27.3 起，這一頁叫「覆蓋系統與App防護」。"
+            "value" : "從 macOS 27.3 起，它在 系統設定 → 隱私權與安全性 →「覆蓋系統與App防護」（香港：私隱與保安 →「系統與App保護覆蓋」）。"
           }
         }
       }
@@ -37998,49 +37998,49 @@
         }
       }
     },
-    "This macOS takes a few more clicks: Allow → + → AllInOneIME Input under Recently Requested → Override System Protections → OK on all 5 items → Allow System & App Protection Override. The red warning is the same one macOS shows for every app that asks for this. To type Chinese first, just click Continue." : {
-      "comment" : "这版 macOS 要多点几下：点「允许」→ + →「最近请求」里的 AllInOneIME Input →「覆盖系统保护」→ 5 项都点「好」→「允许系统与App保护覆盖」。红色警告是 macOS 对每个要这项权限的 App 说的同一段话。只想先打中文，点「继续」就行。",
+    "This macOS takes a few more clicks: Allow → + → AllInOneIME Input under Recently Requested → Override System Protections → OK on all 5 items (scroll down for the rest) → Allow System & App Protection Override → your login password. The red warning is the same one macOS shows for every app that asks for this. To type Chinese first, just click Continue." : {
+      "comment" : "这版 macOS 要多点几下：点「允许」→ + →「最近请求」里的 AllInOneIME Input →「覆盖系统保护」→ 5 项都点「好」（往下滚还有）→「允许系统与App保护覆盖」→ 输入登录密码。红色警告是 macOS 对每个要这项权限的 App 说的同一段话。只想先打中文，点「继续」就行。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses macOS braucht ein paar Klicks mehr: Erlauben → + → AllInOneIME Input unter „Zuletzt angefordert“ → „Schutzfunktionen des Systems umgehen“ → bei allen 5 Punkten OK → „Umgehen der Schutzfunktionen für System und Apps erlauben“. Die rote Warnung zeigt macOS bei jeder App, die danach fragt. Willst du erst Chinesisch tippen, klicke einfach auf „Weiter“."
+            "value" : "Dieses macOS braucht ein paar Klicks mehr: Erlauben → + → AllInOneIME Input unter „Zuletzt angefordert“ → „Schutzfunktionen des Systems umgehen“ → bei allen 5 Punkten OK (nach unten scrollen) → „Umgehen der Schutzfunktionen für System und Apps erlauben“ → dein Anmeldepasswort. Die rote Warnung zeigt macOS bei jeder App, die danach fragt. Willst du erst Chinesisch tippen, klicke einfach auf „Weiter“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este macOS pide unos clics más: Permitir → + → AllInOneIME Input en Solicitudes recientes → Anular protecciones del sistema → Aceptar en los 5 puntos → Permitir anular las protecciones del sistema y las apps. El aviso rojo es el mismo que macOS muestra para cualquier app que lo pide. Para escribir antes en chino, haz clic en Continuar."
+            "value" : "Este macOS pide unos clics más: Permitir → + → AllInOneIME Input en Solicitudes recientes → Anular protecciones del sistema → Aceptar en los 5 puntos (desplázate hacia abajo) → Permitir anular las protecciones del sistema y las apps → tu contraseña de inicio de sesión. El aviso rojo es el mismo que macOS muestra para cualquier app que lo pide. Para escribir antes en chino, haz clic en Continuar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce macOS demande quelques clics de plus : Autoriser → + → AllInOneIME Input sous « Demande récente » → « Ignorer les protections système » → OK pour les 5 éléments → « Permettre d’ignorer les protections du système et des apps ». L’avertissement rouge est le même pour toutes les apps qui le demandent. Pour taper d’abord en chinois, cliquez simplement sur Continuer."
+            "value" : "Ce macOS demande quelques clics de plus : Autoriser → + → AllInOneIME Input sous « Demande récente » → « Ignorer les protections système » → OK pour les 5 éléments (faites défiler) → « Permettre d’ignorer les protections du système et des apps » → votre mot de passe de session. L’avertissement rouge est le même pour toutes les apps qui le demandent. Pour taper d’abord en chinois, cliquez simplement sur Continuer."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この macOS では、あと数回クリックが必要です：「許可」→ + →「最近の要求」の AllInOneIME Input →「システム保護を上書き」→ 5項目すべてで「OK」→「システムとアプリの保護の上書きを許可」。赤い警告は、これを求めるすべてのアプリに macOS が出す同じものです。先に中国語を入力したいときは、「続ける」をクリックしてください。"
+            "value" : "この macOS では、あと数回クリックが必要です：「許可」→ + →「最近の要求」の AllInOneIME Input →「システム保護を上書き」→ 5項目すべてで「OK」（下にスクロール）→「システムとアプリの保護の上書きを許可」→ ログインパスワード。赤い警告は、これを求めるすべてのアプリに macOS が出す同じものです。先に中国語を入力したいときは、「続ける」をクリックしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 macOS에서는 몇 번 더 클릭해야 합니다: 허용 → + → ‘최근 요청’의 AllInOneIME Input → ‘시스템 보호 기능 오버라이드’ → 5개 항목 모두 확인 → ‘시스템 및 앱 보호 기능 오버라이드’ 허용. 빨간 경고는 이 권한을 요청하는 모든 앱에 macOS가 똑같이 보여 줍니다. 중국어부터 입력하려면 계속을 클릭하세요."
+            "value" : "이 macOS에서는 몇 번 더 클릭해야 합니다: 허용 → + → ‘최근 요청’의 AllInOneIME Input → ‘시스템 보호 기능 오버라이드’ → 5개 항목 모두 확인(아래로 스크롤) → ‘시스템 및 앱 보호 기능 오버라이드’ 허용 → 로그인 암호. 빨간 경고는 이 권한을 요청하는 모든 앱에 macOS가 똑같이 보여 줍니다. 중국어부터 입력하려면 계속을 클릭하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este macOS pede alguns cliques a mais: Permitir → + → AllInOneIME Input em Solicitações recentes → Ignorar Proteções do Sistema → OK nos 5 itens → Permitir Anulação da Proteção do Sistema e dos Apps. O aviso vermelho é o mesmo que o macOS mostra para todo app que pede isso. Para digitar em chinês primeiro, é só clicar em Continuar."
+            "value" : "Este macOS pede alguns cliques a mais: Permitir → + → AllInOneIME Input em Solicitações recentes → Ignorar Proteções do Sistema → OK nos 5 itens (role para baixo) → Permitir Anulação da Proteção do Sistema e dos Apps → sua senha de início de sessão. O aviso vermelho é o mesmo que o macOS mostra para todo app que pede isso. Para digitar em chinês primeiro, é só clicar em Continuar."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這版 macOS 要多點幾下：點「允許」→ + →「最近要求」裡的 AllInOneIME Input →「覆蓋系統防護」→ 5 項都點「好」→「允許覆蓋系統與App防護」。紅色警告是 macOS 對每個要這項權限的 App 說的同一段話。只想先打中文，點「繼續」就行。"
+            "value" : "這版 macOS 要多點幾下：點「允許」→ + →「最近要求」裡的 AllInOneIME Input →「覆蓋系統…」→ 5 項都點「好」（往下捲還有）→ 最下面的「允許…」→ 輸入登入密碼。紅色警告是 macOS 對每個要這項權限的 App 說的同一段話。只想先打中文，點「繼續」就行。"
           }
         }
       }

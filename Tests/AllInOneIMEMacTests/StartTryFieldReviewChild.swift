@@ -19,6 +19,7 @@ enum StartTryFieldReviewChild {
     }
 
     static let ways = #"""
+    import SwiftUI
 
     extension P2 {
         static func tryInputs() {
