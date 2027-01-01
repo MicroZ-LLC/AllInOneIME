@@ -104,8 +104,9 @@ struct ControllerOffMainTests {
         #expect(report["finishing"] == "true" && report["typed"] == "hello there", "\(report)")
     }
 
-    @Test func aClickInTheSameFieldTypesTheRestWhereItWas() throws {
-        let report = try ControllerOffMainChild.run("click-same")
+    @Test(arguments: ["same", "twice", "blur", "background", "terminal"])
+    func aClickInTheSameFieldTypesTheRestWhereItWas(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("click-" + way)
         #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
         #expect(report["typed"] == ControllerOffMainChild.intended, "\(report)")
     }
@@ -397,9 +398,10 @@ enum ControllerOffMainChild {
 
         static func clicked(_ way: String) {
             make()
-            var secure = false
-            controller.services.secureInputActive = { secure }
+            nonisolated(unsafe) var secure = false
+            SecureInput.probe = { secure ? { -1 } : nil }
             let page = OffMainField()
+            if way == "terminal" { (page.app, page.lag) = ("com.apple.Terminal", 1000) }
             controller.typeOutRandom = { 0.99 }
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 10_000_000) }
             controller.apply([.typeOut(intended)], client: page)
@@ -413,6 +415,20 @@ enum ControllerOffMainChild {
             switch way {
             case "same":
                 page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+            case "twice":
+                page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+                pump(0.1)
+                controller.pointerDown()
+            case "blur":
+                controller.pointerDown()
+                controller.leaveField(.blur, client: page, insertingRest: false)
+            case "terminal":
+                controller.pointerDown()
+            case "background":
+                (SecureInput.bundleID, SecureInput.frontmost) = ({ _ in "com.example.background" }, { 1 })
+                SecureInput.probe = { { 4242 } }
                 controller.pointerDown()
             case "late":
                 controller.pointerDown()
@@ -432,8 +448,8 @@ enum ControllerOffMainChild {
 
         static func heard(_ way: String) {
             make()
-            var secure = false
-            controller.services.secureInputActive = { secure }
+            nonisolated(unsafe) var secure = false
+            SecureInput.probe = { secure ? { -1 } : nil }
             let page = OffMainField()
             controller.activateServer(page)
             controller.clientOverride = page

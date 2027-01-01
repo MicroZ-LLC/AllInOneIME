@@ -356,7 +356,7 @@ In a field that takes typos back (Apple's text views such as TextEdit and Notes,
 the end, or with another key pressed to type the rest at once, the text is exactly the result; Esc (or leaving the
 field) in the middle of a typo takes the typo out first, so the field holds an exact start of the result. If the
 cursor moves while a typo shows (a click), the typo is taken out where it was. A click stops the typing: a moment later
-the rest goes in where it was, without typos, if the field is still the same one; in another field, a password field
+(or as soon as you type) the rest goes in where it was, without typos, if the field is still the same one; in another field, a password field
 above all, or where the app doesn't tell, it isn't typed.
 
 Typos are never made in terminals, nor in apps that don't tell the input method where the cursor is. Each time, the

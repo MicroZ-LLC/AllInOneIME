@@ -225,7 +225,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var stopsInsertingRest: Bool?
     var keysWhileStopping: [(event: NSEvent, client: IMKTextInput?)] = []
     var typingField: TypingField?
-    var typingPastes = false
+    var typingPastes = false, late = LateText()
     var caretAfterTyping: Int?
 
     var canPasteInTerminal: @MainActor () -> Bool = { TerminalPaste.isAllowed() }

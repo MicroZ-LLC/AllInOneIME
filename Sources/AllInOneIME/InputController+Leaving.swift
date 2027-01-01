@@ -7,6 +7,7 @@ extension AllInOneIMEInputController {
     @MainActor
     func leaveField(_ event: SessionEvent, client target: IMKTextInput?, insertingRest: Bool) {
         commitRow()
+        if case .blur = event { putLateText() }
         cancelPendingReplace("the field left, or the app asked for what is composed")
         if case .blur = event, stopsInsertingRest != nil, keysWhileStopping.isEmpty {
             stopsInsertingRest = false
@@ -14,38 +15,6 @@ extension AllInOneIMEInputController {
             stopTyping(insertingRest: insertingRest, waiting: keysWhileStopping.isEmpty)
         }
         apply(textForThisField(after: event, client: target), client: target)
-    }
-
-    static let clickSettles = 0.3
-
-    @MainActor
-    func textForThisField(after event: SessionEvent, client: IMKTextInput? = nil) -> [SessionOutput] {
-        let spoke = composer.voice != .off
-        let outputs = session.handle(event).outputs
-        let clicked = if case .pointerDown = event { true } else { false }
-        guard clicked && spoke || services.secureInputActive() else { return outputs }
-        var (kept, late) = ([SessionOutput](), [String]())
-        for output in outputs {
-            switch output {
-            case let .commit(text), let .commitAfterKey(text), let .typeOut(text): late.append(text)
-            case let .replace(text, _): late.append(text)
-            default: kept.append(output)
-            }
-        }
-        if !late.isEmpty { putInOnceClickSettles(late.joined(), into: client ?? clientOverride ?? self.client()) }
-        return kept
-    }
-
-    @MainActor
-    private func putInOnceClickSettles(_ text: String, into target: IMKTextInput?) {
-        let sleep = typeOutSleep
-        Task { @MainActor in
-            await sleep(Self.clickSettles)
-            guard !self.services.secureInputActive() else {
-                return log.notice("text that came late is dropped: secure input is on (a password field)")
-            }
-            self.insert(text, into: target)
-        }
     }
 
     override func cancelComposition() {
@@ -84,6 +53,7 @@ extension AllInOneIMEInputController {
         } else {
             if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
             typingField?.clicked = true
+            waitForClickToSettle()
             leaveField(.pointerDown, client: nil, insertingRest: true)
         }
         KeyGuard.shared.focusMayMove()
@@ -92,6 +62,7 @@ extension AllInOneIMEInputController {
     @MainActor
     func fieldChanged() {
         log.notice("another field has the focus while composing: what is being typed is dropped")
+        late.rest = nil
         cancelPendingReplace("another field has the focus")
         if stopsInsertingRest != nil, keysWhileStopping.isEmpty { stopsInsertingRest = false }
         stopTyping(insertingRest: false, waiting: keysWhileStopping.isEmpty)
