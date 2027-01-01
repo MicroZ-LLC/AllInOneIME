@@ -94,6 +94,11 @@ enum InputSourceRegistrar {
         return string(current, kTISPropertyInputSourceID)
     }
 
+    static func select() -> Bool {
+        guard let source = source() else { return false }
+        return TISSelectInputSource(source) == noErr
+    }
+
     static var bundleID: String { Bundle.main.bundleIdentifier ?? sourceID }
 
     static func userList() -> [[String: Any]]? {
@@ -102,7 +107,7 @@ enum InputSourceRegistrar {
     }
 
     static var isInUserList: Bool {
-        userList().map { InputSourceList.contains($0, bundleID: bundleID) } ?? false
+        InputSourceList.isListed(bundleID, in: userList(), or: InputSourceList.thirdParty())
     }
 
     enum ListUpdate { case unchanged, written, failed }

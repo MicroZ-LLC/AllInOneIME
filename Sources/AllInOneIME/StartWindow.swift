@@ -35,6 +35,12 @@ final class StartModel: ObservableObject {
 
     func inputSourceAdded(_ added: Bool) { sourceAdded = added }
 
+    func inputSourcesChanged(added: Bool, switchTo: () -> Void) {
+        let justAdded = added && !sourceAdded && step == 1
+        inputSourceAdded(added)
+        if justAdded { switchTo() }
+    }
+
     func showSourceName(_ name: String?) { sourceName = name ?? "" }
 
     func permissionsDone() { if step == 2 { step = 3 } }
@@ -128,9 +134,12 @@ enum StartWindow {
     private static var observers: [NSObjectProtocol] = []
     private static var signIn: AnyCancellable?
     private static var ready: AnyCancellable?
+    private static var comingBack: Task<Void, Never>?
     private(set) static var shownAt: Date?
 
     static var isKey: Bool { NSApp.isActive && window != nil && NSApp.keyWindow === window }
+
+    static var isOpen: Bool { window != nil }
 
     private(set) static var keysAsked = 0
 
@@ -175,8 +184,7 @@ enum StartWindow {
         shownAt = Date()
         EditMenu.install()
         if let window {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate()
+            bringToFront(window)
             return
         }
         let model = OffMainPublishLog.watched(StartModel(defaults: .standard, ourSourceID: InputSourceRegistrar.sourceID))
@@ -189,7 +197,7 @@ enum StartWindow {
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.title = tr("开始使用 AllInOneIME", "Get started with AllInOneIME")
-        window.setContentSize(NSSize(width: 560, height: 440))
+        window.setContentSize(StartView.size)
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window
@@ -202,7 +210,7 @@ enum StartWindow {
         })
         observers.append(DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.inputSourceAdded(sourceAdded()) }
+            MainActor.assumeIsolated { model.inputSourcesChanged(added: sourceAdded(), switchTo: { comeBackSwitched(model) }) }
         })
         signIn = settings.$account.receive(on: RunLoop.main).sink { account in
             if account != nil { MainActor.assumeIsolated { model.signedIn() } }
@@ -224,8 +232,61 @@ enum StartWindow {
                                                                 queue: .main) { _ in
             MainActor.assumeIsolated { closed(model) }
         })
+        bringToFront(window)
+    }
+
+    static func comeBack() {
+        guard let window else { return }
+        bringToFront(window)
+        comingBack?.cancel()
+        comingBack = Task {
+            for look in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, window === self.window else { return }
+                if SystemSettings.covers(window) || look < 3 && !NSApp.isActive { bringToFront(window) }
+            }
+        }
+    }
+
+    nonisolated static func backInFront(ifAsked asks: Bool, after asking: @Sendable () async throws -> Void) async throws {
+        guard asks, await isKey else { return try await asking() }
+        var failure: Error?
+        do { try await asking() } catch { failure = error }
+        await comeBackToStay()
+        if let failure { throw failure }
+    }
+
+    private static func comeBackToStay() async {
+        comeBack()
+        await Steady.wait { window.map { isKey && !SystemSettings.covers($0) } ?? true }
+    }
+
+    static func lookForOurs(_ model: StartModel) {
+        if sourceAdded() { model.inputSourcesChanged(added: true) { comeBackSwitched(model) } }
+    }
+
+    static func stayBehindSettings() { comingBack?.cancel() }
+
+    private static func comeBackSwitched(_ model: StartModel) {
+        comeBack()
+        switchToOurs(for: model)
+    }
+
+    static func switchToOurs(for model: StartModel, tries: Int = 5) {
+        guard model.step == 1, InputSourceRegistrar.currentSourceID() != InputSourceRegistrar.sourceID else { return }
+        let selected = InputSourceRegistrar.select()
+        log.notice("start: switching to our input source (\(selected ? "asked" : "refused", privacy: .public))")
+        guard tries > 1 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            guard window != nil else { return }
+            switchToOurs(for: model, tries: tries - 1)
+        }
+    }
+
+    private static func bringToFront(_ window: NSWindow) {
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        window.orderFrontRegardless()
     }
 
     static func close() { window?.close() }
@@ -233,6 +294,7 @@ enum StartWindow {
     private static func closed(_ model: StartModel) {
         model.close()
         dropKeys()
+        AccessibilityStepsPanel.close()
 
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)

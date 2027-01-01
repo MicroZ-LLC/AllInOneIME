@@ -5882,49 +5882,49 @@
         }
       }
     },
-    "AllInOneIME can't type until it's added, and only you can add it. If it isn't listed under English, log out or restart your Mac first. Then switch to it with Ctrl+Space or the 🌐 key." : {
-      "comment" : "加好之前用不了 AllInOneIME 打字，而新的输入法只能由你自己添加。英语下面找不到它的话，先退出登录或重启 Mac 再加。加好以后用 Ctrl+空格 或 🌐 键切换到它。",
+    "AllInOneIME can't type until it's added, and only you can add it. If it isn't listed under English, log out or restart your Mac first." : {
+      "comment" : "加好之前用不了 AllInOneIME 打字，而新的输入法只能由你自己添加。英语下面找不到它的话，先退出登录或重启 Mac 再加。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bis dahin kann AllInOneIME nicht schreiben, und hinzufügen kannst nur du es. Wird es unter Englisch nicht angezeigt, melde dich zuerst ab oder starte den Mac neu. Danach wechselst du mit Ctrl+Leertaste oder der 🌐-Taste dorthin."
+            "value" : "Bis dahin kann AllInOneIME nicht schreiben, und hinzufügen kannst nur du es. Wird es unter Englisch nicht angezeigt, melde dich zuerst ab oder starte den Mac neu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que lo añadas, AllInOneIME no puede escribir, y solo tú puedes añadirlo. Si no aparece en Inglés, cierra la sesión o reinicia el Mac primero. Después cambia a él con Ctrl+Espacio o la tecla 🌐."
+            "value" : "Hasta que lo añadas, AllInOneIME no puede escribir, y solo tú puedes añadirlo. Si no aparece en Inglés, cierra la sesión o reinicia el Mac primero."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
+            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "追加するまで AllInOneIME で入力できません。追加できるのはあなただけです。「英語」に表示されない場合は、先にログアウトするか Mac を再起動してください。その後、Control+スペースまたは 🌐 キーで切り替えます。"
+            "value" : "追加するまで AllInOneIME で入力できません。追加できるのはあなただけです。「英語」に表示されない場合は、先にログアウトするか Mac を再起動してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가하기 전에는 AllInOneIME로 입력할 수 없으며, 추가는 사용자만 할 수 있습니다. 영어 아래에 보이지 않으면 먼저 로그아웃하거나 Mac을 재시동하세요. 그런 다음 Ctrl+Space 또는 🌐 키로 전환하세요."
+            "value" : "추가하기 전에는 AllInOneIME로 입력할 수 없으며, 추가는 사용자만 할 수 있습니다. 영어 아래에 보이지 않으면 먼저 로그아웃하거나 Mac을 재시동하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Até ser adicionado, o AllInOneIME não consegue digitar, e só você pode adicioná-lo. Se não aparecer em Inglês, encerre a sessão ou reinicie o Mac primeiro. Depois, mude para ele com Ctrl+Espaço ou a tecla 🌐."
+            "value" : "Até ser adicionado, o AllInOneIME não consegue digitar, e só você pode adicioná-lo. Se não aparecer em Inglês, encerre a sessão ou reinicie o Mac primeiro."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入之前無法用 AllInOneIME 打字，而新的輸入法只能由你自己加入。英文底下找不到的話，先登出或重新啟動 Mac 再加入。之後用 Ctrl+空白鍵或 🌐 鍵切換到 AllInOneIME。"
+            "value" : "加入之前無法用 AllInOneIME 打字，而新的輸入法只能由你自己加入。英文底下找不到的話，先登出或重新啟動 Mac 再加入。"
           }
         }
       }
@@ -6117,49 +6117,49 @@
         }
       }
     },
-    "AllInOneIME isn't in your input sources yet, so add it once yourself:\nSystem Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add\nThen switch to it with Ctrl+Space." : {
-      "comment" : "AllInOneIME 还不在你的输入法列表里，请自己添加一次：\n系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加\n之后用 Ctrl+空格 切换到 AllInOneIME。",
+    "AllInOneIME isn't in your input sources yet, so add it once yourself:\nSystem Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add\nThen choose it in the Input menu in the menu bar." : {
+      "comment" : "AllInOneIME 还不在你的输入法列表里，请自己添加一次：\n系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加\n之后在菜单栏的输入法菜单里选 AllInOneIME。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ist noch nicht in deinen Eingabequellen, füge es daher einmal selbst hinzu:\nSystemeinstellungen → Tastatur → Texteingabe → Eingabequellen → Bearbeiten … → + (unten links) → Englisch → AllInOneIME → Hinzufügen\nWechsle dann mit Ctrl+Leertaste dorthin."
+            "value" : "AllInOneIME ist noch nicht in deinen Eingabequellen, füge es daher einmal selbst hinzu:\nSystemeinstellungen → Tastatur → Texteingabe → Eingabequellen → Bearbeiten … → + (unten links) → Englisch → AllInOneIME → Hinzufügen\nWähl es dann im Eingabemenü der Menüleiste."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME aún no está en tus fuentes de entrada, así que añádelo tú una vez:\nAjustes del Sistema → Teclado → Entrada de texto → Fuentes de entrada → Editar… → + (abajo a la izquierda) → Inglés → AllInOneIME → Añadir\nLuego cambia a él con Ctrl+Espacio."
+            "value" : "AllInOneIME aún no está en tus fuentes de entrada, así que añádelo tú una vez:\nAjustes del Sistema → Teclado → Entrada de texto → Fuentes de entrada → Editar… → + (abajo a la izquierda) → Inglés → AllInOneIME → Añadir\nLuego elígelo en el menú de entrada de la barra de menús."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ne figure pas encore dans vos méthodes de saisie ; ajoutez-le vous-même une fois :\nRéglages Système → Clavier → Saisie de texte → Méthodes de saisie → Modifier… → + (en bas à gauche) → Anglais → AllInOneIME → Ajouter\nPassez-y ensuite avec Ctrl+Espace."
+            "value" : "AllInOneIME ne figure pas encore dans vos méthodes de saisie ; ajoutez-le vous-même une fois :\nRéglages Système → Clavier → Saisie de texte → Méthodes de saisie → Modifier… → + (en bas à gauche) → Anglais → AllInOneIME → Ajouter\nChoisissez-le ensuite dans le menu Saisie de la barre des menus."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEがまだ入力ソースにないため、一度だけ手動で追加してください：\nシステム設定 → キーボード → テキスト入力 → 入力ソース → 編集… → +（左下）→ 英語 → AllInOneIME → 追加\nその後、Ctrl+スペースで切り替えてください。"
+            "value" : "AllInOneIMEがまだ入力ソースにないため、一度だけ手動で追加してください：\nシステム設定 → キーボード → テキスト入力 → 入力ソース → 編集… → +（左下）→ 英語 → AllInOneIME → 追加\nその後、メニューバーの入力メニューで選んでください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME가 아직 입력 소스에 없으므로 한 번 직접 추가하세요:\n시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 → 편집… → + (왼쪽 하단) → 영어 → AllInOneIME → 추가\n그런 다음 Ctrl+Space로 전환하세요."
+            "value" : "AllInOneIME가 아직 입력 소스에 없으므로 한 번 직접 추가하세요:\n시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 → 편집… → + (왼쪽 하단) → 영어 → AllInOneIME → 추가\n그런 다음 메뉴 막대의 입력 메뉴에서 고르세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O AllInOneIME ainda não está nas suas fontes de entrada; adicione-o manualmente uma vez:\nAjustes do Sistema → Teclado → Entrada de Texto → Fontes de Entrada → Editar… → + (canto inferior esquerdo) → Inglês → AllInOneIME → Adicionar\nDepois, mude para ele com Ctrl+Espaço."
+            "value" : "O AllInOneIME ainda não está nas suas fontes de entrada; adicione-o manualmente uma vez:\nAjustes do Sistema → Teclado → Entrada de Texto → Fontes de Entrada → Editar… → + (canto inferior esquerdo) → Inglês → AllInOneIME → Adicionar\nDepois, escolha-o no menu de entrada da barra de menus."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 還不在你的輸入方式中，請自行加入一次：\n系統設定 → 鍵盤 → 文字輸入 → 輸入方式 → 編輯⋯ → +（左下角）→ 英文 → AllInOneIME → 加入\n之後用 Ctrl+Space 切換到它。"
+            "value" : "AllInOneIME 還不在你的輸入方式中，請自行加入一次：\n系統設定 → 鍵盤 → 文字輸入 → 輸入方式 → 編輯⋯ → +（左下角）→ 英文 → AllInOneIME → 加入\n之後在選單列的輸入法選單裡選它。"
           }
         }
       }
@@ -6630,6 +6630,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允許取用「提醒事項」"
+          }
+        }
+      }
+    },
+    "Allow AllInOneIME" : {
+      "comment" : "允许 AllInOneIME",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir AllInOneIME"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser AllInOneIME"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME を許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir o AllInOneIME"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許 AllInOneIME"
           }
         }
       }
@@ -9983,6 +10030,53 @@
         }
       }
     },
+    "Choose one, and the Chinese language pack downloads by itself (about 34 MB). You can change it later in Settings → Typing." : {
+      "comment" : "选一种，中文语言包会自己下载（约 34 MB）。以后可以在 设置 →「打字」里换。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Art, und das chinesische Sprachpaket wird von selbst geladen (etwa 34 MB). Später änderst du sie in Einstellungen → Tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una y el paquete de chino se descarga solo (unos 34 MB). Puedes cambiarla después en Ajustes → Escritura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-en une, et le pack de langue chinois se télécharge tout seul (environ 34 Mo). Vous pourrez en changer plus tard dans Réglages → Saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1つ選ぶと、中国語の言語パック（約34 MB）が自動でダウンロードされます。あとで 設定 → 入力 で変えられます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하나를 고르면 중국어 언어 팩(약 34MB)이 저절로 다운로드됩니다. 나중에 설정 → 입력에서 바꿀 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma, e o pacote de chinês é baixado sozinho (cerca de 34 MB). Você pode mudar depois em Ajustes → Digitação."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選一種，中文語言包會自己下載（約 34 MB）。以後可以在 設定 →「打字」裡換。"
+          }
+        }
+      }
+    },
     "Choose the AI" : {
       "comment" : "选择 AI",
       "localizations" : {
@@ -10449,6 +10543,241 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已清除"
+          }
+        }
+      }
+    },
+    "Click +, then AllInOneIME Input under Recently Requested" : {
+      "comment" : "点 +，选「最近请求」里的 AllInOneIME Input",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf +, dann auf AllInOneIME Input unter „Zuletzt angefordert“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en + y luego en AllInOneIME Input, en Solicitudes recientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur +, puis sur AllInOneIME Input sous « Demande récente »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ をクリックし、「最近の要求」の AllInOneIME Input を選ぶ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+를 클릭하고 ‘최근 요청’에서 AllInOneIME Input 선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em + e depois em AllInOneIME Input, em Solicitações recentes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點 +，選「最近要求」裡的 AllInOneIME Input"
+          }
+        }
+      }
+    },
+    "Click Allow System & App Protection Override, then type your login password" : {
+      "comment" : "点「允许系统与App保护覆盖」，再输入登录密码",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Umgehen der Schutzfunktionen für System und Apps erlauben“ und gib dein Anmeldepasswort ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Permitir anular las protecciones del sistema y las apps y escribe tu contraseña de inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Permettre d’ignorer les protections du système et des apps », puis saisissez votre mot de passe de session"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システムとアプリの保護の上書きを許可」をクリックし、ログインパスワードを入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘시스템 및 앱 보호 기능 오버라이드’ 허용을 클릭하고 로그인 암호 입력"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Permitir Anulação da Proteção do Sistema e dos Apps e digite sua senha de início de sessão"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點最下面的「允許覆蓋系統與App防護」（香港是「允許系統與App保護覆蓋」），再輸入登入密碼"
+          }
+        }
+      }
+    },
+    "Click OK on all 5 items; scroll down for the rest" : {
+      "comment" : "5 项都点「好」，往下滚还有",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke bei allen 5 Punkten auf OK; scrolle dazu nach unten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Aceptar en los 5 puntos; desplázate hacia abajo para ver el resto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur OK pour les 5 éléments ; faites défiler pour voir la suite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5項目すべてで「OK」をクリック。残りは下にスクロール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5개 항목에서 모두 확인 클릭. 나머지는 아래로 스크롤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em OK nos 5 itens; role para baixo para ver o resto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 項都點「好」，往下捲還有"
+          }
+        }
+      }
+    },
+    "Click Override System Protections" : {
+      "comment" : "点「覆盖系统保护」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Schutzfunktionen des Systems umgehen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Anular protecciones del sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Ignorer les protections système »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システム保護を上書き」をクリック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘시스템 보호 기능 오버라이드’ 클릭"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Ignorar Proteções do Sistema"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「覆蓋系統防護」（香港是「覆蓋系統保護」）"
+          }
+        }
+      }
+    },
+    "Click Switch Now, or choose AllInOneIME in the Input menu in the menu bar. After that, Control + Space goes between the two input sources you used last." : {
+      "comment" : "点「现在切换」，或在菜单栏的输入法菜单里选 AllInOneIME。之后按 Control + 空格，会在最近用的两个输入法之间来回切。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick auf „Jetzt wechseln“ oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach wechselt Control + Leertaste zwischen den beiden zuletzt benutzten Eingabequellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Cambiar ahora o elige AllInOneIME en el menú de entrada de la barra de menús. Después, Control + Espacio alterna entre las dos últimas fuentes de entrada que usaste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur Passer maintenant, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, Contrôle + Espace alterne entre les deux dernières méthodes de saisie utilisées."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「今すぐ切り替える」をクリックするか、メニューバーの入力メニューで AllInOneIME を選んでください。その後、Control + Space は最後に使った 2 つの入力ソースを行き来します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 전환을 클릭하거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 그다음부터 Control + Space는 마지막에 쓴 두 입력 소스를 번갈아 전환합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em Mudar agora ou escolha AllInOneIME no menu de entrada da barra de menus. Depois, Control + Espaço alterna entre as duas últimas fontes de entrada usadas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「現在切換」，或在選單列的輸入法選單裡選 AllInOneIME。之後按 Control + 空白鍵，會在最近用的兩個輸入方式之間來回切換。"
           }
         }
       }
@@ -13162,6 +13491,59 @@
         }
       }
     },
+    "demo.translate.languages" : {
+      "comment" : "中 → 英",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DE → EN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZH → EN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ES → EN"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FR → EN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JA → EN"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KO → EN"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PT → EN"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中 → 英"
+          }
+        }
+      }
+    },
     "Denied: Open System Settings" : {
       "comment" : "已拒绝，去系统设置打开",
       "localizations" : {
@@ -13440,6 +13822,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有下載成功："
+          }
+        }
+      }
+    },
+    "Do you type Chinese?" : {
+      "comment" : "你怎么打中文？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippst du Chinesisch?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Escribes en chino?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez-vous le chinois ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語を入力しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어를 입력하시나요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você digita em chinês?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你怎麼打中文？"
           }
         }
       }
@@ -16646,6 +17075,53 @@
         }
       }
     },
+    "Hold Shift for 2 seconds, and what you type goes in translated" : {
+      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
+          }
+        }
+      }
+    },
     "How much you used AllInOneIME, as a picture to share" : {
       "comment" : "用了多少 AllInOneIME，可以存成图片分享",
       "localizations" : {
@@ -16736,6 +17212,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "怎麼登入"
+          }
+        }
+      }
+    },
+    "I don't type Chinese" : {
+      "comment" : "我不打中文",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich tippe kein Chinesisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No escribo en chino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je ne tape pas en chinois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語は入力しない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어는 입력하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não digito em chinês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我不打中文"
           }
         }
       }
@@ -22762,6 +23285,53 @@
         }
       }
     },
+    "Not listed? Open it again" : {
+      "comment" : "没看到？再打开一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht dabei? Erneut öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No aparece? Ábrelo otra vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absent ? Rouvrir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見当たらない？もう一度開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안 보이나요? 다시 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não aparece? Abra de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒看到？再打開一次"
+          }
+        }
+      }
+    },
     "Not loaded" : {
       "comment" : "没有加载",
       "localizations" : {
@@ -24121,6 +24691,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這台 Mac 上"
+          }
+        }
+      }
+    },
+    "Once it's added, choose it in the Input menu in the menu bar." : {
+      "comment" : "加好以后，在菜单栏的输入法菜单里选它。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl es danach im Eingabemenü der Menüleiste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando lo hayas añadido, elígelo en el menú de entrada de la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois ajouté, choisissez-le dans le menu Saisie de la barre des menus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加したら、メニューバーの入力メニューで選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가한 다음 메뉴 막대의 입력 메뉴에서 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de adicioná-lo, escolha-o no menu de entrada da barra de menus."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加好以後，在選單列的輸入法選單裡選它。"
           }
         }
       }
@@ -27365,53 +27982,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按一個符號或組合鍵…"
-          }
-        }
-      }
-    },
-    "Press Control + Space, or choose AllInOneIME in the Input menu in the menu bar. Once you have, this goes on by itself." : {
-      "comment" : "按 Control + 空格，或在菜单栏的输入法菜单里选 AllInOneIME。切过去以后，这里自己往下走。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drück Control + Leertaste oder wähle AllInOneIME im Eingabemenü der Menüleiste. Danach geht es hier von selbst weiter."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulsa Control + Espacio o elige AllInOneIME en el menú de entrada de la barra de menús. Después, esto sigue solo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appuyez sur Contrôle + Espace, ou choisissez AllInOneIME dans le menu Saisie de la barre des menus. Ensuite, ceci continue tout seul."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Control + Space を押すか、メニューバーの入力メニューで AllInOneIME を選んでください。切り替えると、ここは自動で次に進みます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Control + Space를 누르거나 메뉴 막대의 입력 메뉴에서 AllInOneIME를 고르세요. 바꾸면 여기는 저절로 다음으로 넘어갑니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pressione Control + Espaço ou escolha AllInOneIME no menu de entrada da barra de menus. Depois disso, isto continua sozinho."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按 Control + 空白鍵，或在選單列的輸入法選單裡選 AllInOneIME。切過去以後，這裡自己往下走。"
           }
         }
       }
@@ -33333,6 +33903,53 @@
         }
       }
     },
+    "Since macOS 27.3, it's System Settings → Privacy & Security → System & App Protection Override." : {
+      "comment" : "从 macOS 27.3 起，它在 系统设置 → 隐私与安全 →「系统与App保护覆盖」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit macOS 27.3: Systemeinstellungen → Datenschutz & Sicherheit → „Umgehen von Schutzfunktionen für System und Apps“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde macOS 27.3: Ajustes del Sistema → Privacidad y seguridad → Anulación de las protecciones del sistema y las apps."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis macOS 27.3 : Réglages Système → Confidentialité et sécurité → « Ignorer les protections du système et des apps »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 27.3 からは、システム設定 → プライバシーとセキュリティ →「システムとアプリの保護の上書き」にあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 27.3부터는 시스템 설정 → 개인정보 보호 및 보안 → ‘시스템 및 앱 보호 기능 오버라이드’에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde o macOS 27.3: Ajustes do Sistema → Privacidade e Segurança → Ignorar Proteção do Sistema e dos Apps."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 macOS 27.3 起，它在 系統設定 → 隱私權與安全性 →「覆蓋系統與App防護」（香港：私隱與保安 →「系統與App保護覆蓋」）。"
+          }
+        }
+      }
+    },
     "Skip" : {
       "comment" : "跳过上手",
       "localizations" : {
@@ -34410,6 +35027,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建議插入："
+          }
+        }
+      }
+    },
+    "Switch Now" : {
+      "comment" : "现在切换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer maintenant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ切り替える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudar agora"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在切換"
           }
         }
       }
@@ -35877,49 +36541,49 @@
         }
       }
     },
-    "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed." : {
-      "comment" : "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
+    "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications. For this user only; no administrator password needed." : {
+      "comment" : "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications。只装给当前用户，不需要管理员密码。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Eingabemethode kommt nach ~/Library/Input Methods und „AllInOneIME-Einstellungen“ nach ~/Applications, und AllInOneIME wird zu deinen Eingabequellen hinzugefügt. Nur für diesen Benutzer; kein Administratorpasswort nötig."
+            "value" : "Die Eingabemethode kommt nach ~/Library/Input Methods und „AllInOneIME-Einstellungen“ nach ~/Applications. Nur für diesen Benutzer; kein Administratorpasswort nötig."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El método de entrada se instala en ~/Library/Input Methods y \"Ajustes de AllInOneIME\" en ~/Applications, y AllInOneIME se añade a tus fuentes de entrada. Solo para este usuario; no hace falta contraseña de administrador."
+            "value" : "El método de entrada se instala en ~/Library/Input Methods y \"Ajustes de AllInOneIME\" en ~/Applications. Solo para este usuario; no hace falta contraseña de administrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La méthode de saisie est placée dans ~/Library/Input Methods et « Réglages d’AllInOneIME » dans ~/Applications, et AllInOneIME est ajouté à vos méthodes de saisie. Pour cet utilisateur uniquement ; aucun mot de passe administrateur requis."
+            "value" : "La méthode de saisie est placée dans ~/Library/Input Methods et « Réglages d’AllInOneIME » dans ~/Applications. Pour cet utilisateur uniquement ; aucun mot de passe administrateur requis."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力メソッドは~/Library/Input Methodsに、「AllInOneIME設定」は~/Applicationsにインストールされ、AllInOneIMEが入力ソースに追加されます。このユーザのみが対象で、管理者パスワードは不要です。"
+            "value" : "入力メソッドは~/Library/Input Methodsに、「AllInOneIME設定」は~/Applicationsにインストールされます。このユーザのみが対象で、管理者パスワードは不要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력기는 ~/Library/Input Methods에, \"AllInOneIME 설정\"은 ~/Applications에 설치되며, AllInOneIME가 입력 소스에 추가됩니다. 현재 사용자에게만 설치되며 관리자 암호가 필요하지 않습니다."
+            "value" : "입력기는 ~/Library/Input Methods에, \"AllInOneIME 설정\"은 ~/Applications에 설치됩니다. 현재 사용자에게만 설치되며 관리자 암호가 필요하지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O método de entrada vai para ~/Library/Input Methods e “Ajustes do AllInOneIME” para ~/Applications, e o AllInOneIME é adicionado às suas fontes de entrada. Só para este usuário; não é preciso senha de administrador."
+            "value" : "O método de entrada vai para ~/Library/Input Methods e “Ajustes do AllInOneIME” para ~/Applications. Só para este usuário; não é preciso senha de administrador."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輸入法會安裝到 ~/Library/Input Methods，「AllInOneIME 設定」會安裝到 ~/Applications，並將 AllInOneIME 加入你的輸入方式。只安裝給目前的使用者；不需要管理者密碼。"
+            "value" : "輸入法會安裝到 ~/Library/Input Methods，「AllInOneIME 設定」會安裝到 ~/Applications。只安裝給目前的使用者；不需要管理者密碼。"
           }
         }
       }
@@ -37612,6 +38276,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會停用 AllInOneIME、將它從你的輸入方式中移除，並刪除輸入法和「AllInOneIME 設定」。\n\n你的設定、行話詞庫和學到的詞會保留（~/.config/allinoneime 和 ~/Library/Application Support/AllInOneIME），以便日後重新安裝時使用。"
+          }
+        }
+      }
+    },
+    "This macOS takes a few more clicks: click Allow, then follow the steps that appear at the left of the screen. The red warning is the same one macOS shows for every app that asks for this. To type Chinese first, just click Continue." : {
+      "comment" : "这版 macOS 要多点几下：点「允许」，再照着屏幕左边出现的步骤点。红色警告是 macOS 对每个要这项权限的 App 说的同一段话。只想先打中文，点「继续」就行。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses macOS braucht ein paar Klicks mehr: Klicke auf „Erlauben“ und folge dann den Schritten, die links auf dem Bildschirm erscheinen. Die rote Warnung zeigt macOS bei jeder App, die danach fragt. Willst du erst Chinesisch tippen, klicke einfach auf „Weiter“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este macOS pide unos clics más: haz clic en Permitir y sigue los pasos que aparecen a la izquierda de la pantalla. El aviso rojo es el mismo que macOS muestra para cualquier app que lo pide. Para escribir antes en chino, haz clic en Continuar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce macOS demande quelques clics de plus : cliquez sur Autoriser, puis suivez les étapes qui apparaissent à gauche de l’écran. L’avertissement rouge est le même pour toutes les apps qui le demandent. Pour taper d’abord en chinois, cliquez simplement sur Continuer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この macOS では、あと数回クリックが必要です。「許可」をクリックし、画面の左に出る手順に従ってください。赤い警告は、これを求めるすべてのアプリに macOS が出す同じものです。先に中国語を入力したいときは、「続ける」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 macOS에서는 몇 번 더 클릭해야 합니다. 허용을 클릭한 다음 화면 왼쪽에 나타나는 단계를 따라 하세요. 빨간 경고는 이 권한을 요청하는 모든 앱에 macOS가 똑같이 보여 줍니다. 중국어부터 입력하려면 계속을 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este macOS pede alguns cliques a mais: clique em Permitir e siga os passos que aparecem à esquerda da tela. O aviso vermelho é o mesmo que o macOS mostra para todo app que pede isso. Para digitar em chinês primeiro, é só clicar em Continuar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這版 macOS 要多點幾下：點「允許」，再照著螢幕左邊出現的步驟點。紅色警告是 macOS 對每個要這項權限的 App 說的同一段話。只想先打中文，點「繼續」就行。"
           }
         }
       }
@@ -41801,106 +42512,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智譜 GLM"
-          }
-        }
-      }
-    },
-    "demo.translate.languages" : {
-      "comment" : "中 → 英",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DE → EN"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZH → EN"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ES → EN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FR → EN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JA → EN"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KO → EN"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PT → EN"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中 → 英"
-          }
-        }
-      }
-    },
-    "Hold Shift for 2 seconds, and what you type goes in translated" : {
-      "comment" : "按住 Shift 2 秒，打的字就译好上屏",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umschalttaste 2 Sekunden halten, und was du tippst, wird übersetzt eingefügt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén Mayúsculas 2 segundos y lo que escribas se insertará traducido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenez Maj 2 secondes, et ce que vous tapez est inséré traduit"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shiftを2秒長押しすると、入力した文が翻訳されて入ります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shift를 2초 길게 누르면 입력한 글이 번역되어 들어갑니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segure Shift por 2 segundos, e o que você digitar entra traduzido"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住 Shift 2 秒，打的字就譯好輸入"
           }
         }
       }

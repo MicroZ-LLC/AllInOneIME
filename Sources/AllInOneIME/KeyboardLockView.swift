@@ -19,8 +19,9 @@ enum KeyboardLockText {
     static func reason(_ refusal: KeyboardLock.Refusal) -> String {
         switch refusal {
         case .accessibility:
-            tr("先在系统设置的「隐私与安全性 → 辅助功能」里允许 AllInOneIME，再锁一次。",
-               "Allow AllInOneIME in System Settings → Privacy & Security → Accessibility, then lock it again.")
+            [tr("先在系统设置的「隐私与安全性 → 辅助功能」里允许 AllInOneIME，再锁一次。",
+                "Allow AllInOneIME in System Settings → Privacy & Security → Accessibility, then lock it again."),
+             AccessibilityPane.renamed()].compactMap { $0 }.joined(separator: "\n")
         case .passwordField:
             tr("有 App 正在等你输入密码，这时 macOS 不让拦住按键。先离开密码框，再锁一次。",
                "An app is waiting for a password, and macOS lets nothing hold back keys then. Leave the password field, then lock it again.")
@@ -117,7 +118,9 @@ private struct RefusedCard: View {
                 if refusal == .accessibility {
                     Button(tr("打开系统设置", "Open System Settings")) {
                         close()
-                        NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: .accessibility))
+                        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility))
+                        AccessibilityStepsPanel.show()
+                        InputSourceAfterPassword.keepOurs()
                     }
                 }
             }

@@ -54,6 +54,34 @@ struct SpotlightDatesTests {
         #expect(dated[1].lastUsed == nil && dated[1].modified == nil)
     }
 
+    @Test func theFoldersMacOSAsksAboutAreNotLookedUpInSpotlight() throws {
+        let home = TestScratch.temporary("SpotlightDatesTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        for folder in ["Desktop", "Documents", "Downloads"] {
+            try FileManager.default.createDirectory(at: home.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        let asked = Asked()
+        let dates = SpotlightDates(budget: 60) { asked.add($0) }
+        let index = AppIndex(folders: [], apps: [], home: home.path)
+        let files = InstantFiles(index: index, dates: dates)
+        files.make(history: OpenHistory())
+        #expect(asked.paths.isEmpty, "each of these makes macOS ask for the folder: \(asked.paths)")
+        #expect(files.results("documents", history: OpenHistory()).first?.path == home.path + "/Documents")
+        let places = index.apps().map { FileSearchRanking.Found(path: $0.path, names: $0.names, isPlace: $0.isPlace) }
+        #expect(!places.isEmpty && dates.dated(places).allSatisfy { $0.modified != nil }, "a place keeps the day it changed")
+        #expect(dates.dated(found(["/a"])).count == 1 && asked.paths == ["/a"])
+    }
+
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [String] = []
+        var paths: [String] { lock.withLock { all } }
+        func add(_ path: String) -> SpotlightDates.Dates? {
+            lock.withLock { all.append(path) }
+            return nil
+        }
+    }
+
     @Test func whileOneIsStuckNoneIsStartedAndTheyComeBackOnceItReturns() {
         let stuck = Stuck()
         let budget: TimeInterval = 1

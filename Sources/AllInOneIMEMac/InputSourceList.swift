@@ -1,6 +1,11 @@
+import Foundation
+
 public enum InputSourceList {
     public static let domain = "com.apple.HIToolbox"
     public static let key = "AppleEnabledInputSources"
+
+    public static let thirdPartyDomain = "com.apple.inputsources"
+    public static let thirdPartyKey = "AppleEnabledThirdPartyInputSources"
 
     static let bundleIDKey = "Bundle ID"
 
@@ -12,8 +17,20 @@ public enum InputSourceList {
         list.contains { $0[bundleIDKey] as? String == bundleID }
     }
 
-    public static func adding(_ bundleID: String, to list: [[String: Any]]?) -> [[String: Any]]? {
-        guard let list, !contains(list, bundleID: bundleID) else { return nil }
+    public static func thirdParty() -> [[String: Any]]? {
+        let domain = thirdPartyDomain as CFString
+        CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        return CFPreferencesCopyValue(thirdPartyKey as CFString, domain, kCFPreferencesCurrentUser,
+                                      kCFPreferencesAnyHost) as? [[String: Any]]
+    }
+
+    public static func isListed(_ bundleID: String, in list: [[String: Any]]?, or thirdParty: [[String: Any]]?) -> Bool {
+        contains(list ?? [], bundleID: bundleID) || contains(thirdParty ?? [], bundleID: bundleID)
+    }
+
+    public static func adding(_ bundleID: String, to list: [[String: Any]]?,
+                              unlessIn thirdParty: [[String: Any]]? = nil) -> [[String: Any]]? {
+        guard let list, !isListed(bundleID, in: list, or: thirdParty) else { return nil }
         return list + [entry(bundleID: bundleID)]
     }
 

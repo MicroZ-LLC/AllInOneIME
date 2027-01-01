@@ -23,7 +23,7 @@ Chinese is set up for you:
 2. The language pack downloads.
 3. One line at the start shows the choice. Click **Change** to pick another.
 
-If it can't tell, it asks you to pick. Settings you already have do not change.
+If it can't tell, or the Mac has no Chinese at all, **Get Started** first asks how you type Chinese. Pick one, or click **I don't type Chinese**. Settings you already have do not change.
 
 ## See more candidates
 

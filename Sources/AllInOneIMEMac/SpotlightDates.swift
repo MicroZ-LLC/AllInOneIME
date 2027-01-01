@@ -21,6 +21,10 @@ public final class SpotlightDates: @unchecked Sendable {
         return (item.value(forAttribute: "kMDItemLastUsedDate") as? Date, item.value(forAttribute: "kMDItemContentModificationDate") as? Date)
     }
 
+    private static func withoutAskingForTheFolder(_ path: String) -> Dates? {
+        (nil, AppIndex.modificationDate(path))
+    }
+
     func dated(_ apps: [FileSearchRanking.Found]) -> [FileSearchRanking.Found] {
         let started = lock.withLock { () -> Bool in
             guard !busy, !apps.isEmpty else { return false }
@@ -28,10 +32,10 @@ public final class SpotlightDates: @unchecked Sendable {
             return true
         }
         guard started else { return apps }
-        let answers = Answers(), done = DispatchSemaphore(value: 0), paths = apps.map(\.path), lookup = lookup
+        let answers = Answers(), done = DispatchSemaphore(value: 0), lookup = lookup
         queue.async { [self] in
-            for (index, path) in paths.enumerated() where !answers.stopped {
-                answers.set(index, lookup(path))
+            for (index, app) in apps.enumerated() where !answers.stopped {
+                answers.set(index, app.isPlace ? Self.withoutAskingForTheFolder(app.path) : lookup(app.path))
             }
             lock.withLock { busy = false }
             done.signal()

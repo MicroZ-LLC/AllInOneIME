@@ -20,7 +20,7 @@ enum StartImages {
         StartPermissionsCard.shownStatuses = [.accessibility: .notDetermined, .notifications: .granted]
         let settings = SettingsModel(configURL: Config.defaultURL, persists: false)
         let name = "start-\(step)" + (chinese ? "-zh" : "") + (dark ? "-dark" : "") + ".png"
-        SettingsPageImages.render(StartView(model: model, settings: settings), size: NSSize(width: 560, height: 440),
+        SettingsPageImages.render(StartView(model: model, settings: settings), size: StartView.size,
                                   to: output.appendingPathComponent(name), appearance: dark ? .darkAqua : .aqua)
         exit(0)
     }

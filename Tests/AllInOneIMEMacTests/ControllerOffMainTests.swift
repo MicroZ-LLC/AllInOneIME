@@ -603,6 +603,8 @@ enum ControllerOffMainChild {
         case "password-field": OffMain.passwordField()
         case "ghost": OffMain.ghost()
         case "ghost-light": OffMain.ghostLight()
+        case "start-keys-sum": StartKeysRound.type("@200*15%")
+        case "start-keys-chinese": StartKeysRound.type("@明天下午三点开会")
         case "window": OffMain.window()
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")

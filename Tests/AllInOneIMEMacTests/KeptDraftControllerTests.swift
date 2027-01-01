@@ -653,5 +653,5 @@ struct KeptDraftControllerTests {
             return true
         }
     }
-    """# + Stable079KeptDraftTests.harness + DraftClickAwayTests.harness
+    """# + Stable079KeptDraftTests.harness + DraftClickAwayTests.harness + StartKeysTests.harness
 }

@@ -7,17 +7,16 @@ import UserNotifications
 struct StartPermissionsCard: View {
     static var shownStatuses: [StartPermission: StartPermissionStatus]?
 
-    @State private var statuses: [StartPermission: StartPermissionStatus] = [:]
+    var itemByItem = AccessibilityPane.opensItemByItem
+    @State private var statuses: [StartPermission: StartPermissionStatus] = StartPermissionsCard.shownStatuses ?? [:]
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(StartPermission.allCases, id: \.self) { permission in
-                if permission != StartPermission.allCases.first { Divider().padding(.leading, 58) }
-                row(permission)
+        VStack(alignment: .leading, spacing: 12) {
+            card
+            if let status = statuses[.accessibility], status != .granted, let allowing = AccessibilityPane.allowing(itemByItem: itemByItem) {
+                Text(allowing).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.2)))
         .task {
             while !Task.isCancelled {
                 await refresh()
@@ -27,6 +26,17 @@ struct StartPermissionsCard: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in
             Task { await refresh() }
         }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            ForEach(StartPermission.allCases, id: \.self) { permission in
+                if permission != StartPermission.allCases.first { Divider().padding(.leading, 58) }
+                row(permission)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.2)))
     }
 
     private func row(_ permission: StartPermission) -> some View {
@@ -84,14 +94,18 @@ struct StartPermissionsCard: View {
                 await refresh()
             }
         case .openSettings:
-            NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: permission))
+            StartWindow.stayBehindSettings()
+            SystemSettings.open(StartPermissions.settingsURL(for: permission))
         }
     }
 
-    static func promptForAccessibility() {
+    static func promptForAccessibility(afresh: Bool = false) {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-        NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: .accessibility))
+        StartWindow.stayBehindSettings()
+        SystemSettings.open(StartPermissions.settingsURL(for: .accessibility), afresh: afresh)
+        AccessibilityStepsPanel.show()
+        InputSourceAfterPassword.keepOurs()
     }
 
     private func refresh() async {
@@ -103,7 +117,9 @@ struct StartPermissionsCard: View {
         if Self.hasNotificationCenter {
             notifications = StartPermissions.status(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
         }
+        let before = statuses[.accessibility]
         statuses = StartPermissions.status(accessibilityTrusted: AXIsProcessTrusted(), notifications: notifications)
+        if let before, before != .granted, statuses[.accessibility] == .granted { StartWindow.comeBack() }
     }
 
     private static var hasNotificationCenter: Bool { Bundle.main.bundleURL.pathExtension == "app" }

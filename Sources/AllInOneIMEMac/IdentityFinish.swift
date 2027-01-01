@@ -463,7 +463,7 @@ public struct InputSourceCheck: Sendable {
 
     public static func state(of id: String) -> InputSourceState {
         var state = onMain { registration(of: id) }
-        state.listed = userList().map { InputSourceList.contains($0, bundleID: id) } ?? false
+        state.listed = InputSourceList.isListed(id, in: userList(), or: InputSourceList.thirdParty())
         return state
     }
 }

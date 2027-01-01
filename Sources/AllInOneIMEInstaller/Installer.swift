@@ -277,7 +277,7 @@ enum Installer {
             guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled) else { return false }
             return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue())
         }
-        return (enabled, userList().map { InputSourceList.contains($0, bundleID: bundleID) } ?? false)
+        return (enabled, InputSourceList.isListed(bundleID, in: userList(), or: InputSourceList.thirdParty()))
     }
 
     static func disableInputSource(_ id: String = bundleID) -> String {

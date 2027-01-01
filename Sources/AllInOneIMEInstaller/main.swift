@@ -14,12 +14,12 @@ let manualAddHint = tr(
     """
     AllInOneIME 还不在你的输入法列表里，请自己添加一次：
     系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
-    之后用 Ctrl+空格 切换到 AllInOneIME。
+    之后在菜单栏的输入法菜单里选 AllInOneIME。
     """,
     """
     AllInOneIME isn't in your input sources yet, so add it once yourself:
     System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
-    Then switch to it with Ctrl+Space.
+    Then choose it in the Input menu in the menu bar.
     """)
 
 let usage = """
@@ -115,8 +115,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let alert = NSAlert()
-        var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
-                          "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed.")]
+        var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications。只装给当前用户，不需要管理员密码。",
+                          "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications. For this user only; no administrator password needed.")]
         let action: String
         switch isInstalled ? installed.compare(newVersion, options: .numeric) : nil {
         case nil:
@@ -249,7 +249,7 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             : fresh ? Installer.installedDetails(trigger: trigger, chord: config?.magicChord)
             : Installer.updatedDetails(trigger: trigger, chord: config?.magicChord)
         finish(tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
-               button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")) {
+               button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings"), canSkip: !fresh) {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.arguments = Installer.settingsAppArguments(fresh: self.fresh)
             NSWorkspace.shared.openApplication(at: Installer.settingsApp, configuration: configuration) { _, _ in
@@ -259,13 +259,13 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 
     func finish(_ message: String, _ details: String, style: NSAlert.Style = .informational,
-                button: String? = nil, action: (() -> Void)? = nil) {
+                button: String? = nil, canSkip: Bool = true, action: (() -> Void)? = nil) {
         let alert = NSAlert()
         alert.alertStyle = style
         alert.messageText = message
         alert.informativeText = details
         if let button { alert.addButton(withTitle: button) }
-        alert.addButton(withTitle: tr("完成", "Done"))
+        if button == nil || canSkip { alert.addButton(withTitle: tr("完成", "Done")) }
         let response = alert.runModal()
         if button != nil, response == .alertFirstButtonReturn, let action {
             action()
