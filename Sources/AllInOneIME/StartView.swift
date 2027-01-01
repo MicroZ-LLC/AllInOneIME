@@ -109,6 +109,12 @@ struct StartView: View {
             .controlSize(.large).keyboardShortcut(.defaultAction)
             Text(InputSourceStatus.steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        .task {
+            while !Task.isCancelled, !model.sourceAdded {
+                try? await Task.sleep(for: .seconds(StartPermissions.pollInterval))
+                if !Task.isCancelled { StartWindow.lookForOurs(model) }
+            }
+        }
     }
 
     private var permissionsStep: some View {

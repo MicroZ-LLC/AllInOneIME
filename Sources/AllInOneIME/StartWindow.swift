@@ -246,6 +246,10 @@ enum StartWindow {
         }
     }
 
+    static func lookForOurs(_ model: StartModel) {
+        if sourceAdded() { model.inputSourcesChanged(added: true) { comeBackSwitched(model) } }
+    }
+
     static func stayBehindSettings() { comingBack?.cancel() }
 
     private static func comeBackSwitched(_ model: StartModel) {
