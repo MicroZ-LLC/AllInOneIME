@@ -215,6 +215,13 @@ enum FocusedField {
         element().flatMap { frame(of: $0, top: top) }
     }
 
+    @MainActor
+    static func ownFrame() -> NSRect? {
+        guard let window = NSApp.keyWindow, let editor = window.firstResponder as? NSTextView else { return nil }
+        let field = editor.isFieldEditor ? editor.delegate as? NSView ?? editor : editor
+        return window.convertToScreen(field.convert(field.visibleRect.intersection(field.bounds), to: nil))
+    }
+
     private static func frame(of element: AXUIElement, top: CGFloat) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
