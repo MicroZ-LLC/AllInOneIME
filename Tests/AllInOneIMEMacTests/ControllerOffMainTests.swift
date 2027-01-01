@@ -226,7 +226,7 @@ enum ControllerOffMainChild {
         }
 
         """
-        try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + SystemPasswordDialogTests.harness + harness)
+        try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
         try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
@@ -257,7 +257,9 @@ enum ControllerOffMainChild {
         return executable
     }
 
-    static let harness = #"""
+    static let harness = offMain + SystemPasswordDialogTests.harness
+
+    private static let offMain = #"""
     import SwiftUI
 
     final class OffMainField: NSObject, IMKTextInput {
