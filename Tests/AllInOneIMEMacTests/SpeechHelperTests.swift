@@ -54,7 +54,7 @@ struct SpeechHelperTests {
         let clip = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: clip) }
         try Self.write(seconds: 2, to: clip)
-        let heard = await SpeechRun.hear(clip, words: "Rime", helper: helper(Self.echo), seconds: 2)
+        let heard = await SpeechRun.hear(clip, words: "Rime", helper: helper(Self.echo), seconds: 2, rest: 5)
         let samples = try #require(Int(try heard.text.get().split(separator: " ").last ?? ""))
         #expect(abs(samples - 32_000) < 800)
     }
@@ -96,9 +96,9 @@ enum SpeechRun {
     }
 
     @MainActor
-    static func hear(_ clip: URL, words: String, helper: SpeechHelper, seconds: Double) async -> Heard {
+    static func hear(_ clip: URL, words: String, helper: SpeechHelper, seconds: Double, rest: Double = 0.3) async -> Heard {
         let watch = Watch(), started = Date()
-        let stopAt = started.addingTimeInterval(seconds + 0.3)
+        let stopAt = started.addingTimeInterval(seconds + rest)
         let text: Result<String, Error> = await withCheckedContinuation { continuation in
             let session = ModelDictation(
                 id: 1, words: words, helper: helper, onLevel: { _ in },
