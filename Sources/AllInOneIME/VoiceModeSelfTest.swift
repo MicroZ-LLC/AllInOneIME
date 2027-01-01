@@ -121,6 +121,15 @@ extension SelfTest {
         mode.discard()
         record(mode, nil, in: directory)
         mode.press()
+        let probe = SecureInput.probe
+        SecureInput.probe = { { -1 } }
+        check(pump(timeout: 25) { mode.mode.phase == .kept }, "secure input comes on while it is on its way: it is kept (\(mode.mode.phase))")
+        mode.putKept()
+        check(client.inserted.count == before, "and nothing goes in while it is on")
+        SecureInput.probe = probe
+        mode.discard()
+        record(mode, nil, in: directory)
+        mode.press()
         mode.touched = { _ in true }
         check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before, "a click or a key after the stop: it is kept too")
         mode.touched = { _ in false }

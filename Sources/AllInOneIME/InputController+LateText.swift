@@ -34,14 +34,20 @@ extension AllInOneIMEInputController {
         let heard = words
         if !heard.isEmpty {
             late.words.append { controller in
-                guard !SecureInput.blocksComposing(target) else {
+                guard controller.insertUnlessPassword(heard, into: target) else {
                     return log.notice("text that came late is dropped: a password field has the focus")
                 }
-                controller.insert(heard, into: target)
             }
             waitForClickToSettle()
         }
         return kept
+    }
+
+    @MainActor
+    func insertUnlessPassword(_ text: String, into client: IMKTextInput?) -> Bool {
+        guard !SecureInput.blocksComposing(client) else { return false }
+        insert(text, into: client)
+        return true
     }
 
     @MainActor

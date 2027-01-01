@@ -124,8 +124,8 @@ extension VoiceModeController {
     }
 
     private var field: Field? {
-        guard !SecureInput.isOn, let controller = AllInOneIMEInputController.activeController, !controller.composer.isComposing,
-              let client: IMKTextInput = controller.clientOverride ?? controller.client(),
+        guard let controller = AllInOneIMEInputController.activeController, !controller.composer.isComposing,
+              let client: IMKTextInput = controller.clientOverride ?? controller.client(), !SecureInput.blocksComposing(client),
               client.bundleIdentifier() == NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return nil }
         return Field(controller: controller, client: client)
     }
@@ -150,8 +150,7 @@ extension VoiceModeController {
     }
 
     private func put(_ text: String) {
-        guard let field else { return }
-        field.controller.insert(text, into: field.client)
+        guard let field, field.controller.insertUnlessPassword(text, into: field.client) else { return }
         field.controller.received(.textPutInWithoutKey)
         mode.placed(now: now)
         log.notice("voice mode: put in (\(text.count, privacy: .public) chars)")
