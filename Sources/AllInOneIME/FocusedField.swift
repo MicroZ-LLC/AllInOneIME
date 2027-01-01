@@ -219,7 +219,7 @@ enum FocusedField {
     static func ownFrame() -> NSRect? {
         guard let window = NSApp.keyWindow, let editor = window.firstResponder as? NSTextView else { return nil }
         let field = editor.isFieldEditor ? editor.delegate as? NSView ?? editor : editor
-        return window.convertToScreen(field.convert(field.visibleRect, to: nil))
+        return window.convertToScreen(field.convert(field.visibleRect.intersection(field.bounds), to: nil))
     }
 
     private static func frame(of element: AXUIElement, top: CGFloat) -> CGRect? {
