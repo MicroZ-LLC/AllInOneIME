@@ -257,7 +257,7 @@ enum ControllerOffMainChild {
         return executable
     }
 
-    static let harness = offMain + SystemPasswordDialogTests.harness
+    static let harness = SystemPasswordDialogTests.harness + offMain
 
     private static let offMain = #"""
     import SwiftUI
