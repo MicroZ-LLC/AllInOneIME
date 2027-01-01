@@ -24,7 +24,8 @@ type Chinese, choose that first (or "I don't type Chinese"); add AllInOneIME to 
 sources (it then comes back to the front and switches to AllInOneIME by itself; if it was added already, click Switch
 Now), allow what it needs
 (Permissions: Accessibility, required, and Notifications, optional, each with a green checkmark once allowed or a
-button that asks macOS or opens its pane in System Settings; Continue goes on), connect an AI (sign in to
+button that asks macOS or opens its pane in System Settings; since macOS 27.3 the pane is called System & App Protection Override
+and takes more clicks, which the step lists; Continue goes on), connect an AI (sign in to
 AllInOneIME Cloud with your email, or Later; Use My Own AI… opens Settings → AI, and once the AI chosen there can answer
 it goes on by itself), then try one @ in a field there: after the magic key (at the start of a line) you type anything and pick what to do (a
 sum, a time, an app as examples; without Accessibility, which typing them for you needs, an example is only put in the

@@ -176,6 +176,9 @@ struct StartView: View {
                         "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            if !model.keysAllowed, let renamed = AccessibilityPane.renamed() {
+                Text(renamed).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
             ChineseStartLineView(settings: settings)
             HStack {

@@ -24,4 +24,4 @@ You want to wipe the keyboard without typing anything.
 - While an app waits for a password, macOS lets no app hold back keys. AllInOneIME then says that the keyboard isn't
   locked, also when the password prompt comes up while you wipe. Leave the password field and try again. A terminal's
   Secure Keyboard Entry counts as a password field too.
-- It needs **Accessibility** in **System Settings → Privacy & Security**, which AllInOneIME asks for at the start anyway.
+- It needs **Accessibility** in **System Settings → Privacy & Security** (since macOS 27.3: **System & App Protection Override**), which AllInOneIME asks for at the start anyway.

@@ -12,6 +12,10 @@ description: Install it, connect an AI and use @ once.
 A new install sets up Chinese for you. One line in **Get Started** shows how you type. Click **Change** there if it is wrong. On a Mac in another language, **Get Started** first asks how you type Chinese. See [Type Chinese](features/typing-chinese.md).
 :::
 
+:::note[Allowing Accessibility on macOS 27.3 or later]
+macOS now calls it **System & App Protection Override** and asks more. Click **Allow** in **Get Started**, then **+**, and choose AllInOneIME Input under **Recently Requested** (it stays there for about 8 minutes; click **Allow** again if it is gone). Click **Override System Protections**, **OK** on each of the 5 items, then **Allow System & App Protection Override**. macOS shows the same red warning for every app that asks. You can type Chinese without it and allow it later.
+:::
+
 ## More to try after @
 
 Type one of these and press `⏎` on the row you want:

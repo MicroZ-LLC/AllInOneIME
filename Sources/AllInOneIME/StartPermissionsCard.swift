@@ -10,14 +10,12 @@ struct StartPermissionsCard: View {
     @State private var statuses: [StartPermission: StartPermissionStatus] = [:]
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(StartPermission.allCases, id: \.self) { permission in
-                if permission != StartPermission.allCases.first { Divider().padding(.leading, 58) }
-                row(permission)
+        VStack(alignment: .leading, spacing: 12) {
+            card
+            if let status = statuses[.accessibility], status != .granted, let steps = AccessibilityPane.steps() {
+                Text(steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.2)))
         .task {
             while !Task.isCancelled {
                 await refresh()
@@ -27,6 +25,17 @@ struct StartPermissionsCard: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in
             Task { await refresh() }
         }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            ForEach(StartPermission.allCases, id: \.self) { permission in
+                if permission != StartPermission.allCases.first { Divider().padding(.leading, 58) }
+                row(permission)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.2)))
     }
 
     private func row(_ permission: StartPermission) -> some View {

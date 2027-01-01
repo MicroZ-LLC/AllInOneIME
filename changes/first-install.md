@@ -1,6 +1,6 @@
 ---
 section: Fixed
-guide: start, features/typing-chinese
+guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 ---
 
 ## en
@@ -15,6 +15,10 @@ guide: start, features/typing-chinese
 - On a Mac with no Chinese input method, or one in Hong Kong or Macau, Get Started first asks how you type Chinese. Before, you
   could finish it and still only type English letters.
 - After a new install the installer's only button is **Get Started**: **Done** left AllInOneIME installed but never started.
+- Switching to AllInOneIME for the first time no longer makes macOS ask for your Desktop, Documents and Downloads folders, one
+  after another, with the keys you type going nowhere meanwhile.
+- On macOS 27.3, where allowing Accessibility takes more clicks and is called System & App Protection Override, Get Started
+  lists them.
 
 ## zh-CN
 
@@ -23,3 +27,5 @@ guide: start, features/typing-chinese
 - 安装程序不再说会把 AllInOneIME 加进输入法列表：macOS 只让你自己加，「开始使用」会带你去。
 - Mac 上没开中文输入法，或者是香港、澳门的系统时，「开始使用」会先问你怎么打中文。以前走完了还是只能打英文字母。
 - 新装好以后，安装程序只留 **开始使用** 一个按钮：以前点「完成」，AllInOneIME 装好了却从没启动。
+- 第一次切到 AllInOneIME，macOS 不再接连问能不能访问「桌面」「文稿」「下载」；以前问的时候，打的字都进不去。
+- macOS 27.3 把「辅助功能」改叫「系统与App保护覆盖」，允许它要多点几下；「开始使用」现在写着每一步。

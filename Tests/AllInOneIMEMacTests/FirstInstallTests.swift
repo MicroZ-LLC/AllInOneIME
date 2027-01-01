@@ -23,6 +23,17 @@ struct FirstInstallTests {
         #expect(tries.contains("model.step == 1"), "tries again after the user moved on or chose another: \(tries)")
     }
 
+    @Test func macOS273sStepsAreOnThePermissionsStepWhileAccessibilityIsNotAllowed() throws {
+        let pane = try source.code("Sources/AllInOneIME/AccessibilityPane.swift")
+        #expect(pane.contains("#available(macOS 27.3, *)"))
+        for words in ["Override System Protections", "覆盖系统保护", "Recently Requested", "最近请求", "just click Continue"] {
+            #expect(pane.contains(words), "a step or a name macOS shows is missing: \(words)")
+        }
+        let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
+        let body = try source.block(card, "var body: some View")
+        #expect(body.contains("status != .granted, let steps = AccessibilityPane.steps()"), "\(body)")
+    }
+
     @Test func theStartComesBackOnceAccessibilityIsAllowed() throws {
         let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
         let refresh = try source.block(card, "private func refresh()")
