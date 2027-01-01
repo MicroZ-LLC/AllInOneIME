@@ -70,7 +70,7 @@ final class AllInOneIMEInputController: IMKInputController {
         PageContextReader.applies(app: app, enabled: true) ? app.flatMap(PageContextReader.runningPID) : nil
     }
     var readPageContext: @Sendable (pid_t, CGPoint) -> PageContext? = { PageContextReader.read(pid: $0, pointer: $1) }
-    private(set) var fieldSession = 0
+    private(set) var fieldSession = 0 { didSet { replacedText = nil } }
     static weak var activeController: AllInOneIMEInputController?
     lazy var scriptTasks: ScriptTasks = MainActor.assumeIsolated { ScriptTasks.shared }
     private let leftovers = Leftovers()
@@ -97,7 +97,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var clipboardWasShown = false
     var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
     var selectionMarked: (range: NSRange, text: String)?
-    var replacedText: ReplacedText?
+    var replacedText: ReplacementUndo?, followingUndo: Task<Void, Never>?
     var pendingReplace: Task<Void, Never>?
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     private var keepAlive: AllInOneIMEInputController?

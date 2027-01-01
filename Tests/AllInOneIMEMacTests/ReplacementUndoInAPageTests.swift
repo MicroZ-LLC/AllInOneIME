@@ -8,7 +8,8 @@ struct ReplacementUndoInAPageTests {
         #expect(report["typedOn"] == "Did you recieve it?x", "the next letter went over the text that came back: \(report)")
     }
 
-    @Test(arguments: [("elsewhere", "Dixd you recieve it?"), ("whole-line", "x"), ("nothing", "Did you receive it?x")])
+    @Test(arguments: [("elsewhere", "Dixd you recieve it?"), ("whole-line", "x"), ("nothing", "Did you receive it?x"),
+                      ("clicked", "Did you recievxe it?"), ("moved-later", "Did you recievxe it?"), ("no-page", "Did you recx")])
     func anotherCaretIsLeftAlone(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-undo-\(way)")
         #expect(report["typedOn"] == typedOn, "\(report)")
@@ -23,6 +24,12 @@ enum ReplacementUndoHarness {
             let (slip, fixed) = ("Did you recieve it?", "Did you receive it?")
             let field = SelectingField(app: "com.google.Chrome", text: slip, selection: NSRange(location: 19, length: 0))
             field.takesCaretFromEmptyMark = true
+            if way == "no-page" { OffMain.controller.chromiumApp = { _ in false } }
+            var click: (@MainActor () -> Void)?
+            AllInOneIMEInputController.watchClicks = { clicked in
+                click = clicked
+                return {}
+            }
             OffMain.controller.clientOverride = field
             OffMain.controller.activateServer(field)
             OffMain.pump(0.3)
@@ -42,6 +49,9 @@ enum ReplacementUndoHarness {
             case "nothing": break
             default: field.selection = NSRange(location: 11, length: 8)
             }
+            if way == "clicked" { click?() }
+            if way == "moved-later" { OffMain.pump(0.15) }
+            if way == "clicked" || way == "moved-later" { field.selection = NSRange(location: 14, length: 0) }
             OffMain.pump(0.7)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)

@@ -82,6 +82,6 @@ extension AllInOneIMEInputController {
 }
 
 @MainActor
-private final class ClicksSeen {
+final class ClicksSeen {
     var any = false
 }
