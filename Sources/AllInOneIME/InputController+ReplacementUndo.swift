@@ -4,7 +4,7 @@ import InputMethodKit
 
 extension AllInOneIMEInputController {
     private static let undoLooks: [Duration] = [.milliseconds(10), .milliseconds(30), .milliseconds(60), .milliseconds(120), .milliseconds(200)]
-    private static let (looksUntilUntold, looksUntilUntoldInElectron) = (2, 4)
+    private static let (looksUntold, looksUntoldInElectron) = (2, 4)
 
     @MainActor
     func replaceToken(_ text: String, range: Range<Int>, check: ReplacementCheck, marking: Bool, in target: IMKTextInput) {
@@ -32,54 +32,66 @@ extension AllInOneIMEInputController {
         followingUndo = nil
         guard let undo = replacedText else { return }
         replacedText = nil
-        guard InputSession.isUndo(key), let target, !hasMarkedText, let app = target.bundleIdentifier(), chromiumApp(app), !Self.isTerminal(target) else { return }
-        guard Self.seen(undo, in: target) == .asBefore else {
-            log.notice("⌘Z after a replacement: the caret isn't behind it any more, left alone")
+        guard InputSession.isUndo(key), key.modifiers.contains(.command), let target, !hasMarkedText, let app = target.bundleIdentifier(),
+              chromiumApp(app), !Self.isTerminal(target) else { return }
+        let read = Self.reader(of: target)
+        guard undo.isJustPut(selected: Self.range(target.selectedRange()), read: read) else {
+            log.notice("⌘Z after a replacement: the caret isn't right behind it, left alone")
             return
         }
-        let session = fieldSession, clicks = ClicksSeen()
+        let session = fieldSession, clicks = ClicksSeen(), isAtTheEnd = undo.isAtTheEnd(read: read)
         let stopWatching = Self.watchClicks { clicks.any = true }
         followingUndo = Task { @MainActor [weak self] in
             defer { stopWatching() }
-            await self?.putCaretBehind(undo, app: app, in: target) { [weak self] in
-                self.map { $0.fieldSession == session && !$0.hasMarkedText && !$0.composer.isComposing } == true && !clicks.any && !Task.isCancelled
+            let ending = await self?.putCaretBehind(undo, isAtTheEnd: isAtTheEnd, app: app, in: target) { [weak self] in
+                guard let self, self.fieldSession == session, !self.hasMarkedText, !self.composer.isComposing else { return false }
+                return !clicks.any && !Task.isCancelled && self.keysReach(target)
             }
+            if let ending { log.notice("⌘Z after a replacement: \(ending.rawValue, privacy: .public)") }
         }
     }
 
     @MainActor
-    private func putCaretBehind(_ undo: ReplacementUndo, app: String, in target: IMKTextInput, mayMove: @MainActor () -> Bool) async {
-        var looksAsBefore = 0
+    private func putCaretBehind(_ undo: ReplacementUndo, isAtTheEnd: Bool, app: String, in target: IMKTextInput,
+                                mayMove: @MainActor () -> Bool) async -> UndoEnding {
+        let wakesTree = wakesTree(app), looksNeeded = electronApp(app) ? Self.looksUntoldInElectron : Self.looksUntold
+        var looksUntold = 0, last: ReplacementUndo.Seen?
         for look in Self.undoLooks {
             try? await Task.sleep(for: look)
-            guard mayMove() else { return }
-            let seen = Self.seen(undo, in: target)
-            guard mayMove() else { return }
-            looksAsBefore += seen == .asBefore ? 1 : 0
-            let isUntold = looksAsBefore == (electronApp(app) ? Self.looksUntilUntoldInElectron : Self.looksUntilUntold)
-            switch seen {
-            case .selected, .asBefore where isUntold:
+            guard mayMove() else { return .left }
+            let seen = Self.seen(undo, in: target), isSteady = seen == last
+            (last, looksUntold) = (seen, looksUntold + (seen == .untold ? 1 : 0))
+            if seen == .selected {
                 Self.pressRight()
-                log.notice("⌘Z took a replacement back: → pressed to put the caret after it (selection told: \(!isUntold, privacy: .public))")
-                return
-            case let .short(missing):
-                await moveCaret(on: missing, app: app, mayMove: mayMove)
-                return
-            case .asBefore, .elsewhere: continue
+                return .toldSelected
+            }
+            let shown = await Self.shown(undo, app: app, wakesTree: wakesTree)
+            guard mayMove() else { return .left }
+            switch (shown, seen) {
+            case (.restoredSelected, _):
+                Self.pressRight()
+                return .shownSelected
+            case (.nothing, .untold) where isAtTheEnd && looksUntold >= looksNeeded:
+                Self.pressRight()
+                return .untoldAtTheEnd
+            case let (.caret(field, caret), .short(missing)) where isSteady && Self.seen(undo, in: target) == seen:
+                let moveCaret = LinesCaret.access.moveCaret
+                await Task.detached(priority: .userInitiated) { moveCaret(field, caret + missing) }.value
+                return .movedOn
+            default: log.notice("⌘Z after a replacement: told \(String(describing: seen), privacy: .public), shown \(shown.name, privacy: .public)")
             }
         }
-        log.notice("⌘Z after a replacement: the caret left where it is")
+        return .notSeen
     }
 
     @MainActor
-    private func moveCaret(on missing: Int, app: String, mayMove: @MainActor () -> Bool) async {
-        let access = LinesCaret.access, wakesTree = wakesTree(app)
-        let found = await Task.detached(priority: .userInitiated) {
-            access.focused(app, wakesTree).flatMap { field in access.caret(field).map { (field, $0) } }
+    private static func shown(_ undo: ReplacementUndo, app: String, wakesTree: Bool) async -> UndoShown {
+        let (result, lines) = (ResultCaret.access, LinesCaret.access)
+        return await Task.detached(priority: .userInitiated) {
+            guard let field = result.focused(app, wakesTree) else { return .nothing }
+            if let selected = result.selected(field) { return selected.text == undo.original ? .restoredSelected : .otherSelected }
+            return lines.caret(field).map { .caret(field, $0) } ?? .nothing
         }.value
-        guard mayMove(), let (field, caret) = found else { return }
-        await Task.detached(priority: .userInitiated) { access.moveCaret(field, caret + missing) }.value
-        log.notice("⌘Z took a replacement back: the caret moved on to its end")
     }
 
     @MainActor
@@ -90,5 +102,27 @@ extension AllInOneIMEInputController {
     @MainActor
     private static func reader(of target: IMKTextInput) -> (Range<Int>) -> String? {
         { target.attributedSubstring(from: NSRange(location: $0.lowerBound, length: $0.count))?.string }
+    }
+}
+
+private enum UndoEnding: String {
+    case toldSelected = "what came back was told as selected, → pressed"
+    case shownSelected = "what came back was seen selected with Accessibility, → pressed"
+    case untoldAtTheEnd = "the app told nothing new and nothing follows, → pressed"
+    case movedOn = "the caret was inside what came back, moved on to its end"
+    case left = "a key, a click or another field came first, the caret left alone"
+    case notSeen = "nothing seen to put right, the caret left alone"
+}
+
+private enum UndoShown: Sendable {
+    case restoredSelected, otherSelected, caret(FieldIdentity, Int), nothing
+
+    var name: String {
+        switch self {
+        case .restoredSelected: "what came back selected"
+        case .otherSelected: "another selection"
+        case .caret: "a caret"
+        case .nothing: "nothing"
+        }
     }
 }

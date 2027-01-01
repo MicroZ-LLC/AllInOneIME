@@ -2,17 +2,27 @@ import Testing
 
 @Suite(.serialized)
 struct ReplacementUndoInAPageTests {
-    @Test(arguments: ["untold", "told", "within", "late", "marked", "electron"]) func typingOnAfterAnUndoKeepsWhatCameBack(_ way: String) throws {
+    @Test(arguments: [
+        ("told", "Did you recieve it?x"), ("untold", "Did you recieve it?x"), ("untold-electron", "Did you recieve it?x"),
+        ("untold-oldcaret", "Did you recieve it?x"), ("untold-late-electron", "Did you recieve it?x"), ("untold-marked", "Did you recieve it?x"),
+        ("untold-shown", "Did you recieve it?x"), ("untold-shown-tail", "Did you recieve it?x Thanks."), ("within-shown", "Did you recieve it?x"),
+        ("within-shown-settling", "Did you recieve it?x"),
+    ])
+    func typingOnAfterAnUndoKeepsWhatCameBack(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-undo-\(way)")
-        #expect(report["put"] == "Did you receive it?", "\(report)")
-        #expect(report["typedOn"] == "Did you recieve it?x", "the next letter went over the text that came back: \(report)")
+        #expect(report["put"]?.hasPrefix("Did you receive it?") == true, "\(report)")
+        #expect(report["typedOn"] == typedOn, "the next letter went over the text that came back: \(report)")
     }
 
-    @Test(arguments: [("elsewhere", "Dixd you recieve it?"), ("whole-line", "x"), ("nothing", "Did you receive it?x"),
-                      ("key-between", "Did you recx"), ("clicked", "Did you recievxe it?"), ("moved-later", "Did you recievxe it?"), ("no-page", "Did you recx")])
+    @Test(arguments: [
+        ("elsewhere", "Dixd you recieve it?"), ("whole-line", "x"), ("untold-refused-tail", "Did you receive it?x Thanks."),
+        ("untold-tail", "Did you recx Thanks."), ("untold-key", "Did you recx"), ("untold-control", "Did you recx"),
+        ("clicked", "Did you recievxe it?"), ("within", "Did you recievxe it?"), ("untold-nopage", "Did you recx"),
+        ("untold-left", "Did you recx"),
+    ])
     func anotherCaretIsLeftAlone(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-undo-\(way)")
-        #expect(report["typedOn"] == typedOn, "\(report)")
+        #expect(report["typedOn"] == typedOn && report["presses"] == "0", "\(report)")
     }
 }
 
@@ -21,13 +31,18 @@ enum ReplacementUndoHarness {
 
     extension ReplaceRound {
         static func undo(_ way: String) {
-            let (slip, fixed) = ("Did you recieve it?", "Did you receive it?")
+            let asked = Set(way.split(separator: "-").map(String.init))
+            let tail = asked.contains("tail") ? " Thanks." : "", slip = "Did you recieve it?" + tail
             let field = SelectingField(app: "com.google.Chrome", text: slip, selection: NSRange(location: 19, length: 0))
-            if way == "no-page" { OffMain.controller.chromiumApp = { _ in false } }
-            OffMain.controller.electronApp = { _ in way == "late" || way == "electron" }
-            tellCaret(of: field)
             nonisolated(unsafe) let page = field
+            var presses = 0
+            OffMain.controller.chromiumApp = { _ in !asked.contains("nopage") }
+            OffMain.controller.electronApp = { _ in asked.contains("electron") }
+            tellCaret(of: field)
+            tellSelection(of: field)
+            if !asked.contains("shown") { ResultCaret.access.focused = { _, _ in nil } }
             AllInOneIMEInputController.pressRight = {
+                presses += 1
                 DispatchQueue.main.async {
                     page.toldBeforeAnUndo = nil
                     let end = page.selection.length > 0 ? NSMaxRange(page.selection) : min(page.selection.location + 1, page.length16)
@@ -40,32 +55,42 @@ enum ReplacementUndoHarness {
                 return {}
             }
             OffMain.controller.clientOverride = field
+            OffMain.controller.keysReachField = { _ in !asked.contains("left") }
             OffMain.controller.activateServer(field)
             OffMain.pump(0.3)
-            let row: [SessionOutput] = way == "marked" ? [.rowByKey] : []
+            let row: [SessionOutput] = asked.contains("marked") ? [.rowByKey] : []
             let check = ReplacementCheck(expected: "ieve it?", otherwise: "")
             OffMain.controller.apply(row + [.checkNextReplace(check), .replace("eive it?", range: 11..<19)], client: field)
             OffMain.pump(0.3)
             OffMain.say("put", field.text)
             field.selection = NSRange(location: 19, length: 0)
-            if way == "key-between" { press("\u{F703}", "\u{F703}", 124, .numericPad, field) }
-            if ["untold", "marked", "electron"].contains(way) { field.toldBeforeAnUndo = (field.text, field.selection) }
-            press("z", "z", 6, .command, field)
-            if way == "late" { OffMain.pump(0.05) }
-            if way != "nothing" { field.text = way == "whole-line" ? "" : slip }
-            switch way {
-            case "within": field.selection = NSRange(location: 14, length: 0)
-            case "elsewhere": field.selection = NSRange(location: 2, length: 0)
-            case "whole-line": field.selection = NSRange(location: 0, length: 0)
-            case "nothing": break
-            default: field.selection = NSRange(location: 11, length: 8)
+            if asked.contains("key") { press("\u{F703}", "\u{F703}", 124, .numericPad, field) }
+            let told = asked.contains("oldcaret") ? slip : field.text
+            press("z", "z", 6, asked.contains("control") ? .control : .command, field)
+            if asked.contains("untold") { field.toldBeforeAnUndo = (told, field.selection) }
+            if asked.contains("late") { OffMain.pump(0.05) }
+            takeBack(asked, slip: slip, in: field)
+            if asked.contains("clicked") { click?() }
+            if asked.contains("settling") {
+                field.selection = NSRange(location: 11, length: 0)
+                OffMain.pump(0.015)
+                field.selection = NSRange(location: 14, length: 0)
             }
-            if way == "clicked" { click?() }
-            if way == "moved-later" { OffMain.pump(0.15) }
-            if way == "clicked" || way == "moved-later" { field.selection = NSRange(location: 14, length: 0) }
-            OffMain.pump(0.7)
+            OffMain.pump(0.8)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)
+            OffMain.say("presses", presses)
+        }
+
+        static func takeBack(_ asked: Set<String>, slip: String, in field: SelectingField) {
+            guard !asked.contains("refused") else { return }
+            field.text = asked.contains("whole") ? "" : slip
+            switch true {
+            case asked.contains("within"), asked.contains("clicked"): field.selection = NSRange(location: 14, length: 0)
+            case asked.contains("elsewhere"): field.selection = NSRange(location: 2, length: 0)
+            case asked.contains("whole"): field.selection = NSRange(location: 0, length: 0)
+            default: field.selection = NSRange(location: 11, length: 8)
+            }
         }
     }
     """#
