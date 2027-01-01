@@ -31,12 +31,13 @@ extension AllInOneIMEInputController {
             default: kept.append(output)
             }
         }
-        if !words.isEmpty {
+        let heard = words
+        if !heard.isEmpty {
             late.words.append { controller in
                 guard !SecureInput.blocksComposing(target) else {
                     return log.notice("text that came late is dropped: a password field has the focus")
                 }
-                controller.insert(words, into: target)
+                controller.insert(heard, into: target)
             }
             waitForClickToSettle()
         }
