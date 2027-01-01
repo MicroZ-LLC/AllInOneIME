@@ -85,6 +85,21 @@ struct FieldTextReadingTests {
         #expect(field.read(before: 10, after: 10) == FieldText(before: String(repeating: "b", count: 20), after: ""))
     }
 
+    private func readInChrome(caret: Int, nearCaret: Int?) -> FieldText? {
+        let text = String((0..<caret).map { Character(String($0 % 10)) })
+        return FieldTextReading.read(.init(length: 0, selected: Self.caret(caret)), before: 1500, after: 1500, nearCaret: nearCaret) {
+            guard $0.location >= max(0, caret - 100), NSMaxRange($0) <= caret else { return nil }
+            return (text as NSString).substring(with: $0)
+        }
+    }
+
+    @Test(arguments: [84, 100, 101, 114, 5000])
+    func aPageThatTellsOnlyTheTextNearItsCaretIsReadNearIt(caret: Int) {
+        let near = readInChrome(caret: caret, nearCaret: FieldTextReading.toldAroundTheCaret)
+        #expect(near?.before.count == min(caret, 100) && near?.before.last == Character(String((caret - 1) % 10)))
+        #expect((readInChrome(caret: caret, nearCaret: nil) != nil) == (caret <= 100), "the other readings stay as they are")
+    }
+
     @Test(arguments: [
         Field(name: "\"hellox world\" in Brave, the caret after the x", text: "hellox world", length: 0, selected: caret(6)),
         Field(name: "\"hello\" in Brave, the caret at the start", text: "hello", length: 0, selected: caret(0)),
