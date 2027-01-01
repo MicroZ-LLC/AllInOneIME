@@ -31,7 +31,19 @@ struct FirstInstallTests {
         }
         let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
         let body = try source.block(card, "var body: some View")
-        #expect(body.contains("status != .granted, let steps = AccessibilityPane.steps()"), "\(body)")
+        #expect(body.contains("status != .granted, let steps = AccessibilityPane.steps(itemByItem: itemByItem)"), "\(body)")
+    }
+
+    @Test func everyStepFitsTheWindowWithMacOS273sSteps() throws {
+        let report = try Review076SecondPassChild.run("start-fits")
+        let room = try #require(report["room"].flatMap { Int($0) })
+        let languages = try #require(report["languages"]?.split(separator: " ").map(String.init))
+        #expect(languages.count >= 9, "\(languages)")
+        for language in languages {
+            let heights = (report[language] ?? "").split(separator: " ").compactMap { Int($0) }
+            #expect(heights.count == 4 && heights.allSatisfy { $0 <= room }, "\(language): a step's last row is out of the window: \(heights) of \(room)")
+        }
+        print("start heights", languages.map { "\($0) \(report[$0] ?? "")" })
     }
 
     @Test func theStartComesBackOnceAccessibilityIsAllowed() throws {

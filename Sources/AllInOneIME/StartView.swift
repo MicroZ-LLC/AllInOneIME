@@ -3,8 +3,14 @@ import AllInOneIMEMac
 import SwiftUI
 
 struct StartView: View {
+    static let size = windowSize(itemByItem: AccessibilityPane.opensItemByItem)
+
+    static func windowSize(itemByItem: Bool) -> NSSize { NSSize(width: 560, height: itemByItem ? 560 : 440) }
+
     @ObservedObject var model: StartModel
     @ObservedObject var settings: SettingsModel
+    var itemByItem = AccessibilityPane.opensItemByItem
+    var height: CGFloat? = StartView.size.height
     @ObservedObject private var chinese = ChineseStart.shared
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
@@ -24,7 +30,7 @@ struct StartView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32).padding(.top, 36).padding(.bottom, 24)
-        .frame(width: 560, height: 440, alignment: .topLeading)
+        .frame(width: Self.size.width, height: height, alignment: .topLeading)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -109,7 +115,7 @@ struct StartView: View {
         VStack(alignment: .leading, spacing: 16) {
             title(tr("权限", "Permissions"),
                   tr("AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。", "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark."))
-            StartPermissionsCard()
+            StartPermissionsCard(itemByItem: itemByItem)
             Spacer(minLength: 0)
             ChineseStartLineView(settings: settings)
             HStack {
@@ -176,7 +182,7 @@ struct StartView: View {
                         "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if !model.keysAllowed, let renamed = AccessibilityPane.renamed() {
+            if !model.keysAllowed, let renamed = AccessibilityPane.renamed(itemByItem: itemByItem) {
                 Text(renamed).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

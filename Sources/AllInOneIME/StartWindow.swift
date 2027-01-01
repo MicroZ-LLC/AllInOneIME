@@ -194,7 +194,7 @@ enum StartWindow {
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.title = tr("开始使用 AllInOneIME", "Get started with AllInOneIME")
-        window.setContentSize(NSSize(width: 560, height: 440))
+        window.setContentSize(StartView.size)
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window

@@ -7,12 +7,13 @@ import UserNotifications
 struct StartPermissionsCard: View {
     static var shownStatuses: [StartPermission: StartPermissionStatus]?
 
-    @State private var statuses: [StartPermission: StartPermissionStatus] = [:]
+    var itemByItem = AccessibilityPane.opensItemByItem
+    @State private var statuses: [StartPermission: StartPermissionStatus] = StartPermissionsCard.shownStatuses ?? [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             card
-            if let status = statuses[.accessibility], status != .granted, let steps = AccessibilityPane.steps() {
+            if let status = statuses[.accessibility], status != .granted, let steps = AccessibilityPane.steps(itemByItem: itemByItem) {
                 Text(steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

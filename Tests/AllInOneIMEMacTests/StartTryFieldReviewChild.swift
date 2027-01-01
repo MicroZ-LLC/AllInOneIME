@@ -1,4 +1,23 @@
+import AllInOneIMECore
+import Foundation
+
 enum StartTryFieldReviewChild {
+    private static let translations: String = {
+        let folder = TestScratch.temporary("start-translations-\(UUID().uuidString)", isDirectory: true)
+        for catalog in [CoreCheckout.catalog, Review076P2Child.repository.appendingPathComponent("Resources/Localizable.xcstrings")] {
+            guard let data = try? Data(contentsOf: catalog), let tables = try? StringCatalog.tables(from: data) else { continue }
+            for (language, entries) in tables { write(entries, language: language, in: folder) }
+        }
+        return folder.path
+    }()
+
+    private static func write(_ entries: [String: String], language: String, in folder: URL) {
+        let file = folder.appendingPathComponent("\(language).lproj/Localizable.strings")
+        let before = (NSDictionary(contentsOf: file) as? [String: String]) ?? [:]
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        (before.merging(entries) { $1 } as NSDictionary).write(to: file, atomically: true)
+    }
+
     static let ways = #"""
 
     extension P2 {
@@ -80,12 +99,37 @@ enum StartTryFieldReviewChild {
             say("pastStepOne", switches)
         }
 
+        static func startFits() {
+            UIText.app = Bundle(path: "\#(translations)") ?? .main
+            StartPermissionsCard.shownStatuses = [.accessibility: .notDetermined, .notifications: .notDetermined]
+            say("languages", UIText.shipped.joined(separator: " "))
+            say("room", Int(StartView.windowSize(itemByItem: true).height))
+            for language in UIText.shipped {
+                UIText.choice = InterfaceLanguage.setting(for: language)
+                say(language, (1...StartModel.stepCount).map { String(startHeight($0)) }.joined(separator: " "))
+            }
+        }
+
+        static func startHeight(_ step: Int) -> Int {
+            let defaults = UserDefaults(suiteName: home.appendingPathComponent("start-\(UUID().uuidString)").path) ?? .standard
+            let model = StartModel(defaults: defaults, ourSourceID: "ours")
+            model.start(currentSourceID: step == 1 ? nil : "ours")
+            if step > 2 { model.permissionsDone() }
+            if step > 3 { model.later() }
+            model.windowBecameKey(trusted: false)
+            let settings = SettingsModel(configURL: home.appendingPathComponent("start.json"), persists: false)
+            let host = NSHostingView(rootView: StartView(model: model, settings: settings, itemByItem: true, height: nil))
+            host.layoutSubtreeIfNeeded()
+            return Int(host.fittingSize.height.rounded(.up))
+        }
+
         static func startTryField(_ way: String) -> Bool {
             switch way {
             case "start-try-input": tryInputs()
             case "start-became-key": windowBecameKey()
             case "start-source-added": sourceAdded()
             case "start-chinese-question": chineseQuestion()
+            case "start-fits": startFits()
             default: return false
             }
             return true
