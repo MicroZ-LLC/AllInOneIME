@@ -249,7 +249,7 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             : fresh ? Installer.installedDetails(trigger: trigger, chord: config?.magicChord)
             : Installer.updatedDetails(trigger: trigger, chord: config?.magicChord)
         finish(tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
-               button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")) {
+               button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings"), canSkip: !fresh) {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.arguments = Installer.settingsAppArguments(fresh: self.fresh)
             NSWorkspace.shared.openApplication(at: Installer.settingsApp, configuration: configuration) { _, _ in
@@ -259,13 +259,13 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 
     func finish(_ message: String, _ details: String, style: NSAlert.Style = .informational,
-                button: String? = nil, action: (() -> Void)? = nil) {
+                button: String? = nil, canSkip: Bool = true, action: (() -> Void)? = nil) {
         let alert = NSAlert()
         alert.alertStyle = style
         alert.messageText = message
         alert.informativeText = details
         if let button { alert.addButton(withTitle: button) }
-        alert.addButton(withTitle: tr("完成", "Done"))
+        if button == nil || canSkip { alert.addButton(withTitle: tr("完成", "Done")) }
         let response = alert.runModal()
         if button != nil, response == .alertFirstButtonReturn, let action {
             action()

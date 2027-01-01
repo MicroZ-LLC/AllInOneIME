@@ -1,6 +1,6 @@
 ---
 section: Fixed
-guide: start
+guide: start, features/typing-chinese
 ---
 
 ## en
@@ -12,9 +12,14 @@ guide: start
   **Switch Now**.
 - The installer no longer says it adds AllInOneIME to your input sources: macOS lets only you add one, and Get Started takes
   you there.
+- On a Mac with no Chinese input method, or one in Hong Kong or Macau, Get Started first asks how you type Chinese. Before, you
+  could finish it and still only type English letters.
+- After a new install the installer's only button is **Get Started**: **Done** left AllInOneIME installed but never started.
 
 ## zh-CN
 
 - 新装时，「开始使用」会开在最前面，不再藏在磁盘映像的窗口后面；你在系统设置里加好 AllInOneIME，或者在它请你允许「辅助功能」时允许了，它会自己回到最前面。
 - 把 AllInOneIME 加进输入法列表以后，「开始使用」会自己切过去。以前在用着拼音的 Mac 上，按 `Control + 空格` 只在原来的两个输入法之间来回切。早就加过的，点 **现在切换**。
 - 安装程序不再说会把 AllInOneIME 加进输入法列表：macOS 只让你自己加，「开始使用」会带你去。
+- Mac 上没开中文输入法，或者是香港、澳门的系统时，「开始使用」会先问你怎么打中文。以前走完了还是只能打英文字母。
+- 新装好以后，安装程序只留 **开始使用** 一个按钮：以前点「完成」，AllInOneIME 装好了却从没启动。

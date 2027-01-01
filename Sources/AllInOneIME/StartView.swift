@@ -5,6 +5,7 @@ import SwiftUI
 struct StartView: View {
     @ObservedObject var model: StartModel
     @ObservedObject var settings: SettingsModel
+    @ObservedObject private var chinese = ChineseStart.shared
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
 
@@ -15,11 +16,10 @@ struct StartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
-            switch model.step {
-            case 1: switchStep
-            case 2: permissionsStep
-            case 3: connectStep
-            default: tryStep
+            if let choices = chinese.question {
+                StartChineseQuestion(choices: choices, choose: { chinese.choose($0, in: settings) }, noChinese: chinese.noChinese)
+            } else {
+                steps
             }
             Spacer(minLength: 0)
         }
@@ -28,19 +28,32 @@ struct StartView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
+    @ViewBuilder private var steps: some View {
+        switch model.step {
+        case 1: switchStep
+        case 2: permissionsStep
+        case 3: connectStep
+        default: tryStep
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
             Text("AllInOneIME").font(.system(size: 15, weight: .semibold))
             Spacer()
-            HStack(spacing: 6) {
-                ForEach(1...StartModel.stepCount, id: \.self) { index in
-                    Circle().fill(index == model.step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
-                }
-            }
-            .accessibilityHidden(true)
-            Text("\(model.step) / \(StartModel.stepCount)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            if chinese.question == nil { stepsLeft }
         }
+    }
+
+    @ViewBuilder private var stepsLeft: some View {
+        HStack(spacing: 6) {
+            ForEach(1...StartModel.stepCount, id: \.self) { index in
+                Circle().fill(index == model.step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
+            }
+        }
+        .accessibilityHidden(true)
+        Text("\(model.step) / \(StartModel.stepCount)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
     }
 
     private func title(_ text: String, _ body: String) -> some View {

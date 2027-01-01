@@ -19,7 +19,8 @@ types pinyin too once you add Chinese on Settings → Typing).
 After that, choose it in the Input menu in the menu bar; Ctrl+Space goes between the two input sources you used last
 (the 🌐 key switches only if "Press 🌐 key to" is set to "Change Input Source" in System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
 
-On a fresh install, the installer's last button, Get Started, opens a short start, once: add AllInOneIME to your input
+On a fresh install, the installer's only last button, Get Started, opens a short start, once: if the Mac doesn't tell how you
+type Chinese, choose that first (or "I don't type Chinese"); add AllInOneIME to your input
 sources (it then comes back to the front and switches to AllInOneIME by itself; if it was added already, click Switch
 Now), allow what it needs
 (Permissions: Accessibility, required, and Notifications, optional, each with a green checkmark once allowed or a

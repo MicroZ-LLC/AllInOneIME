@@ -3197,6 +3197,147 @@
         }
       }
     },
+    "Choose one, and the Chinese language pack downloads by itself (about 34 MB). You can change it later in Settings → Typing." : {
+      "comment" : "选一种，中文语言包会自己下载（约 34 MB）。以后可以在 设置 →「打字」里换。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Art, und das chinesische Sprachpaket wird von selbst geladen (etwa 34 MB). Später änderst du sie in Einstellungen → Tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una y el paquete de chino se descarga solo (unos 34 MB). Puedes cambiarla después en Ajustes → Escritura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-en une, et le pack de langue chinois se télécharge tout seul (environ 34 Mo). Vous pourrez en changer plus tard dans Réglages → Saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1つ選ぶと、中国語の言語パック（約34 MB）が自動でダウンロードされます。あとで 設定 → 入力 で変えられます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하나를 고르면 중국어 언어 팩(약 34MB)이 저절로 다운로드됩니다. 나중에 설정 → 입력에서 바꿀 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma, e o pacote de chinês é baixado sozinho (cerca de 34 MB). Você pode mudar depois em Ajustes → Digitação."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選一種，中文語言包會自己下載（約 34 MB）。以後可以在 設定 →「打字」裡換。"
+          }
+        }
+      }
+    },
+    "I don't type Chinese" : {
+      "comment" : "我不打中文",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich tippe kein Chinesisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No escribo en chino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je ne tape pas en chinois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語は入力しない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어는 입력하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não digito em chinês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我不打中文"
+          }
+        }
+      }
+    },
+    "Do you type Chinese?" : {
+      "comment" : "你怎么打中文？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippst du Chinesisch?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Escribes en chino?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez-vous le chinois ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語を入力しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어를 입력하시나요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você digita em chinês?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你怎麼打中文？"
+          }
+        }
+      }
+    },
     "＋ New AI Command" : {
       "comment" : "＋ 新的 AI 命令",
       "localizations" : {

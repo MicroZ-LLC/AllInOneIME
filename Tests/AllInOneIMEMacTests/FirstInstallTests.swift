@@ -37,6 +37,25 @@ struct FirstInstallTests {
         #expect(report["pastStepOne"] == "1", "switched behind the user's back past step 1: \(report)")
     }
 
+    @Test func aMacWithoutAKnownWayToTypeChineseIsAskedBeforeTheSteps() throws {
+        let report = try Review076SecondPassChild.run("start-chinese-question")
+        #expect(report["knownWay"] == "none", "asked what the Mac already tells: \(report)")
+        #expect(report["offered"] == "full/simplified", "\(report)")
+        let english = try #require(report["english"]?.split(separator: " ").map(String.init))
+        #expect(english.first == "full/simplified" && english.count == 5, "an English Mac isn't asked: \(report)")
+        let hongKong = try #require(report["englishThenHongKong"]?.split(separator: " ").map(String.init))
+        #expect(hongKong.first == "full/hongkong" && hongKong.count == 5, "\(report)")
+        let view = try source.code("Sources/AllInOneIME/StartView.swift")
+        let body = try source.block(view, "var body: some View")
+        #expect(body.contains("if let choices = chinese.question"), "the steps can be finished with no way chosen: \(body)")
+    }
+
+    @Test func aNewInstallEndsOnlyInGetStarted() throws {
+        let installer = try source.code("Sources/AllInOneIMEInstaller/main.swift")
+        #expect(try source.block(installer, "func installed()").contains("canSkip: !fresh"), "Done leaves the input method never started")
+        #expect(try source.block(installer, "func finish(").contains("if button == nil || canSkip"))
+    }
+
     @Test func theInstallerDoesNotSayItAddsTheInputSource() throws {
         let installer = try source.code("Sources/AllInOneIMEInstaller/main.swift")
         #expect(!installer.contains("AllInOneIME is added to your input sources"), "only the user can add one")

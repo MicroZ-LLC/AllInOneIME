@@ -46,6 +46,18 @@ enum StartTryFieldReviewChild {
             say("allowedWith", model.keysAllowed)
         }
 
+        static func chineseQuestion() {
+            func ways(_ setup: ChineseSetup, _ languages: [String]) -> String {
+                let asked = ChineseStart.question(setup, systemLanguages: languages)
+                return asked.map { $0.map { "\($0.scheme.rawValue)/\($0.characters.rawValue)" }.joined(separator: " ") } ?? "none"
+            }
+            let pinyin = ChineseTyping(scheme: .full, characters: .simplified)
+            say("knownWay", ways(.chosen(pinyin), ["zh-Hans-CN"]))
+            say("offered", ways(.ask([pinyin]), ["zh-Hant-HK"]))
+            say("english", ways(.none, ["en-US"]))
+            say("englishThenHongKong", ways(.none, ["en-HK", "zh-Hant-HK"]))
+        }
+
         static func sourceAdded() {
             let defaults = UserDefaults(suiteName: home.appendingPathComponent("start-defaults").path) ?? .standard
             let model = StartModel(defaults: defaults, ourSourceID: InputSourceRegistrar.sourceID)
@@ -73,6 +85,7 @@ enum StartTryFieldReviewChild {
             case "start-try-input": tryInputs()
             case "start-became-key": windowBecameKey()
             case "start-source-added": sourceAdded()
+            case "start-chinese-question": chineseQuestion()
             default: return false
             }
             return true

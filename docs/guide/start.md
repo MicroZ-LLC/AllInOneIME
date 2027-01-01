@@ -9,7 +9,7 @@ description: Install it, connect an AI and use @ once.
 4. Now ask something: type `@how do I undo my last commit` and press `⏎`. Press `⇧⏎` to insert the answer.
 
 :::tip[On a Chinese Mac]
-A new install sets up Chinese for you. One line in **Get Started** shows how you type. Click **Change** there if it is wrong. See [Type Chinese](features/typing-chinese.md).
+A new install sets up Chinese for you. One line in **Get Started** shows how you type. Click **Change** there if it is wrong. On a Mac in another language, **Get Started** first asks how you type Chinese. See [Type Chinese](features/typing-chinese.md).
 :::
 
 ## More to try after @
