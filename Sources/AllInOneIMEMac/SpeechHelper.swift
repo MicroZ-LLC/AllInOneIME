@@ -14,13 +14,13 @@ public enum SpeechFailure: Error, InterfaceDescribedError {
 }
 
 public final class SpeechHelper: @unchecked Sendable {
-    public static let program = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/AllInOneIMESpeech")
-    public static let shared = SpeechHelper(program: program, arguments: [SpeechModel().writerPath, SpeechModel().listenerPath])
+    public static let shared = SpeechHelper(
+        program: { try SpeechModel().checkedEngine() }, arguments: [SpeechModel().writerPath, SpeechModel().listenerPath])
     private static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "speech")
 
-    public static var isBuiltIn: Bool {
+    public static var runsHere: Bool {
         #if arch(arm64)
-        return FileManager.default.isExecutableFile(atPath: program.path)
+        return true
         #else
         return false
         #endif
@@ -38,14 +38,14 @@ public final class SpeechHelper: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "com.allinoneime.inputmethod.speech-helper", qos: .userInitiated)
     private let watch = DispatchQueue(label: "com.allinoneime.inputmethod.speech-helper-watch")
-    private let program: URL
+    private let program: @Sendable () throws -> URL
     private let arguments: [String]
     private let answerLimit: TimeInterval
     private let idleLimit: TimeInterval
     private var running: Running?
     private var uses = 0
 
-    public init(program: URL, arguments: [String], answerLimit: TimeInterval = 20, idleLimit: TimeInterval = 120) {
+    public init(program: @escaping @Sendable () throws -> URL, arguments: [String], answerLimit: TimeInterval = 20, idleLimit: TimeInterval = 120) {
         (self.program, self.arguments, self.answerLimit, self.idleLimit) = (program, arguments, answerLimit, idleLimit)
     }
 
@@ -90,7 +90,7 @@ public final class SpeechHelper: @unchecked Sendable {
         if let running, running.process.isRunning { return running }
         stop()
         let process = Process(), input = Pipe(), output = Pipe()
-        process.executableURL = program
+        process.executableURL = try program()
         process.arguments = arguments
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
         try process.run()

@@ -43,7 +43,7 @@ public final class ModelDictation: @unchecked Sendable {
     }
 
     public static func isChosen(_ language: Language, _ settings: Config,
-                                isReady: () -> Bool = { SpeechHelper.isBuiltIn && SpeechModel().isInstalled }) -> Bool {
+                                isReady: () -> Bool = { SpeechHelper.runsHere && SpeechModel().isInstalled }) -> Bool {
         settings.tries(.voiceModel) && (language != .chinese || settings.typedChinese == .simplified) && isReady()
     }
 

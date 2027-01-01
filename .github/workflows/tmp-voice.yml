@@ -18,35 +18,37 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: |
-          make app deps SIGN_IDENTITY=; rm -rf /tmp/voice.app /tmp/base.app /tmp/images; ditto build/AllInOneIME.app /tmp/voice.app
-      - run: |
-          sed -i '' 's/n_gpu_layers = 999;/n_gpu_layers = 0;/; s/print_timings = false;/print_timings = false; audio_params.use_gpu = false;/; s/context_params.n_ctx = kContext;/context_params.n_ctx = kContext; context_params.offload_kqv = false; context_params.op_offload = false;/' SpeechHelper/main.cpp
-          git diff --stat; make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
-          at="$HOME/Library/Application Support/AllInOneIME/speech/qwen3-asr-0.6b"; mkdir -p "$at" heard
-          from=https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b
-          for file in mmproj-Qwen3-ASR-0.6B-Q8_0.gguf Qwen3-ASR-0.6B-Q8_0.gguf; do curl -sfL -o "$at/$file" "$from/$file"; done
-          say -v Tingting -o heard/voice-mode.wav --data-format=LEI16@16000 '明天下午三点开会，记得带上 pull request 的链接。'
-          ls -la "$at" heard; sysctl -n hw.ncpu machdep.cpu.brand_string
-          script -q said.txt build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest heard --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > /dev/null 2>&1 < /dev/null & run=$!
-          for second in $(seq 420); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          pkill -9 -P $run 2>/dev/null || true; kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; cut -c1-300 said.txt; echo "left with $status"; rm -rf "$at"
-          log show --last 15m --predicate 'subsystem == "com.allinoneime.inputmethod.AllInOneIME" AND category == "speech"' | tail -20
-          git checkout -q HEAD -- SpeechHelper; exit $status
+          command -v cmake || brew install cmake
+          Scripts/speech-engine.sh build/speech/AllInOneIMESpeech 2> engine.txt || { tail -40 engine.txt; exit 1; }
+          ls -l build/speech; shasum -a 256 build/speech/AllInOneIMESpeech; codesign -dv build/speech/AllInOneIMESpeech; otool -L build/speech/AllInOneIMESpeech
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-engine
+          path: build/speech/AllInOneIMESpeech
+          retention-days: 14
+      - run: make app deps SIGN_IDENTITY=
+      - if: always()
+        run: make swiftlint
+      - if: always()
+        run: make ratchet strings-check no-comments release-parts-check
       - if: always()
         run: |
-          git checkout -q HEAD -- .; git checkout -q --detach 14e14d6ed62893a7dafff9488d5ebe5e90e7b1f8
-          make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
-          rm -rf /tmp/base.app; mv build/AllInOneIME.app /tmp/base.app; du -sm /tmp/base.app /tmp/voice.app
-          diff <(plutil -convert xml1 -o - /tmp/base.app/Contents/Info.plist) <(plutil -convert xml1 -o - /tmp/voice.app/Contents/Info.plist) || true
-          diff <(otool -L /tmp/base.app/Contents/MacOS/AllInOneIME | tail +2) <(otool -L /tmp/voice.app/Contents/MacOS/AllInOneIME | tail +2) && echo same libraries
-          diff <(codesign -d --entitlements - /tmp/base.app 2>/dev/null) <(codesign -d --entitlements - /tmp/voice.app 2>/dev/null) && echo same entitlements
-          diff <(cd /tmp/base.app && find . | sort) <(cd /tmp/voice.app && find . | sort) || true
+          mkdir -p out; build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --voice-mode-only > said.txt 2>&1 & run=$!
+          for second in $(seq 120); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; tail -4 said.txt; exit $status
       - if: always()
         run: |
-          for app in base voice; do for look in "" zh dark "zh dark"; do
-            at="/tmp/images/$app/$(echo x$look | tr ' ' -)"; mkdir -p "$at"
-            /tmp/$app.app/Contents/MacOS/AllInOneIME --settings-image "$at" $look > /dev/null 2>&1 & run=$!
+          export ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
+          swift test --filter 'Speech|Voice|Dictation|Trial|BundleAudit|Notices|ThirdParty' > tests.txt 2>&1 & run=$!
+          for second in $(seq 1500); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep -E '✘|error:|Test run with' tests.txt | cut -c1-500 | tail -40; exit $status
+      - if: always()
+        run: |
+          rm -rf /tmp/voice.app /tmp/images; ditto build/AllInOneIME.app /tmp/voice.app; du -sm /tmp/base.app /tmp/voice.app
+          diff <(cd /tmp/base.app && find . | sort) <(cd /tmp/voice.app && find . | sort) && echo same files
+          for app in base again voice; do for look in "" "zh dark"; do
+            at="/tmp/images/$app/$(echo x$look | tr ' ' -)"; mkdir -p "$at"; [ $app = again ] && from=base || from=$app
+            /tmp/$from.app/Contents/MacOS/AllInOneIME --settings-image "$at" $look > /dev/null 2>&1 & run=$!
             for second in $(seq 200); do kill -0 $run 2>/dev/null || break; sleep 1; done; kill -9 $run 2>/dev/null || true
           done; done
-          cd /tmp/images; find base -type f | wc -l; find voice -type f | wc -l
-          (cd base; find . -type f | sort) | while read f; do cmp -s "base/$f" "voice/$f" || echo "DIFFERS $f"; done | tee differs.txt | head -60; wc -l differs.txt
+          python3 .github/compare.py /tmp/images/base /tmp/images/again; python3 .github/compare.py /tmp/images/base /tmp/images/voice

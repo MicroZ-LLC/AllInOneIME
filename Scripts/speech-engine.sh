@@ -1,32 +1,32 @@
 #!/bin/sh
-# llama.cpp's libraries and headers for the speech model's helper (Makefile: LLAMA_*), from its official release build for
-# Apple silicon and the same version's source. FOLDER is named by the version, so checkouts that share ThirdParty don't
-# replace each other's; it appears whole or not at all. Both downloads stay beside it, checked by their sha256.
+# Builds AllInOneIMESpeech, the program that runs voice input's speech model, from SpeechHelper/ and llama.cpp's source
+# (MIT, pinned by its sha256): one file for Apple silicon, without llama.cpp's parts that use the network. It isn't in
+# the app: SpeechModel in the core pins the published file and downloads it once the trial is on. Needs cmake.
 #
-# Usage: Scripts/speech-engine.sh FOLDER VERSION RELEASE_SHA256 SOURCE_SHA256 LIBRARY...
+# Usage: Scripts/speech-engine.sh OUTPUT
 set -eu
-folder=$1 version=$2 release_sha256=$3 source_sha256=$4
-shift 4
-from=https://github.com/ggml-org/llama.cpp
-near=$(dirname "$folder")
-mkdir -p "$near"
-work=$(mktemp -d "$near/speech-engine.XXXXXX")
+version=b13849 sha256=6f6edb47440543c691c1e92ca986102caa2c4ca9d60f30937302e057fe2118a1
+output=$1
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/speech-engine.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-fetch() {  # NAME URL SHA256
-    archive=$near/$1
-    if [ ! -f "$archive" ]; then
-        curl -fsSL -o "$work/$1" "$2"
-        echo "$3  $work/$1" | shasum -a 256 -c -
-        mv "$work/$1" "$archive"
-    fi
-    echo "$3  $archive" | shasum -a 256 -c -
-}
-fetch "llama-$version.tar.gz" "$from/releases/download/$version/llama-$version-bin-macos-arm64.tar.gz" "$release_sha256"
-fetch "llama-$version-source.tar.gz" "$from/archive/refs/tags/$version.tar.gz" "$source_sha256"
-mkdir -p "$work/release" "$work/source" "$work/engine/lib" "$work/engine/include"
-tar xzf "$near/llama-$version.tar.gz" -C "$work/release" --strip-components 1
-tar xzf "$near/llama-$version-source.tar.gz" -C "$work/source" --strip-components 1
-for library in "$@"; do cp -L "$work/release/$library" "$work/engine/lib/$library"; done
-cp "$work"/source/include/*.h "$work"/source/ggml/include/*.h "$work"/source/tools/mtmd/mtmd*.h "$work/engine/include/"
-[ -d "$folder" ] || mv "$work/engine" "$folder"
+curl -fsSL -o "$work/source.tar.gz" "https://github.com/ggml-org/llama.cpp/archive/refs/tags/$version.tar.gz"
+echo "$sha256  $work/source.tar.gz" | shasum -a 256 -c - >&2
+mkdir "$work/source"
+tar xzf "$work/source.tar.gz" -C "$work/source" --strip-components 1
+cmake -S "$root/SpeechHelper" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_SOURCE="$work/source" \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 >&2
+cmake --build "$work/build" --target AllInOneIMESpeech --parallel >&2
+strip -x "$work/build/AllInOneIMESpeech"
+if nm -gu "$work/build/AllInOneIMESpeech" | grep -E ' _?(socket|connect|listen|bind|accept|getaddrinfo)$'; then
+    echo "speech-engine: it can use the network" >&2
+    exit 1
+fi
+mkdir -p "$(dirname "$output")"
+mv "$work/build/AllInOneIMESpeech" "$output"
+[ "$(uname)" = Darwin ] || exit 0
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --identifier com.allinoneime.speech --sign "$SIGN_IDENTITY" "$output"
+else
+    codesign --force --options runtime --identifier com.allinoneime.speech --sign - "$output"
+fi

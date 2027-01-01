@@ -84,7 +84,7 @@ extension SelfTest {
     @available(macOS 26.0, *)
     private static func useRecording(_ mode: VoiceModeController, in directory: URL) {
         let recording = directory.appendingPathComponent("voice-mode.wav")
-        if SpeechHelper.isBuiltIn, SpeechModel().isInstalled, FileManager.default.fileExists(atPath: recording.path) {
+        if SpeechHelper.runsHere, SpeechModel().isInstalled, FileManager.default.fileExists(atPath: recording.path) {
             print("  the speech model hears \(recording.path)")
             mode.clip = (recording, speed: 1)
         } else {

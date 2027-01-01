@@ -25,7 +25,7 @@ struct TrialsSection: View {
     var body: some View {
         if door.shows(model.config) {
             BlockSection {
-                ForEach(Trial.allCases.filter { $0 != .voiceModel || SpeechHelper.isBuiltIn }) { trial in
+                ForEach(Trial.allCases.filter { $0 != .voiceModel || SpeechHelper.runsHere }) { trial in
                     BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { model.setTrial(trial, on: $0) })) {
                         explained(trial.title, trial.note)
                     }

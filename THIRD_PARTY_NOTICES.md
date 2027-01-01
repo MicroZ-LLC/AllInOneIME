@@ -16,8 +16,8 @@ They are not stored in this repository.
 | librime-lua (plugin, in the release build) | 68f9c36 | BSD-3-Clause | https://github.com/hchunhui/librime-lua |
 | librime-octagram (plugin, in the release build) | dfcc151 | BSD-3-Clause | https://github.com/lotem/librime-octagram |
 | librime-predict (plugin, in the release build) | 920bd41 | BSD-3-Clause | https://github.com/rime/librime-predict |
-| llama.cpp and ggml (the libraries in `Contents/Frameworks/speech`, for the speech model), official macOS release build | b13849 | MIT | https://github.com/ggml-org/llama.cpp |
-| miniaudio and Wuffs (in llama.cpp's `libmtmd`) | as in b13849 | MIT-0; Apache-2.0 or MIT | https://github.com/mackron/miniaudio, https://github.com/google/wuffs |
+| llama.cpp and ggml (in AllInOneIMESpeech, which voice input downloads for the speech model) | b13849 | MIT | https://github.com/ggml-org/llama.cpp |
+| miniaudio and Wuffs (in AllInOneIMESpeech, as part of llama.cpp) | as in b13849 | MIT-0; Apache-2.0 or MIT | https://github.com/mackron/miniaudio, https://github.com/google/wuffs |
 | Chinese language pack, `zh-pinyin` (rime-ice, Quick, the Cangjie shape codes: nothing of it in the app or on the disk image) | as published | GPL-3.0 and LGPL-3.0, listed in its repository's [NOTICES.md](https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md) | https://github.com/MicroZ-LLC/AllInOneIME-languages |
 | OpenCC conversion data for Traditional characters (`s2twp.json`, `s2hk.json`, `s2tw.json`, and for Zhuyin and Quick `t2tw.json`, `t2hk.json`, `t2s.json`, with their `.ocd2` dictionaries, in the app's `Contents/SharedSupport/opencc`), from librime's own build of its dependencies (`rime-deps-de4700e-macOS-universal.tar.bz2`) | 556ed22, as pinned by librime 1.16.1 | Apache-2.0 | https://github.com/BYVoid/OpenCC |
 | rime-bopomofo 注音 (Zhuyin's `bopomofo` schema and `zhuyin.yaml`, in the app's `Contents/SharedSupport/rime-zhuyin`) | 6085c9a | LGPL-3.0 | https://github.com/rime/rime-bopomofo |
@@ -698,15 +698,6 @@ BSD-3-Clause   Frameworks/librime.1.dylib                        rime/librime 1.
 BSD-3-Clause   Frameworks/rime-plugins/librime-lua.dylib         hchunhui/librime-lua (librime's release build; Lua 5.4.8, MIT)
 BSD-3-Clause   Frameworks/rime-plugins/librime-octagram.dylib    lotem/librime-octagram (librime's release build)
 BSD-3-Clause   Frameworks/rime-plugins/librime-predict.dylib     rime/librime-predict (librime's release build)
-MIT            Frameworks/speech/libllama.1.dylib                ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libmtmd.1.dylib                 ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml.1.dylib                 ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml-base.1.dylib            ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml-cpu.1.dylib             ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml-blas.1.dylib            ggml-org/llama.cpp b13849
-MIT            Frameworks/speech/libggml-metal.1.dylib           ggml-org/llama.cpp b13849
-FSL-1.1-ALv2   Frameworks/speech/libggml-rpc.1.dylib             AllInOneIME (this repository; SpeechHelper/no-rpc.c)
-FSL-1.1-ALv2   Helpers/AllInOneIMESpeech                         AllInOneIME (this repository)
 # The app's data, by folder
 FSL-1.1-ALv2   SharedSupport/rime-lua/allinoneime_removed.lua    AllInOneIME (this repository)
 MIT            SharedSupport/rime-lua/aux_code.lua               HowcanoeWang/rime-lua-aux-code

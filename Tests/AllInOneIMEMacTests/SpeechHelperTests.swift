@@ -16,7 +16,7 @@ struct SpeechHelperTests {
     private static let silent = #"binmode STDOUT; $| = 1; print pack("VV", 0, 0); sleep 30;"#
 
     private func helper(_ script: String, answerLimit: TimeInterval = 20, idleLimit: TimeInterval = 120) -> SpeechHelper {
-        SpeechHelper(program: URL(fileURLWithPath: "/usr/bin/perl"), arguments: ["-e", script],
+        SpeechHelper(program: { URL(fileURLWithPath: "/usr/bin/perl") }, arguments: ["-e", script],
                      answerLimit: answerLimit, idleLimit: idleLimit)
     }
 
@@ -46,7 +46,7 @@ struct SpeechHelperTests {
 
     @Test func aHelperThatDoesNotStartFails() async {
         await #expect(throws: (any Error).self) { try await helper("exit 1").recognize([0], words: "") }
-        let missing = SpeechHelper(program: URL(fileURLWithPath: "/nowhere/helper"), arguments: [])
+        let missing = SpeechHelper(program: { URL(fileURLWithPath: "/nowhere/helper") }, arguments: [])
         await #expect(throws: (any Error).self) { try await missing.recognize([0], words: "") }
     }
 
@@ -122,7 +122,7 @@ struct SpeechModelLiveTests {
         let program = try #require(live["ALLINONEIME_SPEECH_HELPER"]), clips = try #require(live["ALLINONEIME_SPEECH_CLIPS"])
         let models = URL(fileURLWithPath: try #require(live["ALLINONEIME_SPEECH_MODELS"]))
         let names = [SpeechModel().writerPath, SpeechModel().listenerPath].map { ($0 as NSString).lastPathComponent }
-        let helper = SpeechHelper(program: URL(fileURLWithPath: program), arguments: names.map { models.appendingPathComponent($0).path })
+        let helper = SpeechHelper(program: { URL(fileURLWithPath: program) }, arguments: names.map { models.appendingPathComponent($0).path })
         for name in try FileManager.default.contentsOfDirectory(atPath: clips).sorted() where name.hasSuffix(".wav") {
             let clip = URL(fileURLWithPath: clips).appendingPathComponent(name)
             let file = try AVAudioFile(forReading: clip)
