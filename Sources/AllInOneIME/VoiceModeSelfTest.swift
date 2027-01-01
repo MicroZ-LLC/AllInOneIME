@@ -36,6 +36,9 @@ extension SelfTest {
         UserDefaults.standard.removeObject(forKey: VoiceModeController.closedKey)
         CandidatePanel.shared.alphaValue = 0
         controller.ensureEngine()
+        let password = controller.passwordField
+        defer { controller.passwordField = password }
+        controller.passwordField = { false }
         client.bundleIDOverride = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         controller.activateServer(client)
         mode.start()
@@ -47,6 +50,7 @@ extension SelfTest {
         testFailing(mode, in: directory)
         useRecording(mode, in: directory)
         testPlacing(mode, client, in: directory)
+        testPassword(mode, controller, client, in: directory)
         testKeeping(mode, controller, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
@@ -101,6 +105,19 @@ extension SelfTest {
         check(pump(timeout: 25) { mode.mode.phase == .placed }, String(format: "placed %.2f s after the click that stops", Date().timeIntervalSince(stopped)))
         check(client.inserted.count == before + 1 && client.inserted.last?.isEmpty == false, "it went into the field once: \(client.inserted.last ?? "-")")
         picture("3-placed", in: directory)
+    }
+
+    private static func testPassword(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
+        let before = client.inserted.count
+        record(mode, nil, in: directory)
+        mode.press()
+        controller.passwordField = { true }
+        check(pump(timeout: 25) { mode.mode.phase == .kept || mode.mode.phase == .placed } && mode.mode.phase == .kept,
+              "a password field macOS hasn't told of yet: it is kept (\(mode.mode.phase))")
+        mode.putKept()
+        check(client.inserted.count == before, "and nothing goes into it, by itself or with Put in Field")
+        controller.passwordField = { false }
+        mode.discard()
     }
 
     private static func testKeeping(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
