@@ -141,6 +141,12 @@ screen in signed test builds, on 2026-12-29 and 2026-12-30: `300 EUR`, `300 USD 
 `my email is ` in TextEdit. The other new kinds, an answer after a space for the rest, and apps that tell their text late
 are only covered by the unit tests so far.
 
+A slip that is fixed (`油箱→邮箱`) shows in the same apps where the text around the caret can be read, so not in WeChat.
+Tried on screen in signed test builds on 2027-01-01: TextEdit, Slack, and Chrome, just started and with Accessibility in
+use. One `⌘Z` brings the slip back in Chrome and Slack, with the caret after it. In a Chrome that tells Accessibility
+nothing, with more text after the slip, the words that came back stay selected, and the next letter goes over them.
+TextEdit takes the whole line back, as it does without the fix. Teams and Lark weren't tried.
+
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 
 Messages that go along with a request to AllInOneIME Cloud:
