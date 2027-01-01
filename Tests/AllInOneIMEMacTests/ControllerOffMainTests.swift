@@ -87,7 +87,8 @@ struct ControllerOffMainTests {
     @Test func theSuggestionEndsWithTheSettingsSearchField() throws {
         let report = try ControllerOffMainChild.run("settings-ghost")
         #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
-        #expect(report["reads"] == "1" && report["inside"] == "true", "the gray text runs past the field: \(report)")
+        #expect(report["focused"] == "true", "the search field never took the focus: \(report)")
+        #expect(report["inside"] == "true", "the gray text runs past the field: \(report)")
     }
 
     @Test func theWindowFrameToldDuringTheFirstPlacementIsLearned() throws {
@@ -230,6 +231,7 @@ enum ControllerOffMainChild {
     }
 
     static let harness = #"""
+    import SwiftUI
 
     final class OffMainField: NSObject, IMKTextInput {
         var document = ""
@@ -486,21 +488,29 @@ enum ControllerOffMainChild {
 
         static func settingsGhost() {
             make()
-            let count = OffMainCount()
             let screen = NSScreen.screens.first?.frame ?? .zero
-            let search = NSRect(x: screen.midX - 200, y: screen.midY - 4, width: 220, height: 26)
-            AllInOneIMEInputController.focusedFieldReaders.frame = { _ in
-                count.add("frame")
-                return search
-            }
+            let window = NSPanel(contentRect: NSRect(x: screen.midX - 200, y: screen.midY - 30, width: 230, height: 60),
+                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: TextField("", text: .constant("faster")).textFieldStyle(.plain).padding(.trailing, 40))
+            window.orderFrontRegardless()
+            pump(0.2)
+            func textField(_ view: NSView?) -> NSTextField? { view as? NSTextField ?? view?.subviews.lazy.compactMap(textField).first }
+            guard let search = textField(window.contentView), window.makeFirstResponder(search),
+                  let getter = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.keyWindow)) else { return }
+            let key: @convention(block) (AnyObject) -> NSWindow? = { _ in window }
+            method_setImplementation(getter, imp_implementationWithBlock(key))
+            let box = window.convertToScreen(search.convert(search.bounds, to: nil))
             let field = OffMainField()
-            field.app = Updater.settingsBundleID
-            field.rect = NSRect(x: search.minX + 20, y: screen.midY, width: 1, height: 18)
+            field.app = Updater.bundleID
+            field.rect = NSRect(x: box.minX + 40, y: box.minY, width: 1, height: box.height)
             controller.placeGhost("a suggestion much longer than the search field of the settings is wide", in: field)
             pump(0.5)
+            say("focused", (window.firstResponder as? NSTextView)?.isFieldEditor == true)
             say("shown", GhostOverlay.shared.isVisible)
-            say("reads", count.get("frame"))
-            say("inside", GhostOverlay.shared.frame.maxX <= search.maxX)
+            say("inside", GhostOverlay.shared.frame.maxX <= box.maxX)
+            say("frames", "\(GhostOverlay.shared.frame) in \(box)")
+            window.orderOut(nil)
         }
 
         static func ghostLight() {
