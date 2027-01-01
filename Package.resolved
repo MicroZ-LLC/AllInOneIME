@@ -6,7 +6,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MicroZ-LLC/AllInOneIME-Core.git",
       "state" : {
-        "revision" : "0778e0c52fe87f120a11a889e3410681947970a3"
+        "revision" : "be021a2e1130f67a361dae60888c9362e592e37b"
       }
     },
     {
