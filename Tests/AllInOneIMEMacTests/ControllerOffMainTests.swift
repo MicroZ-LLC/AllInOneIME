@@ -84,10 +84,38 @@ struct ControllerOffMainTests {
         #expect(report["firstAskedAgain"] == "false", "the first field was asked for the second's place: \(report)")
     }
 
+    @Test(arguments: ["password", "another", "late", "secure"])
+    func aClickInAnotherFieldOfThePageLeavesItWithoutTheRest(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("click-" + way)
+        #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
+        #expect(report["typed"] == "", "the rest went into the field clicked: \(report)")
+        #expect(report["typingOut"] == "false", "still typing out: \(report)")
+    }
+
+    @Test(arguments: ["password", "late", "finished"])
+    func wordsHeardDoNotGoIntoThePasswordFieldClicked(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("heard-" + way)
+        #expect(report["finishing"] == "true", "the dictation wasn't waiting for its text: \(report)")
+        #expect(report["typed"] == "", "the words heard went into the password field: \(report)")
+    }
+
+    @Test func wordsHeardStillGoInAfterAClick() throws {
+        let report = try ControllerOffMainChild.run("heard-same")
+        #expect(report["finishing"] == "true" && report["typed"] == "hello there", "\(report)")
+    }
+
+    @Test(arguments: ["same", "twice", "blur", "background", "terminal"])
+    func aClickInTheSameFieldTypesTheRestWhereItWas(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("click-" + way)
+        #expect(report["caught"] == "true", "nothing was typed yet, or all of it: \(report)")
+        #expect(report["typed"] == ControllerOffMainChild.intended, "\(report)")
+    }
+
     @Test func theSuggestionEndsWithTheSettingsSearchField() throws {
         let report = try ControllerOffMainChild.run("settings-ghost")
         #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
-        #expect(report["reads"] == "1" && report["inside"] == "true", "the gray text runs past the field: \(report)")
+        #expect(report["focused"] == "true", "the search field never took the focus: \(report)")
+        #expect(report["inside"] == "true", "the gray text runs past the field: \(report)")
     }
 
     @Test func theWindowFrameToldDuringTheFirstPlacementIsLearned() throws {
@@ -229,7 +257,10 @@ enum ControllerOffMainChild {
         return executable
     }
 
-    static let harness = #"""
+    static let harness = SystemPasswordDialogTests.harness + offMain
+
+    private static let offMain = #"""
+    import SwiftUI
 
     final class OffMainField: NSObject, IMKTextInput {
         var document = ""
@@ -367,6 +398,85 @@ enum ControllerOffMainChild {
             say("typingOut", controller.isTypingOut)
         }
 
+        static func clicked(_ way: String) {
+            make()
+            nonisolated(unsafe) var secure = false
+            SecureInput.probe = { secure ? { -1 } : nil }
+            let page = OffMainField()
+            if way == "terminal" { (page.app, page.lag) = ("com.apple.Terminal", 1000) }
+            controller.typeOutRandom = { 0.99 }
+            controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 10_000_000) }
+            controller.apply([.typeOut(intended)], client: page)
+            let typed = pump(10) { page.document.utf16.count >= 20 }
+            let caught = typed && page.document != intended && intended.hasPrefix(page.document)
+            func moveOn() {
+                page.insertText("", replacementRange: NSRange(location: 0, length: page.length()))
+                secure = way == "password" || way == "secure"
+            }
+            controller.typeOutSleep = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+            switch way {
+            case "same":
+                page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+            case "twice":
+                page.caret = NSRange(location: 3, length: 0)
+                controller.pointerDown()
+                pump(0.1)
+                controller.pointerDown()
+            case "blur":
+                controller.pointerDown()
+                controller.leaveField(.blur, client: page, insertingRest: false)
+            case "terminal":
+                controller.pointerDown()
+            case "background":
+                (SecureInput.bundleID, SecureInput.frontmost) = ({ _ in "com.example.background" }, { 1 })
+                SecureInput.probe = { { 4242 } }
+                controller.pointerDown()
+            case "late":
+                controller.pointerDown()
+                pump(0.1)
+                moveOn()
+            case "secure":
+                moveOn()
+            default:
+                moveOn()
+                controller.pointerDown()
+            }
+            pump(1)
+            say("caught", caught)
+            say("typed", page.document)
+            say("typingOut", controller.isTypingOut)
+        }
+
+        static func heard(_ way: String) {
+            make()
+            nonisolated(unsafe) var secure = false
+            SecureInput.probe = { secure ? { -1 } : nil }
+            let page = OffMainField()
+            controller.activateServer(page)
+            controller.clientOverride = page
+            _ = controller.session.ensureEngine()
+            let composer = controller.composer, control: Modifiers = [.control, .leftControl]
+            composer.voiceEnabled = true
+            func tapPair(at time: TimeInterval) {
+                _ = composer.handleFlagsChanged(key: .function, modifiers: .function, timestamp: time)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: control.union(.function), timestamp: time + 0.05)
+                _ = composer.handleFlagsChanged(key: .function, modifiers: control, timestamp: time + 0.1)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: [], timestamp: time + 0.15)
+            }
+            tapPair(at: 1000)
+            guard case let .listening(id, _) = composer.voice else { return say("finishing", false) }
+            _ = composer.voiceText("hello there", id: id)
+            tapPair(at: 1010)
+            say("finishing", composer.voice == .finishing(id: id, text: "hello there"))
+            secure = way == "password" || way == "finished"
+            if way == "finished" { controller.received(.voice(.finished("hello there", id: id))) } else { controller.pointerDown() }
+            pump(0.1)
+            if way == "late" { secure = true }
+            pump(0.8)
+            say("typed", page.document)
+        }
+
         static let keys: [(String, UInt16)] = [("a", 0), ("b", 11), ("c", 8)]
         static let keysThenReturn: [(String, UInt16)] = [("a", 0), ("\r", 36)]
 
@@ -486,21 +596,29 @@ enum ControllerOffMainChild {
 
         static func settingsGhost() {
             make()
-            let count = OffMainCount()
             let screen = NSScreen.screens.first?.frame ?? .zero
-            let search = NSRect(x: screen.midX - 200, y: screen.midY - 4, width: 220, height: 26)
-            AllInOneIMEInputController.focusedFieldReaders.frame = { _ in
-                count.add("frame")
-                return search
-            }
+            let window = NSPanel(contentRect: NSRect(x: screen.midX - 200, y: screen.midY - 30, width: 230, height: 60),
+                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: TextField("", text: .constant("faster")).textFieldStyle(.plain).padding(.trailing, 40))
+            window.orderFrontRegardless()
+            pump(0.2)
+            func textField(_ view: NSView?) -> NSTextField? { view as? NSTextField ?? view?.subviews.lazy.compactMap(textField).first }
+            guard let search = textField(window.contentView), window.makeFirstResponder(search),
+                  let getter = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.keyWindow)) else { return }
+            let key: @convention(block) (AnyObject) -> NSWindow? = { _ in window }
+            method_setImplementation(getter, imp_implementationWithBlock(key))
+            let box = window.convertToScreen(search.convert(search.bounds, to: nil))
             let field = OffMainField()
-            field.app = Updater.settingsBundleID
-            field.rect = NSRect(x: search.minX + 20, y: screen.midY, width: 1, height: 18)
+            field.app = Updater.bundleID
+            field.rect = NSRect(x: box.minX + 40, y: box.minY, width: 1, height: box.height)
             controller.placeGhost("a suggestion much longer than the search field of the settings is wide", in: field)
             pump(0.5)
+            say("focused", (window.firstResponder as? NSTextView)?.isFieldEditor == true)
             say("shown", GhostOverlay.shared.isVisible)
-            say("reads", count.get("frame"))
-            say("inside", GhostOverlay.shared.frame.maxX <= search.maxX)
+            say("inside", GhostOverlay.shared.frame.maxX <= box.maxX)
+            say("frames", "\(GhostOverlay.shared.frame) in \(box)")
+            window.orderOut(nil)
         }
 
         static func ghostLight() {
@@ -625,6 +743,8 @@ enum ControllerOffMainChild {
         case "control-return": OffMain.control(OffMain.keysThenReturn)
         case "keys-return": OffMain.keysWhileSettling(OffMain.keysThenReturn)
         case "pause": OffMain.pause()
+        case let way? where way.hasPrefix("heard-"): OffMain.heard(String(way.dropFirst("heard-".count)))
+        case let way? where way.hasPrefix("click-"): OffMain.clicked(String(way.dropFirst("click-".count)))
         case "password-field": OffMain.passwordField()
         case "ghost": OffMain.ghost()
         case "settings-ghost": OffMain.settingsGhost()
@@ -634,7 +754,7 @@ enum ControllerOffMainChild {
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
             guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "")
-                || DraftClickAway.run(arguments.first ?? "") else {
+                || DraftClickAway.run(arguments.first ?? "") || SystemPasswordDialog.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }

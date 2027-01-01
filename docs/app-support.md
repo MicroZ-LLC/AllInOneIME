@@ -41,8 +41,10 @@ The general exceptions, the same for every feature:
 
 - **Secure input and password fields.** While secure input is on (a password field, the lock screen, a terminal's
   Secure Keyboard Entry), nothing is sent to the AI and nothing of the field is read. Nothing is composed in the app
-  that turned secure input on, in a terminal, or when macOS does not tell which app turned it on. A password field that
-  Accessibility tells is treated the same. A field that the Mac cannot tell is no password field is not read.
+  that turned secure input on, in anything typed into while that app is in front (not when it is a terminal: Spotlight
+  over a terminal's Secure Keyboard Entry still types Chinese), in macOS's own password dialogs, in a terminal, or when
+  macOS does not tell which app turned it on. A password field that Accessibility tells is treated the same. A field
+  that the Mac cannot tell is no password field is not read.
 - **Terminals** (Terminal, iTerm2, Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper, Tabby, Rio, Wave). Typing and
   commands work. Output with several lines is pasted, so the shell takes its line breaks as text (without Accessibility
   it goes in as one line, because a terminal runs every line). The selection, the text around the caret and the window

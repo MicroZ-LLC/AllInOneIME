@@ -355,7 +355,10 @@ and typed again), never with a wrong character.
 In a field that takes typos back (Apple's text views such as TextEdit and Notes, browsers, most editors): typed to
 the end, or with another key pressed to type the rest at once, the text is exactly the result; Esc (or leaving the
 field) in the middle of a typo takes the typo out first, so the field holds an exact start of the result. If the
-cursor moves while a typo shows (a click), the typo is taken out where it was and the rest is typed without typos.
+cursor moves while a typo shows (a click), the typo is taken out where it was. A click stops the typing: a moment later
+(or as soon as you type) the rest goes in where it was, without typos, if the field is still the same one; in another field, a password field
+above all, or where the app doesn't tell, it isn't typed. The same goes for a click before the first character, and for
+a chat's Send button: let the typing end, or press any key, before you click Send.
 
 Typos are never made in terminals, nor in apps that don't tell the input method where the cursor is. Each time, the
 first typo is a plain one (a wrong letter, corrected in one go), until the field has shown it takes a typo back; while a

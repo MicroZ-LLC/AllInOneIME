@@ -7,6 +7,7 @@ public final class TypingField: TypeOut.Field {
     public let pastesControls: Bool
     public var toPaste: [String] = []
     public var firstRange: NSRange?
+    public var clicked = false
 
     public init(_ client: IMKTextInput, pastesControls: Bool) {
         self.client = client
