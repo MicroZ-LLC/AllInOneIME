@@ -70,7 +70,7 @@ final class AllInOneIMEInputController: IMKInputController {
         PageContextReader.applies(app: app, enabled: true) ? app.flatMap(PageContextReader.runningPID) : nil
     }
     var readPageContext: @Sendable (pid_t, CGPoint) -> PageContext? = { PageContextReader.read(pid: $0, pointer: $1) }
-    private(set) var fieldSession = 0 { didSet { replacedText = nil } }
+    private(set) var fieldSession = 0
     static weak var activeController: AllInOneIMEInputController?
     lazy var scriptTasks: ScriptTasks = MainActor.assumeIsolated { ScriptTasks.shared }
     private let leftovers = Leftovers()
@@ -97,7 +97,6 @@ final class AllInOneIMEInputController: IMKInputController {
     var clipboardWasShown = false
     var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
     var selectionMarked: (range: NSRange, text: String)?
-    var replacedText: ReplacementUndo?, followingUndo: Task<Void, Never>?
     var pendingReplace: Task<Void, Never>?
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     private var keepAlive: AllInOneIMEInputController?
@@ -370,7 +369,6 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
         let key = MacKeyEvents.key(event)
-        followUndo(by: key, in: target)
         let context = fieldContext(in: target) { session.fieldWants(for: key, given: $0) }
         if !context.secure, !composer.isComposing { translateModeFollow(services.loadSettings()) }
         if !session.clipboardShown { pastedOver = nil }
@@ -535,6 +533,24 @@ final class AllInOneIMEInputController: IMKInputController {
         keepAlive = session.waitsForPage ? self : nil
         noteUntoldSelection()
         if composer.translateMode != nil { scheduleChipRefresh() }
+    }
+
+    @MainActor
+    private func replaceToken(_ text: String, range: Range<Int>, check: ReplacementCheck, marking: Bool, in target: IMKTextInput) {
+        let what = "a row put in by a key"
+        let replaced = check.apply(text, range: range,
+                                   read: { target.attributedSubstring(from: NSRange(location: $0.lowerBound, length: $0.count))?.string },
+                                   replace: { text, range in
+                                       let range = NSRange(location: range.lowerBound, length: range.count)
+                                       if marking { markRow(text, replacing: range, in: target, for: what) } else { target.insertText(text, replacementRange: range) }
+                                   },
+                                   insert: { text in
+                                       if marking, text.utf16.count < 2 { markRow(text, replacing: nil, in: target, for: what) } else { insert(text, into: target) }
+                                   })
+        guard !replaced else { return }
+        if marking, check.otherwise.isEmpty { markBeforeCaret(in: target, for: what + ", adding nothing") }
+        let instead = check.otherwise.isEmpty ? "nothing" : "its plain insertion"
+        log.notice("a row didn't take the token's place: other text in its range now (\(range.count, privacy: .public) UTF-16 units); \(instead, privacy: .public) put in instead")
     }
 
     @MainActor

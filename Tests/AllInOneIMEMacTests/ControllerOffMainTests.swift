@@ -203,7 +203,7 @@ enum ControllerOffMainChild {
         let replacing = scratch.appendingPathComponent("SelectionReplaced.swift")
         let placesResultCaret = fm.fileExists(atPath: sources.appendingPathComponent("ResultCaret.swift").path)
         let placesLinesCaret = fm.fileExists(atPath: sources.appendingPathComponent("LinesCaret.swift").path)
-        try (SelectionReplacedHarness.swift + ReplacementUndoHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)
+        try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)
             + (placesLinesCaret ? "" : SelectionReplacedHarness.withoutLinesCaret)).write(to: replacing, atomically: true, encoding: .utf8)
         let beta = scratch.appendingPathComponent("BetaChannelRound.swift")
         try (BetaChannelHarness.swift + BetaNoticeHarness.swift).write(to: beta, atomically: true, encoding: .utf8)
