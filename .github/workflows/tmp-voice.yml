@@ -17,15 +17,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: |
-          command -v cmake || brew install cmake
-          Scripts/speech-engine.sh build/speech/AllInOneIMESpeech 2> engine.txt || { tail -40 engine.txt; exit 1; }
-          ls -l build/speech; shasum -a 256 build/speech/AllInOneIMESpeech; codesign -dv build/speech/AllInOneIMESpeech; otool -L build/speech/AllInOneIMESpeech
-      - uses: actions/upload-artifact@v4
-        with:
-          name: speech-engine
-          path: build/speech/AllInOneIMESpeech
-          retention-days: 14
       - run: make app deps SIGN_IDENTITY=
       - if: always()
         run: make swiftlint
@@ -41,14 +32,17 @@ jobs:
           export ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
           swift test --filter 'Speech|Voice|Dictation|Trial|BundleAudit|Notices|ThirdParty' > tests.txt 2>&1 & run=$!
           for second in $(seq 1500); do kill -0 $run 2>/dev/null || break; sleep 1; done
-          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep -E '✘|error:|Test run with' tests.txt | cut -c1-500 | tail -40; exit $status
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep -E '✘|error:|Test run with' tests.txt | cut -c1-500 | tail -40; tail -c 700 tests.txt; exit $status
       - if: always()
         run: |
-          rm -rf /tmp/voice.app /tmp/images; ditto build/AllInOneIME.app /tmp/voice.app; du -sm /tmp/base.app /tmp/voice.app
+          rm -rf /tmp/voice.app /tmp/base.app /tmp/images; ditto build/AllInOneIME.app /tmp/voice.app; cp .github/compare.py /tmp/compare.py
+          git checkout -q HEAD -- .; git checkout -q --detach 14e14d6ed62893a7dafff9488d5ebe5e90e7b1f8
+          make app SIGN_IDENTITY= > remade.txt 2>&1 || { tail -20 remade.txt; exit 1; }
+          ditto build/AllInOneIME.app /tmp/base.app; du -sm /tmp/base.app /tmp/voice.app
           diff <(cd /tmp/base.app && find . | sort) <(cd /tmp/voice.app && find . | sort) && echo same files
           for app in base again voice; do for look in "" "zh dark"; do
             at="/tmp/images/$app/$(echo x$look | tr ' ' -)"; mkdir -p "$at"; [ $app = again ] && from=base || from=$app
             /tmp/$from.app/Contents/MacOS/AllInOneIME --settings-image "$at" $look > /dev/null 2>&1 & run=$!
             for second in $(seq 200); do kill -0 $run 2>/dev/null || break; sleep 1; done; kill -9 $run 2>/dev/null || true
           done; done
-          python3 .github/compare.py /tmp/images/base /tmp/images/again; python3 .github/compare.py /tmp/images/base /tmp/images/voice
+          python3 /tmp/compare.py /tmp/images/base /tmp/images/again; python3 /tmp/compare.py /tmp/images/base /tmp/images/voice

@@ -93,6 +93,7 @@ public final class SpeechHelper: @unchecked Sendable {
         process.executableURL = try program()
         process.arguments = arguments
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         try process.run()
         let helper = Running(process: process, input: input.fileHandleForWriting, output: output.fileHandleForReading)
         running = helper
