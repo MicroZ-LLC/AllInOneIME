@@ -127,6 +127,13 @@ enum StartTryFieldReviewChild {
             say("listClosed", sheet([(700, 0), (81, 25), (502, 0), (502, 0)]))
         }
 
+        static func afterPassword() {
+            let us = "com.apple.keylayout.US"
+            say("leftOnUS", InputSourceAfterPassword.isTaken(passwordAsked: false, current: us, ours: "ours"))
+            say("passwordAsked", InputSourceAfterPassword.isTaken(passwordAsked: true, current: us, ours: "ours"))
+            say("ours", InputSourceAfterPassword.isTaken(passwordAsked: false, current: "ours", ours: "ours"))
+        }
+
         static func startHeight(_ step: Int) -> Int {
             let defaults = UserDefaults(suiteName: home.appendingPathComponent("start-\(UUID().uuidString)").path) ?? .standard
             let model = StartModel(defaults: defaults, ourSourceID: "ours")
@@ -147,6 +154,7 @@ enum StartTryFieldReviewChild {
             case "start-source-added": sourceAdded()
             case "start-chinese-question": chineseQuestion()
             case "start-settings-sheet": settingsSheet()
+            case "start-after-password": afterPassword()
             case "start-fits": startFits()
             default: return false
             }

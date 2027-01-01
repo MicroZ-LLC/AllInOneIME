@@ -22,6 +22,9 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - On macOS 27.3, where allowing Accessibility takes more clicks and is called System & App Protection Override, the steps stay
   at the left of the screen while you click.
 
+- Once you've allowed Accessibility, AllInOneIME is still your input source: macOS could leave you on the U.S. keyboard after
+  asking for your password.
+
 ## zh-CN
 
 - 新装时，「开始使用」会开在最前面，不再藏在磁盘映像的窗口后面；你在系统设置里加好 AllInOneIME，或者在它请你允许「辅助功能」时允许了，它会自己回到最前面。
@@ -31,4 +34,5 @@ guide: start, features/typing-chinese, features/clean-keyboard, commands/improve
 - 新装好以后，安装程序只留 **开始使用** 一个按钮：以前点「完成」，AllInOneIME 装好了却从没启动。
 - 第一次切到 AllInOneIME，macOS 不再接连问能不能访问「桌面」「文稿」「下载」；以前问的时候，打的字都进不去。
 - 在「开始使用」里点「允许」，系统设置里的输入法列表还开着时也会打开对的那一页；以前会停在列表上。
+- 允许「辅助功能」以后，还是用着 AllInOneIME：macOS 问完密码，可能把你留在「美国」键盘上。
 - macOS 27.3 把「辅助功能」改叫「系统与App保护覆盖」，允许它要多点几下；每一步现在都留在屏幕左边，照着点就行。

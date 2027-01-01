@@ -120,6 +120,7 @@ private struct RefusedCard: View {
                         close()
                         SystemSettings.open(StartPermissions.settingsURL(for: .accessibility))
                         AccessibilityStepsPanel.show()
+                        InputSourceAfterPassword.keepOurs()
                     }
                 }
             }

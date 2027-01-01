@@ -70,6 +70,14 @@ struct FirstInstallTests {
         #expect(refresh.contains("StartWindow.comeBack()"), "\(refresh)")
     }
 
+    @Test func ourInputSourceIsTakenBackAfterThePasswordThatAllowsAccessibility() throws {
+        let report = try Review076SecondPassChild.run("start-after-password")
+        #expect(report["leftOnUS"] == "true", "nihao types letters: \(report)")
+        #expect(report["passwordAsked"] == "false" && report["ours"] == "false", "\(report)")
+        let card = try source.code("Sources/AllInOneIME/StartPermissionsCard.swift")
+        #expect(try source.block(card, "static func promptForAccessibility(afresh").contains("InputSourceAfterPassword.keepOurs()"))
+    }
+
     @Test func ourInputSourceIsSwitchedToOnceWhenItIsAddedOnStepOne() throws {
         let report = try Review076SecondPassChild.run("start-source-added")
         #expect(report["addedBefore"] == "0", "switched with nothing added: \(report)")

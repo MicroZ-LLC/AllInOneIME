@@ -105,6 +105,7 @@ struct StartPermissionsCard: View {
         StartWindow.stayBehindSettings()
         SystemSettings.open(StartPermissions.settingsURL(for: .accessibility), afresh: afresh)
         AccessibilityStepsPanel.show()
+        InputSourceAfterPassword.keepOurs()
     }
 
     private func refresh() async {
