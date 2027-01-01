@@ -40,7 +40,6 @@ struct StartChineseQuestion: View {
     }
 
     private func chineseName(_ typing: ChineseTyping) -> String? {
-        let name = typing.name(in: "zh")
-        return name == typing.name(in: UIText.language) ? nil : name
+        InterfaceLanguage.isChinese(UIText.language) ? nil : typing.name(in: "zh")
     }
 }
