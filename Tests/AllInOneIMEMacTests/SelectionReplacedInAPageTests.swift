@@ -207,6 +207,7 @@ enum SelectionReplacedHarness {
         var caretMoved = false
         var looksBeforeItSettles = 0
         var isSettling = false
+        var toldBeforeAnUndo: (text: String, selection: NSRange)?
 
         init(app: String, text: String, selection: NSRange) {
             (self.app, self.text, self.selection) = (app, text, selection)
@@ -278,6 +279,7 @@ enum SelectionReplacedHarness {
             selection = NSRange(location: range.location + length, length: 0)
         }
         func selectedRange() -> NSRange {
+            if let toldBeforeAnUndo { return toldBeforeAnUndo.selection }
             isSettling = looksBeforeItSettles > 0
             looksBeforeItSettles = max(0, looksBeforeItSettles - 1)
             return isSettling ? NSRange(location: length16, length: 0) : toldToTheInputMethod(selection)
@@ -285,7 +287,7 @@ enum SelectionReplacedHarness {
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
             reads += 1
-            let told = textToldToTheInputMethod
+            let told = toldBeforeAnUndo?.text ?? textToldToTheInputMethod
             guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= (told as NSString).length else { return nil }
             return NSAttributedString(string: (told as NSString).substring(with: range))
         }
