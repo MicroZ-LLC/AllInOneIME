@@ -35,8 +35,7 @@ APP, CORE = "MicroZ-LLC/AllInOneIME", "MicroZ-LLC/AllInOneIME-Core"
 # The other repository's part that a review may need, in this folder of the checkout: the sandbox stays the checkout.
 OTHER = "other-repository"
 OTHER_FILES = ("/Sources/", "/Package.swift", "/README.md", "/docs/privacy.md")
-OTHER_SECONDS = 180
-PIN = re.compile(r'^let coreRevision = "([0-9a-f]{40})"$', re.MULTILINE)
+OTHER_SECONDS = 60
 CATEGORIES = ["correctness", "privacy", "main-thread", "rules", "tests", "other"]
 LEVELS = ["high", "medium", "low"]
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["summary", "findings"], "properties": {
@@ -93,11 +92,21 @@ def fixed_prompt(base: str) -> str:
     return fixed
 
 
+def pinned_core(head: str) -> str | None:
+    """From Package.resolved, which `make lint` keeps the same as Package.swift's pin (Scripts/check-core-pin.sh)."""
+    try:
+        pins = json.loads(sh("git", "show", f"{head}:Package.resolved", check=False))["pins"]
+        revision = next(pin["state"]["revision"] for pin in pins if pin["identity"] == "allinoneime-core")
+    except (ValueError, LookupError, TypeError, StopIteration, RecursionError):  # not as SwiftPM writes it
+        return None
+    return revision if isinstance(revision, str) and re.fullmatch("[0-9a-f]{40}", revision) else None
+
+
 def other_version(repo: str, base_ref: str, head: str) -> tuple[str, str, str] | None:
     """(repository, what to fetch, how to say it): the core that an app PR pins, the app's branch that a core PR is for."""
     if repo == APP:
-        pin = PIN.search(sh("git", "show", f"{head}:Package.swift", check=False))
-        return (CORE, pin[1], "the commit that this pull request's `Package.swift` pins") if pin else None
+        pin = pinned_core(head)
+        return (CORE, pin, "the commit that this pull request pins") if pin else None
     if repo == CORE:
         return APP, f"refs/heads/{base_ref}", f"the tip of its `{base_ref}`"
     return None
@@ -106,25 +115,31 @@ def other_version(repo: str, base_ref: str, head: str) -> tuple[str, str, str] |
 def other_repository(repo: str, base_ref: str, head: str) -> str:
     """Puts the other repository's source in the checkout, which is at the PR's head, and says where it is. Without it
     the review goes on, and the reviewer is told. Fetched without a token: both repositories are public."""
-    missing = "Its source isn't here."
-    folder = ROOT / OTHER
+    missing, folder = "Its source isn't here.", ROOT / OTHER
     try:
-        version = other_version(repo, base_ref, head)
-    except UnicodeDecodeError:  # Package.swift isn't text
-        version = None
+        # By name whatever the letter case: the Mac's volume ignores it.
+        if OTHER in sh("git", "-c", "core.quotePath=true", "ls-tree", "--name-only", head).lower().splitlines():
+            print(f"{OTHER} is in the pull request: nothing is put there", file=sys.stderr)
+            return missing
+        if folder.is_symlink() or folder.is_file():  # left by an earlier run: the workflows' cleaning keeps any .build/
+            folder.unlink()
+        elif folder.exists():
+            shutil.rmtree(folder)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"{OTHER} could not be made ready: {error}", file=sys.stderr)
+        return missing
+    version = other_version(repo, base_ref, head)
     if version is None:
         return missing
     name, ref, described = version
-    if os.path.lexists(folder):  # each run starts from a clean checkout, so this is the PR's own: it stays what it is
-        print(f"{OTHER} is in the pull request: {name} isn't put there", file=sys.stderr)
-        return missing
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")} | {
         "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
     def git(*args: str) -> str:
         # Links become plain files: one can't lead the reviewer out of the checkout.
         return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-C", str(folder),
-                               *args], text=True, capture_output=True, env=env, timeout=OTHER_SECONDS, check=True).stdout
+                               *args], text=True, errors="replace", capture_output=True, env=env,
+                              timeout=OTHER_SECONDS, check=True).stdout
 
     try:
         folder.mkdir()
