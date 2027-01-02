@@ -19,13 +19,15 @@ final class NewFeatures: ObservableObject {
 
     private let defaults: UserDefaults
     private let now: () -> Date
+    private let settingUp: @MainActor () -> Bool
     private let tell: @MainActor (Bool) -> Void
     private var isOn = false
     private var ending: DispatchWorkItem?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
+         settingUp: @escaping @MainActor () -> Bool = { StartWindow.shownAt != nil && StartWindow.shouldShow(.standard) },
          tell: @escaping @MainActor (Bool) -> Void = { MenuBarIcon.shared.setHasNews($0) }) {
-        (self.defaults, self.now, self.tell) = (defaults, now, tell)
+        (self.defaults, self.now, self.settingUp, self.tell) = (defaults, now, settingUp, tell)
     }
 
     nonisolated static func configParsed() {
@@ -63,7 +65,7 @@ final class NewFeatures: ObservableObject {
     private func current() -> Set<NewFeature> {
         let before = kept
         var marks = before
-        marks.start(NewFeature.allCases.map(\.rawValue), freshInstall: StartWindow.shouldShow(defaults), at: now())
+        marks.start(NewFeature.allCases.map(\.rawValue), freshInstall: settingUp(), at: now())
         if marks != before { keep(marks) }
         return Set(marks.marked(at: now()).compactMap(NewFeature.init(rawValue:)))
     }
@@ -87,7 +89,13 @@ final class NewFeatures: ObservableObject {
 
 enum NewMark {
     static let color = NSColor(name: "AllInOneIMENewMark") { appearance in
-        let rgb = PanelLight.RGB(hex: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x5AA7FF : 0x0A6CFF)
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? blue(0x5AA7FF) : deep
+    }
+
+    static let deep = blue(0x0A6CFF)
+
+    private static func blue(_ hex: UInt32) -> NSColor {
+        let rgb = PanelLight.RGB(hex: hex)
         return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 
@@ -113,12 +121,15 @@ final class MenuBarNewDot: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let button = superview as? NSButton, let cell = button.cell as? NSButtonCell else { return }
-        NewMark.color.setFill()
-        NSBezierPath(ovalIn: Self.place(in: cell.imageRect(forBounds: button.bounds), flipped: true)).fill()
+        let dot = Self.place(in: cell.imageRect(forBounds: button.bounds), flipped: true)
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: dot.insetBy(dx: -1, dy: -1)).fill()
+        NewMark.deep.setFill()
+        NSBezierPath(ovalIn: dot).fill()
     }
 
     static func place(in mark: NSRect, flipped: Bool) -> NSRect {
-        let side = mark.width * 0.36, right = side * 0.1, up = side * 0.5
+        let side = mark.width * 0.36, right = side * 0.1, up = side * 0.3
         return NSRect(x: mark.maxX - side + right, y: flipped ? mark.minY - up : mark.maxY - side + up, width: side, height: side)
     }
 
@@ -126,7 +137,7 @@ final class MenuBarNewDot: NSView {
         NSImage(size: mark.size, flipped: false) { rect in
             mark.draw(in: rect)
             NSGraphicsContext.current?.compositingOperation = .clear
-            NSBezierPath(ovalIn: place(in: rect, flipped: false).insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSBezierPath(ovalIn: place(in: rect, flipped: false).insetBy(dx: -2, dy: -2)).fill()
             return true
         }
     }

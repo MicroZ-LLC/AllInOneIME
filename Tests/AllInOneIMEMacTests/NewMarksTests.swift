@@ -14,18 +14,18 @@ struct NewMarksTests {
 
     @Test func withTheTrialOffNothingIsMarkedOrKept() throws {
         try expect("OFF marked=0 kept=false told=[]")
-        try expect("DRAWN off icon=0 gear=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
+        try expect("DRAWN off icon=0 gear=0 panel=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
     @Test func turningItOnMarksWhatIsNewEverywhereItLeads() throws {
         try expect("ON marked=1 kept=true told=[true]")
         try expect("LEADS sidebar=common page=inputs")
-        try expect("DRAWN on icon=1 gear=1 sidebar=1 compact=1 inputs=1", in: Self.drawn)
+        try expect("DRAWN on icon=1 gear=1 panel=1 sidebar=1 compact=1 inputs=1", in: Self.drawn)
     }
 
     @Test func turningItOffTakesTheMarksAway() throws {
         try expect("OFFAGAIN marked=0 told=[true, false]")
-        try expect("DRAWN again icon=0 gear=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
+        try expect("DRAWN again icon=0 gear=0 panel=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
     @Test func lookingAtItOnceIsEnough() throws {
@@ -34,6 +34,8 @@ struct NewMarksTests {
     }
 
     @Test func aFreshInstallMarksNothing() throws { try expect("FRESH marked=0") }
+
+    @Test func aMacThatNeverClosedTheStartWindowIsNotAFreshInstall() throws { try expect("OLDER start=true marked=1") }
 
     @Test func aMarkGoesByItselfAfterTwoWeeks() throws {
         try expect("DAYS 13=1 14=0")
@@ -74,7 +76,7 @@ struct NewMarksTests {
                 let began = Date()
                 UIText.choice = "zh"
                 UserDefaults.standard.removeObject(forKey: NewFeatures.key)
-                StartWindow.markSeen(.standard)
+                UserDefaults.standard.removeObject(forKey: StartWindow.seenKey)
                 MenuBarIcon.shared.apply(true)
                 NewFeatures.shared.follow(.default)
                 draw(model, "off")
@@ -87,16 +89,15 @@ struct NewMarksTests {
                 say("TOOK \(Int(Date().timeIntervalSince(began))) s")
             }
 
-            static func store(seen: Bool) -> UserDefaults {
+            static func store() -> UserDefaults {
                 let name = "new-marks-\(UUID().uuidString)"
                 let defaults = UserDefaults(suiteName: name) ?? .standard
                 defaults.removePersistentDomain(forName: name)
-                if seen { StartWindow.markSeen(defaults) }
                 return defaults
             }
 
             static func rules() {
-                let defaults = store(seen: true), told = ToldNews()
+                let defaults = store(), told = ToldNews()
                 let news = NewFeatures(defaults: defaults, tell: { told.all.append($0) })
                 news.follow(.default)
                 say("OFF marked=\(news.marked.count) kept=\(defaults.object(forKey: NewFeatures.key) != nil) told=\(told.all)")
@@ -108,13 +109,16 @@ struct NewMarksTests {
                 news.follow(.default)
                 say("OFFAGAIN marked=\(news.marked.count) told=\(told.all)")
 
-                let fresh = NewFeatures(defaults: store(seen: false), tell: { _ in })
+                let fresh = NewFeatures(defaults: store(), settingUp: { true }, tell: { _ in })
                 fresh.follow(tries)
+                let older = NewFeatures(defaults: store(), tell: { _ in })
+                older.follow(tries)
                 say("FRESH marked=\(fresh.marked.count)")
+                say("OLDER start=\(StartWindow.shouldShow(.standard)) marked=\(older.marked.count)")
 
                 var day = 0
                 let begins = Date(timeIntervalSince1970: 1_800_000_000)
-                let later = NewFeatures(defaults: store(seen: true), now: { begins.addingTimeInterval(Double(day) * 86_400) }, tell: { _ in })
+                let later = NewFeatures(defaults: store(), now: { begins.addingTimeInterval(Double(day) * 86_400) }, tell: { _ in })
                 later.follow(tries)
                 day = 13
                 later.follow(tries)
@@ -123,7 +127,7 @@ struct NewMarksTests {
                 later.follow(tries)
                 say("DAYS 13=\(thirteen) 14=\(later.marked.count)")
 
-                let ending = store(seen: true)
+                let ending = store()
                 let began = Date().addingTimeInterval(1.5 - NewFeatureMarks.lifetime)
                 ending.set([NewFeature.translateAsYouType.rawValue: began], forKey: NewFeatures.key)
                 let last = NewFeatures(defaults: ending, tell: { _ in })
@@ -134,7 +138,7 @@ struct NewMarksTests {
             }
 
             static func looking() {
-                let defaults = store(seen: true)
+                let defaults = store()
                 let news = NewFeatures(defaults: defaults, tell: { _ in })
                 news.follow(tries)
                 let before = news.marked.count, hover = HoverOpening()
@@ -175,6 +179,7 @@ struct NewMarksTests {
                 pump(0.5)
                 let gearMarks = marks(gear.contentView, "gear-\(state)")
                 gear.close()
+                let panelMarks = marks(candidates(appearance), "panel-\(state)")
                 func settings(_ page: SettingsPage, compact: Bool, _ name: String) -> Int {
                     let window = SettingsWindow.makeWindow(model, page: page, sidebar: SettingsSidebarModel(defaults: nil, compact: compact))
                     window.appearance = appearance
@@ -187,7 +192,18 @@ struct NewMarksTests {
                 let sidebar = settings(.common, compact: false, "typing")
                 let compact = settings(.common, compact: true, "compact")
                 let inputs = settings(.inputs, compact: false, "inputs")
-                say("DRAWN \(state) icon=\(icon) gear=\(gearMarks) sidebar=\(sidebar) compact=\(compact) inputs=\(inputs)")
+                say("DRAWN \(state) icon=\(icon) gear=\(gearMarks) panel=\(panelMarks) sidebar=\(sidebar) compact=\(compact) inputs=\(inputs)")
+            }
+
+            static func candidates(_ appearance: NSAppearance?) -> CandidateView {
+                let view = CandidateView()
+                view.appearance = appearance
+                var model = PanelModel(rows: [PanelModel.Row(label: "1", text: "你好", kind: .candidate)], highlighted: 0)
+                model.showsSettings = true
+                view.model = model
+                view.frame = NSRect(origin: .zero, size: view.contentSize)
+                view.ringShown(true)
+                return view
             }
 
             static func statusButton(in view: NSView) -> NSView? {

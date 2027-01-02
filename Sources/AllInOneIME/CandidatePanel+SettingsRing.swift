@@ -36,6 +36,7 @@ extension CandidateView {
     }
 
     func placeRing() {
+        placeNewDot()
         guard let ring = ringView else { return }
         guard let button = settingsFrame else { return ringShown(false) }
         ring.alphaValue = keptFooter == nil ? 1 : KeptCommandPanel.footerAlpha
