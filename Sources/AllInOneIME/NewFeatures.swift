@@ -118,7 +118,7 @@ final class MenuBarNewDot: NSView {
     }
 
     static func place(in mark: NSRect, flipped: Bool) -> NSRect {
-        let side = mark.width * 0.36, right = side * 0.25, up = side * 0.5
+        let side = mark.width * 0.36, right = side * 0.1, up = side * 0.5
         return NSRect(x: mark.maxX - side + right, y: flipped ? mark.minY - up : mark.maxY - side + up, width: side, height: side)
     }
 
