@@ -312,6 +312,7 @@ extension SelfTest {
         mode.press()
         check(pump(timeout: 25) { mode.mode.phase == .kept } && (1.5...2.5).contains(asked.patience),
               "a page awake since the recording started isn't waited for long (\(asked.patience) s)")
+        _ = pump(timeout: 0.5) { false }
         mode.putKept()
         check(pump(timeout: 2) { !mode.isPlacing } && asked.patience > 4, "one just woken is (\(asked.patience) s)")
         mode.discard()

@@ -131,7 +131,8 @@ final class VoiceModeController: ObservableObject {
         let keep = PageReaders.shared.keepAwake
         Task {
             await keep(app) { self.needsPage(of: app) }
-            if awake?.app == app, !needsPage(of: app) { awake = nil }
+            while needsPage(of: app) { try? await Task.sleep(for: .milliseconds(100)) }
+            if awake?.app == app { awake = nil }
         }
     }
 
