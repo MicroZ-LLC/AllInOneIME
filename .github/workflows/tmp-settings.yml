@@ -26,5 +26,6 @@ jobs:
           done
           log show --last 3m --style compact --predicate 'process == "AllInOneIME" AND eventMessage BEGINSWITH "main thread"' | tail -40 | cut -c1-600
           ls -l sample*.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: samples, path: "sample*.txt"}
+      - name: where the time goes
+        if: always()
+        run: for f in sample*.txt; do echo "=== $f"; python3 -I Scripts/tmp-sample-tree.py $f; done

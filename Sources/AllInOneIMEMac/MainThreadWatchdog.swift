@@ -55,7 +55,7 @@ public final class MainThreadWatchdog: Sendable {
     private let stalled: @Sendable ([String]) -> Void
     private let stack: MainThreadStack
     private let interval: TimeInterval
-    private let rest = OSAllocatedUnfairLock(initialState: WatchRest())
+    private let rest: OSAllocatedUnfairLock<WatchRest>
 
     @MainActor
     public init(watch: StallWatch, every interval: TimeInterval = 1,
@@ -63,6 +63,7 @@ public final class MainThreadWatchdog: Sendable {
                 report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }) {
         self.watch = OSAllocatedUnfairLock(initialState: watch)
         self.interval = interval
+        rest = OSAllocatedUnfairLock(initialState: WatchRest(insideRunLoop: CFRunLoopCopyCurrentMode(CFRunLoopGetMain()) != nil))
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.inputmethod.main-watchdog", qos: .utility))
         (self.clock, self.report, self.stalled, stack) = (clock, report, stalled, MainThreadStack())
         scheduleTicks()
@@ -98,17 +99,19 @@ public final class MainThreadWatchdog: Sendable {
 
     @MainActor
     private func observeSleep() {
-        observeMainLoop([.entry, .afterWaiting], order: .min) { watchdog in
-            watchdog.rest.withLock { if $0.wokeUp() { watchdog.scheduleTicks() } }
+        observeMainLoop([.entry, .afterWaiting], order: .min) { watchdog, phase in
+            watchdog.rest.withLock { if phase == .entry ? $0.entered() : $0.wokeUp() { watchdog.scheduleTicks() } }
         }
-        observeMainLoop(.beforeWaiting, order: .max) { watchdog in watchdog.rest.withLock { $0.fellAsleep() } }
+        observeMainLoop(.exit, order: .max) { watchdog, _ in watchdog.rest.withLock { $0.exited() } }
+        observeMainLoop(.beforeWaiting, order: .max) { watchdog, _ in watchdog.rest.withLock { $0.fellAsleep() } }
     }
 
     @MainActor
-    private func observeMainLoop(_ activities: CFRunLoopActivity, order: CFIndex, _ body: @escaping (MainThreadWatchdog) -> Void) {
-        let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, order) { [weak self] observer, _ in
+    private func observeMainLoop(_ activities: CFRunLoopActivity, order: CFIndex,
+                                 _ body: @escaping (MainThreadWatchdog, CFRunLoopActivity) -> Void) {
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, order) { [weak self] observer, phase in
             guard let self else { return CFRunLoopObserverInvalidate(observer) }
-            body(self)
+            body(self, phase)
         }
         CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .commonModes)
     }

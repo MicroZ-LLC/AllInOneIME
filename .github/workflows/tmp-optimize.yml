@@ -3,7 +3,7 @@ name: Optimize trial
 on:
   push:
     branches: [claude/project-thread-29ryah]
-    paths: [.tmp-optimize-again]
+    paths: [.github/workflows/tmp-optimize.yml]
 concurrency:
   group: optimize-trial
   cancel-in-progress: true
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [base, head, size]
+        kind: [head]
     steps:
       - uses: actions/checkout@v5
         with: {fetch-depth: 0, persist-credentials: false}
@@ -35,15 +35,3 @@ jobs:
           top -l 4 -s 15 -stats pid,command,cpu,idlew,csw,power,mem,time -pid $pid | grep AllInOneIME
           ps -o pid,rss,time,command -p $pid | cut -c1-120; footprint $pid 2>/dev/null | head -40 || true
           kill -9 $pid
-      - name: typing
-        if: always()
-        run: |
-          for i in 1 2 3; do build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --typing-lag-only 2>&1 | grep -iE 'ms|✗|RESULT' | cut -c1-220; done
-      - name: tests
-        if: matrix.kind == 'head'
-        run: |
-          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
-          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'WatchRest|Watchdog|SwiftUILockHang|AuditEDiagnostics|ExceptionLogAcceptance|FollowUpDEDiagnostics' 2>&1 | grep -E '^(✘|✔) |error:|Test run with' | cut -c1-400; exit ${PIPESTATUS[0]}
-      - name: lint
-        if: matrix.kind == 'head'
-        run: make swiftlint ratchet no-comments

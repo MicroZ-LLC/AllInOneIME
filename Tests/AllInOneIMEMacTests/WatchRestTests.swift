@@ -5,28 +5,44 @@ import Testing
 
 @Suite(.serialized)
 struct WatchRestTests {
+    private enum Step { case enter, exit, wake, answer, sleep }
 
-    @Test func theWatchRestsOnlyOnceTheMainThreadAnsweredAndFellAsleep() {
+    private func rests(after steps: [Step]) -> Bool {
         var rest = WatchRest()
-        #expect(!rest.startsNow(), "nothing known of the main thread yet")
-        rest.fellAsleep()
-        #expect(!rest.startsNow(), "asleep, but it hasn't answered: its queue may be held up")
-        #expect(!rest.wokeUp(), "it wasn't resting")
-        rest.answered()
-        #expect(!rest.startsNow(), "answered, but still at work: a hang after the answer has to be seen")
-        rest.fellAsleep()
-        #expect(rest.startsNow() && rest.isResting)
+        for step in steps {
+            switch step {
+            case .enter: _ = rest.entered()
+            case .exit: rest.exited()
+            case .wake: _ = rest.wokeUp()
+            case .answer: rest.answered()
+            case .sleep: rest.fellAsleep()
+            }
+        }
+        return rest.startsNow()
     }
 
-    @Test func wakingEndsTheRestAndAsksForANewAnswer() {
-        var rest = WatchRest()
+    @Test func theWatchRestsOnlyOnceTheMainThreadAnsweredAndFellAsleep() {
+        #expect(!rests(after: [.enter]), "nothing known of the main thread yet")
+        #expect(!rests(after: [.enter, .sleep]), "asleep, but it has never answered")
+        #expect(!rests(after: [.enter, .wake, .answer]), "answered, but still at work: a hang after the answer has to be seen")
+        #expect(rests(after: [.enter, .wake, .answer, .sleep]))
+        #expect(rests(after: [.enter, .wake, .answer, .exit, .enter, .sleep]), "AppKit leaves and enters its loop for each event")
+    }
+
+    @Test func aLoopInsideAnotherNeedsAnAnswerOfItsOwn() {
+        let asleep: [Step] = [.enter, .wake, .answer, .sleep]
+        #expect(!rests(after: asleep + [.wake, .enter, .sleep]), "the work that started the inner loop may hold the main queue up")
+        #expect(rests(after: asleep + [.wake, .enter, .wake, .answer, .sleep]))
+        #expect(!rests(after: asleep + [.wake, .enter, .sleep, .exit]), "back at work")
+    }
+
+    @Test func wakingEndsTheRest() {
+        var rest = WatchRest(insideRunLoop: true)
         rest.answered()
         rest.fellAsleep()
-        #expect(rest.startsNow())
-        #expect(rest.wokeUp(), "the ticks have to start again")
-        #expect(!rest.isResting)
-        rest.fellAsleep()
-        #expect(!rest.startsNow(), "the answer before the wake says nothing of the work after it")
+        let rested = rest.startsNow(), restarts = rest.wokeUp(), resting = rest.isResting, again = rest.wokeUp()
+        #expect(rested && restarts, "the ticks have to start again")
+        #expect(!resting && !again)
     }
 
     @MainActor @Test func theTicksStopWhileTheMainThreadSleepsAndAStallAfterwardsIsTold() async throws {
