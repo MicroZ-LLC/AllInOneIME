@@ -9,8 +9,8 @@ English | [中文](CHANGELOG.zh-CN.md)
 ### Added
 
 - More answers as you type, with Autocomplete on: `300 EUR` gives your region's currency, `my email is` the email you
-  signed in with, `link:` the link you copied last. `15% of 230`, `480 split 3 ways`, `9am to 5pm` and
-  `days until Christmas` work too.
+  signed in with, `link:` the link you copied last. `15% of 230`, `480 split 3 ways` and `9am to 5pm`
+  work too.
 - **A switch for Translate as You Type.** Settings → Typing → Input languages → "Translate as You Type (hold Shift 2
   seconds)", on by default (`translateAsYouType` in `config.json`). Turn it off, and holding Shift does nothing. The ⓘ
   beside it plays a short demo of how it works. It also takes a hold of 2 seconds now, not 1, so it comes on by
