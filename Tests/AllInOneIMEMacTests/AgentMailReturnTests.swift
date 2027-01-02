@@ -51,6 +51,25 @@ struct AgentMailReturnTests {
         #expect(report["text"] == "|Numbers:Hi Bob,|here they are.||Best,|Ann|On Monday Bob wrote:", "\(report)")
     }
 
+    @Test(arguments: ["agent-mail-typed-at-once", "agent-mail-typed-through"])
+    func aMailTheUserGoesOnWithRightAfterAskingIsOnlyTold(way: String) throws {
+        let report = try ControllerOffMainChild.run(way)
+        #expect(report["outcome"] == "notKept" && report["puts"] == "0", "what was typed since is taken for the mail as asked: \(report)")
+        #expect(report["listed"] == "none" && report["watching"] == "false", "\(report)")
+    }
+
+    @Test func aResultThatCannotGoInIsToldAfterAWhile() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-secure")
+        #expect(report["outcome"] == "soon" && report["puts"] == "0", "\(report)")
+        #expect(report["settled"] == "told Hi Bob,\\nhere they are." && report["watching"] == "false", "the user never hears of it: \(report)")
+    }
+
+    @Test func aTaskInSlackAndOneInAMailBothComeBack() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-and-slack")
+        #expect(report["outcome"] == "settled" && report["puts"] == "1", "\(report)")
+        #expect(report["slackOutcome"] == "settled" && report["slackBox"] == "A sum", "\(report)")
+    }
+
     @Test func aSubjectLineIsNoPlaceForAResult() throws {
         let report = try ControllerOffMainChild.run("agent-mail-subject")
         #expect(report["outcome"] == "notKept" && report["puts"] == "0" && report["listed"] == "none", "\(report)")
@@ -68,11 +87,22 @@ enum AgentMailHarness {
         private var focus = "M"
         private var putCount = 0
         private var mainReads = 0
+        private var slackText = ""
 
         func set(_ name: String, _ text: String, caret: Range<Int>) { lock.withLock { mails[name] = Mail(text: text, caret: caret) } }
         func remove(_ name: String) { lock.withLock { mails[name] = nil } }
         func focus(_ name: String) { lock.withLock { focus = name } }
         func text(_ name: String) -> String { lock.withLock { mails[name]?.text.replacingOccurrences(of: "\n", with: "|") ?? "none" } }
+        var slackBox: String { lock.withLock { slackText } }
+
+        func text(of field: FieldIdentity) -> String? { field.element as? String == "B" ? slackBox : nil }
+
+        func write(_ text: String, _ field: FieldIdentity) -> Bool {
+            guard field.element as? String == "B" else { return false }
+            lock.withLock { slackText = text }
+            return true
+        }
+
         var puts: Int { lock.withLock { putCount } }
         var onMain: Int { lock.withLock { mainReads } }
         var focused: FieldIdentity? { lock.withLock { FieldIdentity(element: focus as CFString) } }
@@ -80,6 +110,9 @@ enum AgentMailHarness {
         func read(_ field: FieldIdentity, app: String, inFront: Bool) -> AgentField? {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
+                if field.element as? String == "B" {
+                    return AgentField(app: app, place: AgentReturnRound.ann, pane: AgentMailRound.chat, text: slackText, inFront: inFront, selected: 0..<0)
+                }
                 guard let mail = mails[field.element as? String ?? ""] else { return nil }
                 return AgentField(app: app, place: AgentMailRound.place, text: mail.text, inFront: inFront, selected: mail.caret)
             }
@@ -104,6 +137,8 @@ enum AgentMailHarness {
     enum AgentMailRound {
         static let outlook = "com.microsoft.Outlook"
         nonisolated static let place = FieldPlace(window: "Re: Q3 - numbers", label: "Message body")
+        nonisolated static let chat = AgentPane.chat("D024BE91L", in: "T024BE7LD")
+        static var secure = false
         static let mail = "\n\n\nBest,\nAnn\nOn Monday Bob wrote:"
         static let mails = FakeMails()
         static let used = Locked(initialState: false)
@@ -115,12 +150,33 @@ enum AgentMailHarness {
             let (mails, used) = (mails, used)
             keeper.interval = 60
             keeper.boxes = AgentBoxesSeen(settling: 0)
-            keeper.readers = AgentFieldReaders(focused: { _ in mails.focused }, read: { mails.read($0, app: $1, inFront: $2) }, text: { _ in nil },
-                                               takesLines: { ($0.element as? String) != "S" }, write: { _, _ in false }, insert: { mails.insert($0, $1) },
+            keeper.readers = AgentFieldReaders(focused: { _ in mails.focused }, read: { mails.read($0, app: $1, inFront: $2) }, text: { mails.text(of: $0) },
+                                               takesLines: { ($0.element as? String) != "S" }, write: { mails.write($0, $1) }, insert: { mails.insert($0, $1) },
                                                end: { $1 }, moveCaret: { _, _ in }, frontmost: { front }, composing: { false },
-                                               insertsOnReturn: { false }, secureInput: { false }, usedWithin: { _ in used.withLock { $0 } },
+                                               insertsOnReturn: { false }, secureInput: { secure }, usedWithin: { _ in used.withLock { $0 } },
                                                pressedWithin: { _ in false }, now: { Date() }, filled: {})
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0.replacingOccurrences(of: "\n", with: "\\n") } ?? "in" } }
+        }
+
+        private static func typeOn(for times: Int) {
+            for count in 0..<times {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                let typed = "\nThanks" + String(repeating: "!", count: count)
+                mails.set("M", typed + mail.dropFirst(), caret: typed.count..<typed.count)
+                keeper.typed(0)
+            }
+        }
+
+        private static func askInSlack() {
+            keeper.boxes = AgentBoxesSeen()
+            front = AgentReturnRound.slack
+            mails.focus("B")
+            guard let place = AgentPlace(app: AgentReturnRound.slack, place: AgentReturnRound.ann, pane: chat) else { return }
+            let began = keeper.keep(place, typedIn: TypedIn(identity: FieldIdentity(element: "B" as CFString), pane: chat))
+            began?("chat")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            front = outlook
+            mails.focus("M")
         }
 
         private static func askAgain(at place: AgentPlace, after first: (@Sendable (String) -> Void)?) {
@@ -142,6 +198,7 @@ enum AgentMailHarness {
             setUp()
             let name = way == "agent-mail-subject" ? "S" : "M"
             mails.set(name, way == "agent-mail-command-still-shown" ? "\n@agent answer Bob\n\nBest,\nAnn\nOn Monday Bob wrote:" : mail, caret: 1..<1)
+            if way == "agent-mail-and-slack" { askInSlack() }
             mails.focus(name)
             guard let place = AgentPlace(app: outlook, place: place) else { return say("place", "none") }
             let began = keeper.keep(place, typedIn: TypedIn(identity: FieldIdentity(element: name as CFString)))
@@ -151,11 +208,17 @@ enum AgentMailHarness {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
                 mails.set("M", mail, caret: 1..<1)
             }
+            if way.hasPrefix("agent-mail-typed") { typeOn(for: way == "agent-mail-typed-through" ? 4 : 1) }
+            if way == "agent-mail-typed-through" {
+                began?("task")
+                typeOn(for: 6)
+            }
             RunLoop.main.run(until: Date().addingTimeInterval(1))
-            if way == "agent-mail-again" { askAgain(at: place, after: began) } else { began?("task") }
+            if way == "agent-mail-again" { askAgain(at: place, after: began) } else if way != "agent-mail-typed-through" { began?("task") }
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             say("listedAtFirst", keeper.shown["task"].map { "\($0.stage)" } ?? "none")
             switch way {
+            case "agent-mail-secure": (secure, keeper.longestWaitForMail) = (true, 0.3)
             case "agent-mail-went-on": mails.set("M", "\nI did it myself" + mail, caret: 16..<16)
             case "agent-mail-caret-moved": mails.set("M", mail, caret: 20..<20)
             case "agent-mail-selected": mails.set("M", mail, caret: 1..<8)
@@ -177,6 +240,13 @@ enum AgentMailHarness {
                 used.withLock { $0 = false }
                 AgentReturnRound.wait { await keeper.look() }
                 say("other", mails.text("N"))
+            }
+            if way == "agent-mail-secure" { RunLoop.main.run(until: Date().addingTimeInterval(0.8)) }
+            if way == "agent-mail-and-slack" {
+                AgentReturnRound.wait {
+                    say("slackOutcome", await keeper.ended("chat", reply: "A sum", succeeded: true))
+                }
+                say("slackBox", mails.slackBox)
             }
             say("text", mails.text("M"))
             say("puts", mails.puts)

@@ -6,8 +6,7 @@ guide: commands/agent, commands/tasks
 ## en
 
 - `@agent` in Outlook for Mac: hand Claude Code a task in an email you are writing, carry on elsewhere, and the result goes
-  back into that email by itself, where the cursor stood, above your signature and the quoted text. It stays a draft for you
-  to read and send. If you changed or closed the email meanwhile, a notification tells you instead.
+  back into that email by itself, where the cursor stood. It stays a draft for you to read and send. If you changed or closed the email meanwhile, a notification tells you instead.
 
 ## zh-CN
 

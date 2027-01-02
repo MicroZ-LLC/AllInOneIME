@@ -312,20 +312,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled, .soon: break
         case .waiting:
-            notify(id: task.id, title: title, body: keeper.shown[task.id]?.isMail == true ? Self.waitsForMail : Self.waitsForChat)
+            notify(id: task.id, title: title,
+                   body: tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
+                            "Click to go to the chat you asked in; the result goes into its box once that is empty"))
         case .notKept:
             notify(id: task.id, title: title, goesBack: reply != nil, body: Self.beginning(of: reply), accepted: forgetsOnceTold(task.id))
             if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
         }
-    }
-
-    private static var waitsForChat: String {
-        tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
-           "Click to go to the chat you asked in; the result goes into its box once that is empty")
-    }
-
-    private static var waitsForMail: String {
-        tr("点这里回到交代它的那封邮件，结果会自己放进去", "Click to go to the email you asked in; the result goes in by itself")
     }
 
     private func settled(_ id: String, notPutIn reply: String?) {

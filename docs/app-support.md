@@ -221,7 +221,8 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
   In Outlook it goes into the email you were writing, at the cursor, also while you are in another app; the signature and the
   quoted text stay as they are. It goes in only while that email is open with the text and the cursor as you left them, and
-  only into its body, not the subject. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
+  only into its body, not the subject. While you type elsewhere in Outlook it waits for a pause; when it can't go in for a
+  minute, a notification tells you the result instead. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
   own window and in the main window. An email you write in the main window is closed as soon as you open another there: the
   result is then only told, so write in the email's own window if you want to read others meanwhile. `⌘Z` takes the result out
   again together with the last words you typed before it; `⇧⌘Z` brings back your words, not the result (it stays in `@tasks`).

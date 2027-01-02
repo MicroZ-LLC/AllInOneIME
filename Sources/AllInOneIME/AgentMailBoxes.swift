@@ -66,13 +66,15 @@ extension AgentFieldReaders {
         return readers
     }
 
-    func settledText(of field: FieldIdentity, in app: String) async -> AgentMailText? {
-        var last: AgentField?
+    @MainActor
+    func settledText(of field: FieldIdentity, in app: String, isUntouched: @MainActor () -> Bool) async -> AgentMailText? {
+        var (first, last): (AgentMailText?, AgentMailText?) = (nil, nil)
         for _ in 0..<Self.mostReadsToSettle {
             let now = await Task.detached(priority: .userInitiated) { takesLines(field) ? read(field, app, false) : nil }.value
-            guard let now, !now.secure, let text = now.text else { return nil }
-            if now == last { return AgentMailText(text, selected: now.selected) }
-            last = now
+            guard let now, !now.secure, let text = now.text, let told = AgentMailText(text, selected: now.selected) else { return nil }
+            first = first ?? told
+            if told == last { return told == first || isUntouched() ? told : nil }
+            last = told
             try? await Task.sleep(for: Self.timeToSettle)
         }
         return nil
