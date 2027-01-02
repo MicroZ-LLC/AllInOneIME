@@ -119,7 +119,8 @@ final class VoiceModeController: ObservableObject {
 
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
-        Task { await SelectedText.keepPageAwake(app) { self.mode.phase == .finishing || self.isPlacing } }
+        let keep = AllInOneIMEInputController.focusedFieldReaders.keepPageAwake
+        Task { await keep(app) { self.mode.phase == .finishing || self.isPlacing } }
     }
 
     private func runClock() {

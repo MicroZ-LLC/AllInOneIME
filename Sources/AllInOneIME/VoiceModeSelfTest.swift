@@ -28,6 +28,23 @@ private final class LosingClient: FakeTextClient {
     override func insertText(_ string: Any!, replacementRange: NSRange) {}
 }
 
+private final class PageWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var awake = 0
+    private var readAsleep = 0
+
+    var isAwake: Bool { lock.withLock { awake > 0 } }
+    var readsAsleep: Int { lock.withLock { readAsleep } }
+
+    func read() { lock.withLock { readAsleep += awake > 0 ? 0 : 1 } }
+
+    func keepAwake(while busy: @MainActor () -> Bool) async {
+        lock.withLock { awake += 1 }
+        defer { lock.withLock { awake -= 1 } }
+        while await busy() { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+}
+
 extension SelfTest {
     static var voiceModeOnly: Bool { CommandLine.arguments.contains("--voice-mode-only") }
 
@@ -66,6 +83,7 @@ extension SelfTest {
         testKeeping(mode, controller, client, in: directory)
         testLosing(mode, controller, client, in: directory)
         testPage(mode, controller, client, in: directory)
+        testPageStaysAwake(mode, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -194,6 +212,7 @@ extension SelfTest {
     private static func readPage(field: PageField?, holds: Bool?) {
         AllInOneIMEInputController.focusedFieldReaders.pageField = { _ in field }
         AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in holds }
+        AllInOneIMEInputController.focusedFieldReaders.keepPageAwake = { _, _ in }
     }
 
     private struct PageCase {
@@ -229,6 +248,34 @@ extension SelfTest {
             }
             mode.discard()
         }
+    }
+
+    private static func testPageStaysAwake(_ mode: VoiceModeController, _ client: FakeTextClient, in directory: URL) {
+        let page = PageWatch()
+        defer { readPage(field: nil, holds: nil) }
+        func readPageAwake(field: PageField) {
+            readPage(field: field, holds: true)
+            AllInOneIMEInputController.focusedFieldReaders.keepPageAwake = { await page.keepAwake(while: $1) }
+            AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in
+                page.read()
+                return true
+            }
+        }
+        readPageAwake(field: .text)
+        mode.press()
+        check(pump(timeout: 1) { page.isAwake }, "the page is woken when the recording starts, not when it stops")
+        check(pump(timeout: 20) { !mode.mode.text.isEmpty }, "words appear while the page is awake")
+        mode.press()
+        check(pump(timeout: 25) { mode.mode.phase == .placed } && page.readsAsleep == 0, "it is awake until the text is seen in it")
+        check(pump(timeout: 2) { !page.isAwake }, "and is let go then")
+        readPageAwake(field: .untold)
+        record(mode, nil, in: directory)
+        mode.press()
+        check(pump(timeout: 25) { mode.mode.phase == .kept } && pump(timeout: 2) { !page.isAwake }, "kept: the page is let go")
+        readPageAwake(field: .text)
+        mode.putKept()
+        check(pump(timeout: 3) { mode.mode.phase == .placed } && page.readsAsleep == 0, "Put in Field keeps it awake until the text is seen too")
+        mode.discard()
     }
 
     private static func record(_ mode: VoiceModeController, _ name: String?, in directory: URL) {
