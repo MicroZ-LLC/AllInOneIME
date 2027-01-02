@@ -8,8 +8,11 @@ enum TextBeforeCaret {
     static let length = 2
 
     static func read(in app: String?, chromium: Bool) -> String? {
-        guard let element = SelectedText.focusedElement(in: app, chromium: chromium),
-              !SecureInput.isOn,
+        SelectedText.focusedElement(in: app, chromium: chromium).flatMap { read(from: $0, length: length) }
+    }
+
+    static func read(from element: AXUIElement, length: Int) -> String? {
+        guard !SecureInput.isOn,
               let caret = SelectedText.selectedRange(of: element), caret.length == 0, caret.location >= 0 else { return nil }
         var range = CFRange(location: max(0, caret.location - length), length: min(caret.location, length))
         guard range.length > 0 else { return "" }

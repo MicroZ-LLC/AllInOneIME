@@ -207,18 +207,26 @@ struct VoiceModeExtras: View {
         switch mode.phase {
         case _ where controller.isPlacing: EmptyView()
         case .ready:
-            if controller.isPointedAt { cross(tr("关闭语音模式", "Close Voice Mode")) { controller.setOpen(false) } }
+            if controller.isPointedAt, mode.copyable.isEmpty {
+                cross(tr("关闭语音模式", "Close Voice Mode")) { controller.setOpen(false) }
+            } else if controller.isPointedAt {
+                copyButtons
+            }
         case .listening, .finishing:
             if controller.isPointedAt { cross(tr("不要这段", "Discard this")) { controller.discard() } }
         case .placed:
-            if controller.isPointedAt { Button(tr("复制", "Copy")) { controller.copy() } }
+            if controller.isPointedAt { copyButtons }
         case .unsure, .kept, .failed:
             if !mode.text.isEmpty {
                 if mode.phase == .kept || mode.phase == .unsure { Button(tr("放进输入框", "Put in Field")) { controller.putKept() } }
-                Button(tr("复制", "Copy")) { controller.copy() }
-                cross(tr("不要这段", "Discard this")) { controller.discard() }
+                copyButtons
             }
         }
+    }
+
+    @ViewBuilder private var copyButtons: some View {
+        Button(tr("复制", "Copy")) { controller.copy() }
+        cross(tr("不要这段", "Discard this")) { controller.discard() }
     }
 
     private func cross(_ says: String, _ action: @escaping () -> Void) -> some View {

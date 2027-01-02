@@ -74,16 +74,24 @@ final class VoiceModeController: ObservableObject {
     }
 
     func press() {
-        guard !isPlacing else { return }
+        isPlacing = false
         perform(mode.press(field: field?.name, now: now))
     }
 
     func copy() { perform(mode.copy()) }
 
-    func discard() { perform(mode.discard()) }
+    func discard() {
+        isPlacing = false
+        perform(mode.discard())
+    }
 
     func putKept() {
+        guard !isPlacing else { return }
+        let id = mode.id
+        isPlacing = true
         findField { [self] name in
+            guard isPlacing, mode.id == id else { return }
+            isPlacing = false
             guard name != nil else { return NSSound.beep() }
             perform(mode.putKept())
         }
@@ -95,6 +103,7 @@ final class VoiceModeController: ObservableObject {
             case let .start(id): listen(id)
             case let .stop(id):
                 stoppedAt = now
+                keepPageAwake()
                 stopAfterLastSyllable(id)
             case let .cancel(id): cancel(id)
             case let .put(text): put(text)
@@ -107,6 +116,11 @@ final class VoiceModeController: ObservableObject {
     }
 
     private var isResting: Bool { [.ready, .kept, .unsure].contains(mode.phase) }
+
+    private func keepPageAwake() {
+        let app = field?.client.bundleIdentifier()
+        Task { await SelectedText.keepPageAwake(app) { self.mode.phase == .finishing || self.isPlacing } }
+    }
 
     private func runClock() {
         guard clock == nil, !isResting else { return }
@@ -121,36 +135,6 @@ final class VoiceModeController: ObservableObject {
         clock?.invalidate()
         clock = nil
     }
-}
-
-@MainActor
-private struct TextArrival {
-    private static let looks: [Duration] = [.milliseconds(30), .milliseconds(70), .milliseconds(150), .milliseconds(300), .milliseconds(450)]
-    private static let compared = 12
-    private let client: IMKTextInput
-    private let ending: String
-    private let caretBefore: Int
-
-    init(_ text: String, in client: IMKTextInput) {
-        (self.client, ending, caretBefore) = (client, Self.plain(String(text.suffix(Self.compared))), client.selectedRange().location)
-    }
-
-    func isSeen() async -> Bool {
-        for pause in Self.looks {
-            try? await Task.sleep(for: pause)
-            if isThere { return true }
-        }
-        return false
-    }
-
-    private var isThere: Bool {
-        let (caret, length) = (client.selectedRange().location, ending.utf16.count)
-        guard caret != NSNotFound, caret != caretBefore, caret >= length else { return false }
-        let before = client.attributedSubstring(from: NSRange(location: caret - length, length: length))?.string
-        return before.map(Self.plain) == ending
-    }
-
-    private static func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{A0}", with: " ") }
 }
 
 extension VoiceModeController {
@@ -169,34 +153,34 @@ extension VoiceModeController {
 
     private func findField(_ found: @escaping @MainActor (_ name: String?) -> Void) {
         guard let asked = field else { return found(nil) }
-        let name = asked.name, mustTell = asked.controller.wakesTree(asked.client.bundleIdentifier())
-        askForPassword(asked) { [self] isPassword in
-            let takesText = isPassword.map { !$0 } ?? !mustTell
-            found(takesText && field?.name == name ? name : nil)
-        }
+        let name = asked.name
+        askWhereTextGoes(asked) { [self] place in found(place == .text && field?.name == name ? name : nil) }
     }
 
-    private func askForPassword(_ field: Field, _ told: @escaping @MainActor (Bool?) -> Void) {
-        if let harness = field.controller.passwordField { return told(harness()) }
+    private func askWhereTextGoes(_ field: Field, _ told: @escaping @MainActor (PageField) -> Void) {
+        let harness = field.controller.passwordField?()
+        guard harness != true else { return told(.password) }
         let (readers, app) = (AllInOneIMEInputController.focusedFieldReaders, field.client.bundleIdentifier())
-        let asksPage = field.controller.wakesTree(app)
         DispatchQueue.global(qos: .userInitiated).async {
-            let isPassword = readers.isSecure(app) ?? (asksPage ? readers.isSecureInPage(app) : nil)
-            DispatchQueue.main.async { MainActor.assumeIsolated { told(isPassword) } }
+            let isPassword = harness ?? (readers.isSecure(app) == true)
+            let place = readers.pageField(app) ?? (isPassword ? .password : .text)
+            DispatchQueue.main.async { MainActor.assumeIsolated { told(place) } }
         }
     }
 
     private func put(_ text: String) {
-        guard !isPlacing, let field else { return }
+        guard let field else { return }
         let arrival = TextArrival(text, in: field.client)
         guard field.controller.insertUnlessPassword(text, into: field.client) else { return }
         field.controller.received(.textPutInWithoutKey)
+        mode.notSeen(now: now)
+        let id = mode.id
         isPlacing = true
         Task { @MainActor in
             let arrived = await arrival.isSeen()
-            guard isPlacing else { return }
+            guard isPlacing, mode.id == id else { return }
             isPlacing = false
-            if arrived { mode.placed(now: now) } else { mode.notSeen(now: now) }
+            if arrived { mode.placed(now: now) }
             log.notice("voice mode: put in (\(text.count, privacy: .public) chars), seen in the field: \(arrived, privacy: .public)")
             runClock()
         }

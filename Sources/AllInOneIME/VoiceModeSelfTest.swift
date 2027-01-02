@@ -44,7 +44,12 @@ extension SelfTest {
         controller.ensureEngine()
         let password = controller.passwordField
         let touched = mode.touched
-        defer { (controller.passwordField, mode.touched) = (password, touched) }
+        let readers = AllInOneIMEInputController.focusedFieldReaders
+        defer {
+            (controller.passwordField, mode.touched) = (password, touched)
+            AllInOneIMEInputController.focusedFieldReaders = readers
+        }
+        readPage(field: nil, holds: nil)
         (controller.passwordField, mode.touched) = ({ false }, { _ in false })
         client.bundleIDOverride = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         controller.activateServer(client)
@@ -60,6 +65,7 @@ extension SelfTest {
         testPassword(mode, controller, client, in: directory)
         testKeeping(mode, controller, client, in: directory)
         testLosing(mode, controller, client, in: directory)
+        testPage(mode, controller, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -178,9 +184,49 @@ extension SelfTest {
             losing.knowsRanges = readable
             record(mode, nil, in: directory)
             mode.press()
-            _ = pump(timeout: 25) { mode.mode.phase == .kept || mode.mode.phase == .placed }
+            _ = pump(timeout: 25) { !mode.mode.isRecording }
             _ = pump(timeout: 1.5) { false }
             check(mode.mode.phase != .placed && !mode.mode.text.isEmpty, "\(why): it isn't said to be in, and the text stays (\(mode.mode.phase))")
+            mode.discard()
+        }
+    }
+
+    private static func readPage(field: PageField?, holds: Bool?) {
+        AllInOneIMEInputController.focusedFieldReaders.pageField = { _ in field }
+        AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in holds }
+    }
+
+    private struct PageCase {
+        let why: String
+        let field: PageField
+        var shown = false
+        var puts: Int { field == .text ? 1 : 0 }
+    }
+
+    private static func testPage(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
+        controller.activateServer(client)
+        defer { readPage(field: nil, holds: nil) }
+        let cases = [
+            PageCase(why: "the page shows it", field: .text, shown: true),
+            PageCase(why: "the browser tells it's in, the page doesn't show it", field: .text),
+            PageCase(why: "the page has no field with the caret", field: .untold),
+            PageCase(why: "a password field in the page", field: .password),
+        ]
+        for page in cases {
+            let (why, placed, puts) = (page.why, page.shown, page.puts)
+            readPage(field: page.field, holds: page.shown)
+            let before = client.inserted.count
+            record(mode, nil, in: directory)
+            mode.press()
+            _ = pump(timeout: 25) { !mode.mode.isRecording }
+            _ = pump(timeout: 1.5) { false }
+            check(!mode.mode.copyable.isEmpty, "whatever it says, the text can be copied")
+            check((mode.mode.phase == .placed) == placed && !mode.mode.text.isEmpty && client.inserted.count == before + puts,
+                  "\(why): \(placed ? "said to be in" : "not said to be in") (\(mode.mode.phase), put \(client.inserted.count - before) times)")
+            if puts == 0 {
+                mode.putKept()
+                check(pump(timeout: 2) { !mode.isPlacing } && client.inserted.count == before, "\(why): Put in Field puts nothing either")
+            }
             mode.discard()
         }
     }
