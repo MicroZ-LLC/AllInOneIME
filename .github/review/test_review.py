@@ -394,6 +394,16 @@ class Prompt(unittest.TestCase):
         self.assertIn("a finding of category `correctness` or `privacy` with high confidence and high or medium severity "
                       "blocks the merge", self.answer_passage())
 
+    def test_a_finding_about_the_other_repository_is_judged_by_its_source(self):
+        text = " ".join(PATH.with_name("prompt.md").read_text(encoding="utf-8").split()).lower()
+        self.assertIn('"the other repository"', text)
+        for words in (r"read it there[^.]*\bsame confidence\b", r"(isn't|is not) part of the change"):
+            with self.subTest(words=words):
+                self.assertRegex(text, words)
+        lowered = [s for s in re.split(r"(?<=\.) ", text) if re.search(r"\blower", s) and "confidence" in s]
+        self.assertEqual(len(lowered), 1, lowered)
+        self.assertRegex(lowered[0], r"source (isn't|is not) (here|there)")
+
 
 class TemporaryCheckout(unittest.TestCase):
     """A small temporary repository as the checkout, in a folder with room for files outside it; REVIEW_PROMPT not set."""
@@ -413,10 +423,10 @@ class TemporaryCheckout(unittest.TestCase):
         os.environ.pop("REVIEW_PROMPT", None)
         self.git("init", "-q")
 
-    def git(self, *args):
+    def git(self, *args, cwd=None):
         return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=test",
                                "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", *args],
-                              cwd=self.root, text=True, capture_output=True, check=True).stdout.strip()
+                              cwd=cwd or self.root, text=True, capture_output=True, check=True).stdout.strip()
 
     def commit(self, path, text):
         file = self.root / path
@@ -614,6 +624,360 @@ class NamedPrompt(TemporaryCheckout):
 
     def test_an_empty_value_of_the_variable_is_an_error_without_a_fallback(self):
         self.assert_error("")
+
+
+APP, CORE = "MicroZ-LLC/AllInOneIME", "MicroZ-LLC/AllInOneIME-Core"
+FILES = ("Package.swift", "README.md", "Sources/Engine/Deep/Key.swift", "Sources/Engine/Key.swift", "docs/privacy.md")
+OTHER_FILES = ("AGENTS.md", "Examples/Package.swift", "Examples/README.md", "Tests/Sources/KeyTests.swift",
+               "docs/development.md", "docs/zh-CN/privacy.md", ".github/workflows/review.yml")
+
+
+class TwoRepositories(TemporaryCheckout):
+    """The checkout, and the two repositories it may need in a folder that GITHUB names: nothing reaches GitHub."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["LC_ALL"] = "C"
+        self.github = self.folder / "github"
+        patch = mock.patch.object(self.module, "GITHUB", self.github.as_uri())
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.other = self.root / "other-repository"
+        for repo in (APP, CORE):
+            (self.github / repo).mkdir(parents=True)
+            self.git("init", "-q", "-b", "mainline", cwd=self.github / repo)
+            for name in ("allowFilter", "allowAnySHA1InWant"):  # as GitHub has them
+                self.git("config", f"uploadpack.{name}", "true", cwd=self.github / repo)
+        self.old, self.tip = self.release(CORE, "old"), self.release(CORE, "tip")
+        self.app_tip = self.release(APP, "app")
+
+    def release(self, repo, text):
+        """A commit on the repository's current branch, with this text in every file."""
+        for name in FILES + OTHER_FILES:
+            file = self.github / repo / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(f"{text} {name}\n")
+        return self.commit_all(repo)
+
+    def commit_all(self, repo):
+        self.git("add", "-A", cwd=self.github / repo)
+        self.git("commit", "-q", "-m", "release", cwd=self.github / repo)
+        return self.git("rev-parse", "HEAD", cwd=self.github / repo)
+
+    def pin(self, commit):
+        """The PR's head, with the core pinned at the commit."""
+        return self.commit("Package.swift", f'import PackageDescription\n\nlet coreRevision = "{commit}"\n\n// end\n')
+
+    def call(self, repo, base_ref, head, run=None):
+        self.stderr = io.StringIO()
+        with contextlib.redirect_stderr(self.stderr), \
+                mock.patch.object(self.module.subprocess, "run", run or subprocess.run):
+            return self.module.other_repository(repo, base_ref, head)
+
+    def files(self):
+        return sorted(str(p.relative_to(self.other)) for p in self.other.rglob("*") if p.is_symlink() or not p.is_dir())
+
+    def assert_there(self, said, repo, commit, text):
+        self.assertRegex(said, re.escape(repo) + r"(?![\w-])")
+        self.assertIn(commit, said)
+        self.assertIn("other-repository", said)
+        self.assertNotIn("isn't here", said)
+        self.assertEqual(self.files(), sorted(FILES))
+        for name in FILES:
+            self.assertEqual((self.other / name).read_text(), f"{text} {name}\n")
+
+    def assert_missing(self, said):
+        self.assertIn("isn't here", said)
+        self.assertFalse(os.path.lexists(self.other), "no folder is left behind")
+
+
+class OtherRepository(TwoRepositories):
+    def test_a_pr_to_the_app_gets_the_core_at_the_commit_it_pins(self):
+        for commit, text in ((self.tip, "tip"), (self.old, "old")):
+            with self.subTest(pinned=text):
+                self.assert_there(self.call(APP, "mainline", self.pin(commit)), CORE, commit, text)
+                self.module.shutil.rmtree(self.other)
+
+    def test_the_pin_is_the_head_commits_not_the_bases_or_the_working_copys(self):
+        self.pin(self.tip)
+        head = self.pin(self.old)
+        (self.root / "Package.swift").write_text(f'let coreRevision = "{self.tip}"\n')
+        self.assert_there(self.call(APP, "mainline", head), CORE, self.old, "old")
+
+    def test_a_pr_to_the_core_gets_the_app_at_the_tip_of_the_branch_named_as_its_base(self):
+        app = self.github / APP
+        self.git("checkout", "-q", "-b", "release-0.8", cwd=app)
+        release = self.release(APP, "release")
+        self.git("checkout", "-q", "mainline", cwd=app)
+        head = self.pin(self.tip)
+        for base_ref, commit, text in (("mainline", self.app_tip, "app"), ("release-0.8", release, "release")):
+            with self.subTest(base=base_ref):
+                self.assert_there(self.call(CORE, base_ref, head), APP, commit, text)
+                self.module.shutil.rmtree(self.other)
+
+    def test_a_tag_with_the_name_of_the_base_is_never_taken(self):
+        app, head = self.github / APP, self.commit("file.txt", "one\n")
+        self.git("tag", "mainline", cwd=app)
+        self.git("tag", "release-0.8", cwd=app)
+        newer = self.release(APP, "newer")
+        self.assert_there(self.call(CORE, "mainline", head), APP, newer, "newer")
+        self.module.shutil.rmtree(self.other)
+        self.assert_missing(self.call(CORE, "release-0.8", head))
+
+    def test_the_folder_is_no_repository_and_leaves_the_checkout_as_it_was(self):
+        head = self.pin(self.tip)
+        self.call(APP, "mainline", head)
+        self.assertEqual(list(self.other.rglob(".git")), [])
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertEqual(self.git("status", "--porcelain"), "?? other-repository/")
+
+    def test_a_link_in_the_source_becomes_a_plain_file(self):
+        outside = self.folder / "outside"
+        outside.mkdir()
+        (outside / "secret.txt").write_text("SECRET\n")
+        targets = {"Sources/Engine/file.swift": str(outside / "secret.txt"), "Sources/Engine/folder": str(outside),
+                   "Sources/Engine/up": "../../..", "README.md": "Sources/Engine/Key.swift"}
+        for name, target in targets.items():
+            link = self.github / CORE / name
+            if link.exists():
+                link.unlink()
+            link.symlink_to(target)
+        commit = self.commit_all(CORE)
+        self.assertIn(commit, self.call(APP, "mainline", self.pin(commit)))
+        for name, target in targets.items():
+            with self.subTest(name=name):
+                self.assertFalse((self.other / name).is_symlink())
+                self.assertTrue((self.other / name).is_file())
+                self.assertEqual((self.other / name).read_text(), target)
+        self.assertEqual([p for p in self.other.rglob("*") if p.is_symlink()], [])
+
+    def test_without_a_well_formed_pin_it_is_not_here(self):
+        good = f'let coreRevision = "{self.tip}"'
+        for line in ("", "let coreRevision = \"\"", good.replace(self.tip, self.tip[:39]),
+                     good.replace(self.tip, self.tip + "0"), good.replace(self.tip, self.tip.upper()),
+                     good.replace(self.tip, "mainline"), good.replace('"', "'"), good.replace("coreRevision", "revision"),
+                     "// " + good):
+            with self.subTest(line=line):
+                self.assert_missing(self.call(APP, "mainline", self.commit("Package.swift", f"// {len(line)}\n{line}\n")))
+
+    def test_without_a_package_file_at_the_head_it_is_not_here(self):
+        self.assert_missing(self.call(APP, "mainline", self.commit("file.txt", "one\n")))
+
+    def test_a_pin_that_is_not_text_is_not_here(self):
+        (self.root / "Package.swift").write_bytes(b'let coreRevision = "\xff\xfe"\n')
+        self.git("add", "Package.swift")
+        self.git("commit", "-q", "-m", "pin")
+        self.assert_missing(self.call(APP, "mainline", self.git("rev-parse", "HEAD")))
+
+    def test_a_commit_a_branch_or_a_repository_that_does_not_exist_is_not_here_and_says_why(self):
+        head = self.pin("0123456789" * 4)
+        for name, repo, base_ref in (("commit", APP, "mainline"), ("branch", CORE, "release-9.9")):
+            with self.subTest(missing=name):
+                self.assert_missing(self.call(repo, base_ref, head))
+                self.assertIn("fatal:", self.stderr.getvalue())
+        with mock.patch.object(self.module, "GITHUB", (self.folder / "nowhere").as_uri()):
+            for repo in (APP, CORE):
+                with self.subTest(missing="repository", repo=repo):
+                    self.assert_missing(self.call(repo, "mainline", head))
+                    self.assertIn("fatal:", self.stderr.getvalue())
+
+    def test_another_repository_has_no_other_one(self):
+        head = self.pin(self.tip)
+        for repo in (REPO, "", "MicroZ-LLC/Another", CORE + "-2", "someone/AllInOneIME"):
+            with self.subTest(repo=repo):
+                self.assert_missing(self.call(repo, "mainline", head))
+
+    def commands(self, repo, head):
+        """Every command of a run that works, with its settings."""
+        seen, real = [], subprocess.run
+
+        def run(cmd, **kwargs):
+            seen.append((list(cmd), kwargs))
+            return real(cmd, **kwargs)
+
+        self.assertNotIn("isn't here", self.call(repo, "mainline", head, run))
+        self.module.shutil.rmtree(self.other)
+        return seen
+
+    def test_git_failing_at_any_step_leaves_nothing_and_raises_nothing(self):
+        head, real = self.pin(self.tip), subprocess.run
+        for broken, (command, _) in enumerate(self.commands(APP, head)):
+            count = iter(range(1000))
+
+            def run(cmd, **kwargs):
+                return real(["git", "no-such-command"] if next(count) == broken else cmd, **kwargs)
+
+            with self.subTest(command=command):
+                self.assert_missing(self.call(APP, "mainline", head, run))
+                if "fetch" in command:
+                    self.assertIn("no-such-command", self.stderr.getvalue())
+
+    def test_git_timing_out_at_any_step_leaves_nothing_and_raises_nothing(self):
+        head, real = self.pin(self.tip), subprocess.run
+        commands = self.commands(APP, head)
+        self.assertTrue([c for c, kwargs in commands if "fetch" in c and kwargs.get("timeout")], "the fetch has a limit")
+        for slow, (command, settings) in enumerate(commands):
+            if not settings.get("timeout"):
+                continue
+            count = iter(range(1000))
+
+            def run(cmd, **kwargs):
+                result = real(cmd, **kwargs)
+                if next(count) == slow:
+                    raise subprocess.TimeoutExpired(cmd, kwargs["timeout"], stderr=b"half an answer")
+                return result
+
+            with self.subTest(command=command):
+                self.assert_missing(self.call(APP, "mainline", head, run))
+                self.assertIn("timed out", self.stderr.getvalue())
+
+    def test_the_fetch_gets_no_github_token(self):
+        head = self.pin(self.tip)
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "secret-1", "GITHUB_TOKEN": "secret-2"}):
+            for repo in (APP, CORE):
+                # The checkout too: it may fetch what the fetch left out.
+                commands = [(c, kwargs) for c, kwargs in self.commands(repo, head) if {"fetch", "checkout"} & set(c)]
+                self.assertTrue([c for c, _ in commands if "fetch" in c])
+                for command, settings in commands:
+                    with self.subTest(repo=repo, command=command):
+                        env = settings.get("env")
+                        self.assertIsNotNone(env, "not this process's own environment")
+                        self.assertNotIn("GH_TOKEN", env)
+                        self.assertNotIn("GITHUB_TOKEN", env)
+                        self.assertNotIn("secret-", " ".join(command) + " ".join(env.values()))
+
+    def test_what_the_pr_has_at_that_path_is_left_alone(self):
+        outside, inside = self.folder / "outside", self.root / "inside"
+        for folder in (outside, inside):
+            folder.mkdir()
+            (folder / "README.md").write_text("MINE\n")
+
+        def tree(folder):
+            return {str(p.relative_to(folder)): p.read_text() for p in folder.rglob("*") if p.is_file()}
+
+        def make_folder():
+            self.other.mkdir()
+            (self.other / "README.md").write_text("MINE\n")
+
+        kinds = {"a folder": make_folder, "an empty folder": self.other.mkdir,
+                 "a file": lambda: self.other.write_text("MINE\n"),
+                 "a link outside": lambda: self.other.symlink_to(outside),
+                 "a link inside": lambda: self.other.symlink_to("inside"),
+                 "a link to a file": lambda: self.other.symlink_to(outside / "README.md"),
+                 "a link to nothing": lambda: self.other.symlink_to(self.folder / "nothing")}
+        head = self.pin(self.tip)
+        for kind, make in kinds.items():
+            for repo in (APP, CORE):
+                with self.subTest(kind=kind, repo=repo):
+                    make()
+                    link = os.readlink(self.other) if self.other.is_symlink() else None
+                    was_file, was_folder = self.other.is_file(), self.other.is_dir()
+                    before = tree(self.other)
+                    self.assertIn("isn't here", self.call(repo, "mainline", head))
+                    self.assertEqual(os.readlink(self.other) if self.other.is_symlink() else None, link)
+                    self.assertEqual((self.other.is_file(), self.other.is_dir()), (was_file, was_folder))
+                    self.assertEqual(tree(self.other), before)
+                    if was_file:
+                        self.assertEqual(self.other.read_text(), "MINE\n")
+                    self.assertEqual(tree(outside), {"README.md": "MINE\n"})
+                    self.assertEqual(tree(inside), {"README.md": "MINE\n"})
+                    self.assertFalse((self.folder / "nothing").exists())
+                    if self.other.is_dir() and not self.other.is_symlink():
+                        self.module.shutil.rmtree(self.other)
+                    else:
+                        self.other.unlink()
+
+
+class OtherRepositoryInMain(TwoRepositories):
+    """main() with a real checkout and both repositories; only the GitHub calls and the reviewer are stubbed."""
+
+    BLOCKING = {"category": "correctness", "severity": "high", "confidence": "high", "file": "a", "line": 1,
+                "title": "broken", "detail": "d"}
+
+    def setUp(self):
+        super().setUp()
+        for name in ("REVIEW_BASE", "REVIEW_HEAD"):
+            os.environ.pop(name, None)
+        self.base = self.commit(self.NAME, "THE FIXED PROMPT\n")
+
+    def run_main(self, repo, head, base_ref="mainline", findings=()):
+        self.git("update-ref", f"refs/remotes/origin/{base_ref}", self.base)
+        self.git("checkout", "-q", "--detach", self.base)
+        pr = {"head": {"sha": head, "repo": {"full_name": repo}}, "base": {"ref": base_ref}, "title": "THE TITLE",
+              "body": "THE DESCRIPTION"}
+        self.api, self.reviews, real = [], [], self.module.sh
+
+        def gh(*args, body=None):
+            self.api.append((args, body))
+            return pr if args == (f"repos/{repo}/pulls/7",) else {}
+
+        def review(prompt):
+            self.reviews.append((prompt, self.git("rev-parse", "HEAD"), self.files() if self.other.is_dir() else None))
+            return "Codex", {"summary": "ok", "findings": list(findings)}
+
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": repo, "GITHUB_RUN_ID": "1"}), \
+                mock.patch.object(self.module, "gh", gh), mock.patch.object(self.module, "review", review), \
+                mock.patch.object(self.module, "sh", lambda *a, **k: "" if a[0] == "gh" else real(*a, **k)), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = self.module.main(["7"])
+        self.states = [body["state"] for _, body in self.api if body and body.get("context") == "review"]
+        self.comments = [body for _, body in self.api if body and "body" in body]
+        return code
+
+    def section(self, prompt):
+        """What the prompt says under the heading, which comes before anything of the PR's own."""
+        start = prompt.index("\n## The other repository\n")
+        end = prompt.index("\n## ", start + 1)
+        self.assertLess(prompt.index("THE FIXED PROMPT"), start)
+        for own in ("THE TITLE", "THE DESCRIPTION", "### Commits", "diff --git"):
+            self.assertGreater(prompt.index(own), end, own)
+        return prompt[start:end]
+
+    def test_the_source_is_put_there_at_the_prs_head_with_its_base_branch(self):
+        head, calls = self.pin(self.tip), []
+
+        def other_repository(*args):
+            calls.append((args, self.git("rev-parse", "HEAD")))
+            return "WHERE THE SOURCE IS"
+
+        with mock.patch.object(self.module, "other_repository", other_repository):
+            self.assertEqual(self.run_main(APP, head, "release-0.8"), 0)
+        self.assertEqual(calls, [((APP, "release-0.8", head), head)])
+        self.assertIn("WHERE THE SOURCE IS", self.section(self.reviews[0][0]))
+
+    def test_the_reviewer_finds_the_source_and_is_told_where(self):
+        head = self.pin(self.old)
+        for repo, other, commit, text in ((APP, CORE, self.old, "old"), (CORE, APP, self.app_tip, "app")):
+            with self.subTest(repo=repo):
+                self.assertEqual(self.run_main(repo, head), 0)
+                (prompt, at, files), = self.reviews
+                self.assertEqual(at, head)
+                self.assertEqual(files, sorted(FILES))
+                self.assert_there(self.section(prompt), other, commit, text)
+                self.assertEqual(self.states, ["pending", "success"])
+                self.module.shutil.rmtree(self.other)
+
+    def test_a_missing_source_changes_neither_the_status_nor_the_review(self):
+        head = self.pin("0123456789" * 4)
+        for findings, states in (((), ["pending", "success"]), ((self.BLOCKING,), ["pending", "failure"])):
+            for repo, base_ref in ((APP, "mainline"), (CORE, "release-9.9")):
+                with self.subTest(repo=repo, states=states):
+                    self.assertEqual(self.run_main(repo, head, base_ref, findings), 0)
+                    (prompt, at, files), = self.reviews
+                    self.assertEqual((at, files), (head, None))
+                    self.assertIn("isn't here", self.section(prompt))
+                    self.assertEqual(self.states, states)
+                    self.assertEqual(len(self.comments), 1)
+
+    def test_a_folder_that_the_pr_adds_at_that_path_is_reviewed_as_it_is(self):
+        self.pin(self.tip)
+        head = self.commit("other-repository/README.md", "THE PR'S OWN\n")
+        self.assertEqual(self.run_main(APP, head), 0)
+        (prompt, at, files), = self.reviews
+        self.assertEqual((at, files), (head, ["README.md"]))
+        self.assertEqual((self.other / "README.md").read_text(), "THE PR'S OWN\n")
+        self.assertIn("isn't here", self.section(prompt))
+        self.assertEqual(self.states, ["pending", "success"])
 
 
 if __name__ == "__main__":
