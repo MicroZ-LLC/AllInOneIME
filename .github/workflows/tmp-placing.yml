@@ -15,6 +15,9 @@ jobs:
     env:
       AWS_CONFIG_FILE: /nonexistent/aws-config
       AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+      SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "4"
+      ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -22,8 +25,10 @@ jobs:
           fetch-depth: 0
       - run: make deps
       - name: Placing text and reading the selection
-        run: swift test --filter 'Settings|Panel|Candidate|CommandEditor|Wiring|WeekStats|Cleanup079|CommandNames|Placing|PlacedText|CommitWay|ReplaceWay|Selection|AuditC|TestScope|Issue|Regress076|Notes|Plugin|Extension|Voice|StartGame'
-      - if: always()
-        run: make swiftlint
-      - if: always()
-        run: make ratchet no-comments
+        run: swift test --filter '/(aChangedFileIsReadAgainAfterTheInterval|aCopyBeforeOurPasteIsRecordedAndKeptAndOurWriteIsNot|aCopyLookedAtBeforeOurWriteIsRecordedBeforeTheSnapshotIsBack|aCopyReplacedWhileItWasReadIsNotRecordedAsTheOldOne|aKeyForThePanelInTheSameBatchComesAfterTheWord|aMissingFileReadsAsItsEmptyValue|aNoticeOfNoFieldTakesItWithNothing|aReadMadeElsewhereIsKeptUnlessTheFileChangedSince|aReadThatWaitsNeverHoldsTheMainThread|aSlowCopyNeverHoldsTheLook|aStringComesBackAsItsText|aTypeWhoseDataCantBeReadTakesNoSnapshot|anotherFileIsReadAtOnce|escAfterTheWheelOverTheLineTakesItDown|fiveCandidatesWithTheirPinyinTakeOneLineAPageInTheSameColumns|richTextAloneComesBackAsItsPlainText|tabAfterTheWheelOverTheLinePutsTheSuggestionIn|theCaretComesAfterARowOfHistoryWithLineBreaks|theLightFlowsAndFlowsFasterAndBrighterWhilePointedAt|thePinyinCandidatesInARowKeepTheirPanelsWidthTheSameWay|whoeverShowsSomethingTakesEveryHandler)\(|ExtensionSources'
+      - name: The same on the code before the files were split
+        if: always()
+        run: |
+          git checkout -q 3b97337f53d33543aafa1ba3f0c69ac3b942afe1
+          swift package resolve > /dev/null
+          swift test --filter '/(aChangedFileIsReadAgainAfterTheInterval|aCopyBeforeOurPasteIsRecordedAndKeptAndOurWriteIsNot|aCopyLookedAtBeforeOurWriteIsRecordedBeforeTheSnapshotIsBack|aCopyReplacedWhileItWasReadIsNotRecordedAsTheOldOne|aKeyForThePanelInTheSameBatchComesAfterTheWord|aMissingFileReadsAsItsEmptyValue|aNoticeOfNoFieldTakesItWithNothing|aReadMadeElsewhereIsKeptUnlessTheFileChangedSince|aReadThatWaitsNeverHoldsTheMainThread|aSlowCopyNeverHoldsTheLook|aStringComesBackAsItsText|aTypeWhoseDataCantBeReadTakesNoSnapshot|anotherFileIsReadAtOnce|escAfterTheWheelOverTheLineTakesItDown|fiveCandidatesWithTheirPinyinTakeOneLineAPageInTheSameColumns|richTextAloneComesBackAsItsPlainText|tabAfterTheWheelOverTheLinePutsTheSuggestionIn|theCaretComesAfterARowOfHistoryWithLineBreaks|theLightFlowsAndFlowsFasterAndBrighterWhilePointedAt|thePinyinCandidatesInARowKeepTheirPanelsWidthTheSameWay|whoeverShowsSomethingTakesEveryHandler)\(|ExtensionSources'
