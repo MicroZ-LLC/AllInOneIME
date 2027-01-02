@@ -21,6 +21,7 @@ extension SelfTest {
         controller.applySettings()
         startGameLevels(model, controller, client) { _ = optionSpace(controller, client) }
         startGameShowsByKeys()
+        startGameMenuLeavesTheFieldSeen()
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
@@ -35,6 +36,16 @@ extension SelfTest {
             let right = zip(strokes, typed).allSatisfy { StartGameHand.types(String($1), $0.keyCode, $0.shift, on: layout) }
             check(strokes.count == typed.count && right && strokes.allSatisfy(\.characters.isEmpty), "\(typed) by its own keys (\(strokes.map(\.keyCode)))")
         }
+    }
+
+    private static func startGameMenuLeavesTheFieldSeen() {
+        section("the start as a game: the menu opens below the field")
+        let field = NSRect(x: 100, y: 300, width: 400, height: 17)
+        let covers = StartGameStage.below(field, NSRect(x: 180, y: 309, width: 8, height: 17))
+        check(covers == NSRect(x: 180, y: 300, width: 8, height: 26), "a line told too high is taken down to the field's foot (\(covers))")
+        let clear = NSRect(x: 180, y: 292, width: 1, height: 17)
+        check(StartGameStage.below(field, clear) == clear, "one below it stays")
+        check(StartGameStage.clearOfField(clear) == clear, "no field of the guide's in front: nothing moves")
     }
 
     private static func startGameOffDoesNothing(_ model: StartModel, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {

@@ -11,7 +11,7 @@ extension AllInOneIMEInputController {
     func show(_ model: PanelModel, anchoredIn client: IMKTextInput, keepingUnchanged: Bool = false, while wanted: () -> Bool = { true }) -> Bool {
         let panel = CandidatePanel.shared
         let (placed, showing, shown, owner) = (placements, panel.isShowing, panel.view.model, panel.owner)
-        let rect = anchor(client)
+        let rect = StartGameStage.clearOfField(anchor(client))
         guard placements == placed + 1, panel.isShowing == showing, panel.view.model == shown, panel.owner === owner, wanted() else {
             return false
         }
@@ -28,7 +28,7 @@ extension AllInOneIMEInputController {
                 let panel = CandidatePanel.shared
                 guard panel.isShowing, panel.owner === self else { return }
                 guard let (found, told) = self.reasked(client, token: token) else { return }
-                guard let rect = found else {
+                guard let rect = found.map(StartGameStage.clearOfField) else {
                     if index == PanelAnchor.reaskDelays.count - 1 {
                         log.debug("panel anchor: still not trusted \(Int(delay * 1000)) ms later, told \(Self.describe(told), privacy: .public)")
                     }
