@@ -151,6 +151,8 @@ enum StartWindow {
 
     nonisolated static func shouldShow(_ defaults: UserDefaults) -> Bool { !defaults.bool(forKey: seenKey) }
 
+    nonisolated static func isSettingUp(_ defaults: UserDefaults, shownAt: Date?) -> Bool { shownAt != nil && shouldShow(defaults) }
+
     nonisolated static func markSeen(_ defaults: UserDefaults) { defaults.set(true, forKey: seenKey) }
 
     static func launched(start: Bool, settings: Bool) {
