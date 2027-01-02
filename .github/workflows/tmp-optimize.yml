@@ -1,0 +1,47 @@
+# Temporary: this branch's measurements. Removed before any pull request.
+name: Optimize trial
+on:
+  push:
+    branches: [claude/project-thread-29ryah]
+concurrency:
+  group: optimize-trial
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [base, head, size]
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0, persist-credentials: false}
+      - if: matrix.kind == 'base'
+        run: git checkout -q 14d61710 -- Sources
+      - run: make app deps SIGN_IDENTITY= ${{ matrix.kind == 'size' && 'SWIFT_BUILD_FLAGS="-Xswiftc -Osize"' || '' }} > build.log 2>&1 || { tail -60 build.log; exit 1; }
+      - name: size
+        run: |
+          ls -l build/AllInOneIME.app/Contents/MacOS/AllInOneIME; size -m build/AllInOneIME.app/Contents/MacOS/AllInOneIME | head -30
+          gzip -6c build/AllInOneIME.app/Contents/MacOS/AllInOneIME | wc -c; xz -6c build/AllInOneIME.app/Contents/MacOS/AllInOneIME | wc -c || true
+      - name: at rest
+        run: |
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME > run.txt 2>&1 & pid=$!
+          sleep 60; kill -0 $pid || { cat run.txt; exit 1; }
+          top -l 4 -s 15 -stats pid,command,cpu,idlew,csw,power,mem,time -pid $pid | grep AllInOneIME
+          ps -o pid,rss,time,command -p $pid | cut -c1-120; footprint $pid 2>/dev/null | head -40 || true
+          kill -9 $pid
+      - name: typing
+        if: always()
+        run: |
+          for i in 1 2 3; do build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --typing-lag-only 2>&1 | grep -iE 'ms|✗|RESULT' | cut -c1-220; done
+      - name: tests
+        if: matrix.kind == 'head'
+        run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'WatchRest|Watchdog|SwiftUILockHang|AuditEDiagnostics|ExceptionLogAcceptance|FollowUpDEDiagnostics' 2>&1 | grep -E '^(✘|✔) |error:|Test run with' | cut -c1-400; exit ${PIPESTATUS[0]}
+      - name: lint
+        if: matrix.kind == 'head'
+        run: make swiftlint ratchet no-comments

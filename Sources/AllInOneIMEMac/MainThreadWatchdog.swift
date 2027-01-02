@@ -54,17 +54,23 @@ public final class MainThreadWatchdog: Sendable {
     private let report: @Sendable (String) -> Void
     private let stalled: @Sendable ([String]) -> Void
     private let stack: MainThreadStack
+    private let interval: TimeInterval
+    private let rest = OSAllocatedUnfairLock(initialState: WatchRest())
 
     @MainActor
     public init(watch: StallWatch, every interval: TimeInterval = 1,
                 clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                 report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }) {
         self.watch = OSAllocatedUnfairLock(initialState: watch)
+        self.interval = interval
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.inputmethod.main-watchdog", qos: .utility))
         (self.clock, self.report, self.stalled, stack) = (clock, report, stalled, MainThreadStack())
-        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * 250)))
+        scheduleTicks()
         timer.setEventHandler { @Sendable [weak self] in self?.tick() }
-        if watch.brief != nil { observeProgress() }
+        if watch.brief != nil {
+            observeProgress()
+            observeSleep()
+        }
         timer.resume()
     }
 
@@ -90,7 +96,37 @@ public final class MainThreadWatchdog: Sendable {
         CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .commonModes)
     }
 
+    @MainActor
+    private func observeSleep() {
+        observeMainLoop([.entry, .afterWaiting], order: .min) { watchdog in
+            watchdog.rest.withLock { if $0.wokeUp() { watchdog.scheduleTicks() } }
+        }
+        observeMainLoop(.beforeWaiting, order: .max) { watchdog in watchdog.rest.withLock { $0.fellAsleep() } }
+    }
+
+    @MainActor
+    private func observeMainLoop(_ activities: CFRunLoopActivity, order: CFIndex, _ body: @escaping (MainThreadWatchdog) -> Void) {
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, order) { [weak self] observer, _ in
+            guard let self else { return CFRunLoopObserverInvalidate(observer) }
+            body(self)
+        }
+        CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .commonModes)
+    }
+
+    private func scheduleTicks() {
+        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * 250)))
+    }
+
+    private func restsWhileMainSleeps() -> Bool {
+        rest.withLock { rest in
+            guard rest.startsNow() else { return false }
+            timer.schedule(deadline: .distantFuture)
+            return true
+        }
+    }
+
     private func tick() {
+        guard !restsWhileMainSleeps() else { return }
         let (send, event, first) = watch.withLock { watch in
             let told = watch.told
             let (send, event) = watch.tick(now: clock())
@@ -104,6 +140,7 @@ public final class MainThreadWatchdog: Sendable {
                     if watch.brief != nil { watch.busySince = now }
                     return watch.answered(now: now)
                 }
+                self.rest.withLock { $0.answered() }
                 if let event { self.report(Self.line(event)) }
             }
         }
