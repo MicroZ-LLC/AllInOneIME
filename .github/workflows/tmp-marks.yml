@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/project-thread-9dnhhh]
 concurrency:
-  group: new-marks-tests
+  group: new-marks-sharp
   cancel-in-progress: true
 permissions:
   contents: read
@@ -26,50 +26,3 @@ jobs:
           grep -A3 -E 'error:|^✘|Test run with' /tmp/test.txt | cut -c1-6000 | head -60
           for f in /tmp/marks/*-on.png /tmp/marks/*-dark.png /tmp/marks/icon-off.png /tmp/marks/gear-off.png; do echo "PICTURE $(basename $f)"; base64 -b 4000 -i $f; done; echo "PICTURE end"
           exit $s
-  same:
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-        with: {fetch-depth: 0, persist-credentials: false}
-      - run: |
-          set -e
-          draw() {
-            make app > /tmp/$1.txt 2>&1 || { grep -A6 'error:' /tmp/$1.txt | head -40; tail -20 /tmp/$1.txt; exit 1; }
-            A=$(ls -d build/AllInOneIME.app || find . -maxdepth 4 -name AllInOneIME.app | head -1)
-            B=$A/Contents/MacOS/AllInOneIME
-            for l in zh; do for d in light dark; do for r in 1 2 3 4; do
-              o=/tmp/pics/$1-$r/$l-$d; mkdir -p $o
-              "$B" --settings-image $o $l $d > $o/log.txt 2>&1 || tail -5 $o/log.txt
-              "$B" --showcase $o $l $d >> $o/log.txt 2>&1 || tail -5 $o/log.txt
-            done; done; done
-          }
-          git checkout -q --detach 406f562d2ee71ec50f0f5b3e9035701bb944c223; draw base
-          git checkout -q --detach $GITHUB_SHA; draw head
-          cat > /tmp/cmp.py <<'P'
-          import glob, os, subprocess, sys
-          from PIL import Image, ImageChops
-          names = sorted({p.split('/', 4)[4] for p in glob.glob('/tmp/pics/*/*/*.png')})
-          def box(a, b):
-              if a.size != b.size: return 'size', a.size, b.size
-              d = ImageChops.difference(a, b); return d.getbbox() and (d.getbbox(), max(x[1] for x in d.getextrema()))
-          same = bad = 0
-          for n in names:
-              base, head = ([Image.open(f).convert('RGB') for f in sorted(glob.glob(f'/tmp/pics/{k}-*/{n}'))] for k in ('base', 'head'))
-              if len(base) != 4 or len(head) != 4: bad += 1; print('MISSING', n, len(base), len(head)); continue
-              if any(box(h, b) is None for h in head for b in base): same += 1; continue
-              bad += 1
-              print('DIFFERENT', n, base[0].size, 'BASE', [box(base[0], b) for b in base[1:]], 'HEAD', [box(base[0], h) for h in head])
-          print('SAME', same, 'DIFFERENT', bad)
-          P
-          python3 -m venv /tmp/v; /tmp/v/bin/pip -q install pillow; /tmp/v/bin/python /tmp/cmp.py
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: pictures, path: /tmp/pics}
-  lint:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-        with: {fetch-depth: 0, persist-credentials: false}
-      - run: make -k lint-local LINT_BASE=406f562d2ee71ec50f0f5b3e9035701bb944c223 2>&1 | grep -vE '^(Fetch|Build|Compil|\[)' | tail -60; exit ${PIPESTATUS[0]}
