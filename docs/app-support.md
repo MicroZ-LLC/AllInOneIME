@@ -27,6 +27,8 @@ These features do not depend on the app in front:
 - Letters put in as typed (`xswl`) that come up among the pinyin candidates: by design in every app but terminals, remote
   desktops, password managers and apps with No AI, never in a password field, and only with Accessibility allowed. Tested
   with librime alone, not by typing in installed apps.
+- Better long sentences, the optional model for pinyin: by design in every app. Tested with librime alone, not by typing in
+  installed apps.
 - Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
   trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and

@@ -15,6 +15,7 @@ final class LanguagePackManager: ObservableObject {
     }
 
     @Published private(set) var states: [String: State] = [:]
+    @Published private(set) var offersSentenceModel = false
     var store = LanguagePackStore()
     var library = LanguagePackLibrary()
     private var downloads: [String: (turn: UUID, task: Task<Void, Never>)] = [:]
@@ -90,6 +91,15 @@ final class LanguagePackManager: ObservableObject {
         if installed, isOff(pack) { return tr("\(name)语言包已暂时停用", "The \(pack.name.en) language pack is off for now") }
         return installed ? tr("\(name)语言包没有更新成功", "The \(pack.name.en) language pack wasn't updated")
             : tr("\(name)语言包没有下载成功", "The \(pack.name.en) language pack didn't download")
+    }
+
+    func askForAddOns(of pack: LanguagePack) async {
+        guard pack.addOns.contains(.chineseSentences) else { return }
+        do {
+            offersSentenceModel = try await library.offersAuthorFile(of: .chineseSentences)
+        } catch {
+            log.error("could not ask for the add-ons: \(String(describing: error), privacy: .public)")
+        }
     }
 
     func isUsable(_ language: Language) -> Bool {

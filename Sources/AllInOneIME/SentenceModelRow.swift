@@ -28,6 +28,7 @@ struct LanguagePackInfoRows: View {
                        : tr("\(record.version) · \(size) · 更新时从旧版本留下，没有重新下载",
                             "\(record.version) · \(size) · kept from the earlier version when updating, not downloaded"))
             }
+            .task { await packs.askForAddOns(of: pack) }
         }
         if pack.addOns.contains(.chineseSentences), packs.isInstalled(pack) {
             SentenceModelRow(model: model)
@@ -43,7 +44,8 @@ struct SentenceModelRow: View {
     private let pack = LanguagePack.chineseSentences
 
     var body: some View {
-        if SentenceModel.showsRow(typing: model.config.typedPinyin, installed: packs.isInstalled(pack)) {
+        if isDownloading || SentenceModel.showsRow(
+            typing: model.config.typedPinyin, installed: packs.isInstalled(pack), offered: packs.offersSentenceModel) {
             row
                 .task(id: "\(packs.isInstalled(pack)) \(model.config.typedPinyin.rawValue)") {
                     let (user, scheme) = (RimeDirectories.user, model.config.typedPinyin)
@@ -57,13 +59,18 @@ struct SentenceModelRow: View {
         }
     }
 
+    private var isDownloading: Bool {
+        if case .downloading = packs.state(pack) { return true }
+        return false
+    }
+
     @ViewBuilder private var row: some View {
         switch packs.state(pack) {
         case .notInstalled:
             LabeledContent {
                 Button(tr("下载", "Download")) { packs.download(pack) }
             } label: {
-                explained(UIText.sentenceModelTitle, UIText.sentenceModelNote)
+                sourced(titled(UIText.sentenceModelTitle, UIText.sentenceModelNote))
             }
         case let .downloading(share):
             LabeledContent {
@@ -72,21 +79,28 @@ struct SentenceModelRow: View {
                     Button(tr("取消", "Cancel")) { packs.cancel(pack) }
                 }
             } label: {
-                titled(UIText.sentenceModelTitle, tr("下载完就能用，不用重启", "Ready when it's done, no restart"))
+                sourced(titled(UIText.sentenceModelTitle, tr("下载完就能用，不用重启", "Ready when it's done, no restart")))
             }
         case let .failed(message):
             LabeledContent {
                 Button(tr("重试", "Retry")) { packs.download(pack) }
             } label: {
-                titled(UIText.sentenceModelTitle, message)
+                sourced(titled(UIText.sentenceModelTitle, message))
             }
         case let .installed(record):
             LabeledContent {
                 Button(tr("移除…", "Remove…")) { confirmsRemoval = true }
             } label: {
-                titled(UIText.sentenceModelTitle,
-                       heldBackFile.map(UIText.sentenceModelHeldBack) ?? "\(record.version) · \(packs.sizeText(pack))")
+                sourced(titled(UIText.sentenceModelTitle,
+                               heldBackFile.map(UIText.sentenceModelHeldBack) ?? "\(record.version) · \(packs.sizeText(pack))"))
             }
+        }
+    }
+
+    private func sourced(_ title: some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            title
+            Link(UIText.sentenceModelSource, destination: SentenceModel.sourcePage).font(.callout)
         }
     }
 
