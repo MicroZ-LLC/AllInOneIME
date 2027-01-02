@@ -463,6 +463,9 @@ USER_APPS     := $(HOME)/Applications
 
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
+# The small app's own few texts (Scripts/strings-of-target.py), not the input method's thousands.
+SETTINGS_STRINGS := $(BUILD_DIR)/settings-strings
+
 settings-app: $(STRINGS_BUILD) Resources/AppIcon.icns
 	$(SWIFT_BUILD) --product AllInOneIMESettings
 	rm -rf "$(SETTINGS_APP)"
@@ -476,7 +479,10 @@ settings-app: $(STRINGS_BUILD) Resources/AppIcon.icns
 		mkdir -p "$(SETTINGS_APP)/Contents/Resources/$$lang.lproj" && \
 		cp "Resources/Settings-$$lang.lproj/InfoPlist.strings" "$(SETTINGS_APP)/Contents/Resources/$$lang.lproj/"; \
 	done
-	ditto "$(STRINGS_BUILD)" "$(SETTINGS_APP)/Contents/Resources"
+	rm -rf "$(SETTINGS_STRINGS)" && mkdir -p "$(SETTINGS_STRINGS)/lproj"
+	Scripts/strings-of-target.py Sources/AllInOneIMESettings "$(STRINGS_MERGED)" > "$(SETTINGS_STRINGS)/Localizable.xcstrings"
+	xcrun xcstringstool compile "$(SETTINGS_STRINGS)/Localizable.xcstrings" --output-directory "$(SETTINGS_STRINGS)/lproj"
+	ditto "$(SETTINGS_STRINGS)/lproj" "$(SETTINGS_APP)/Contents/Resources"
 	printf 'APPL????' > "$(SETTINGS_APP)/Contents/PkgInfo"
 	if [ -n "$(SIGN_HASH)" ]; then \
 		codesign --force --options runtime $(TIMESTAMP) --sign $(SIGN_HASH) "$(SETTINGS_APP)"; \
