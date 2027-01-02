@@ -38,8 +38,8 @@ enum SelectedText {
         return selectedText(of: focused)
     }
 
-    private static let pageFieldBudget: TimeInterval = 3
-    private static let pageHoldsBudget: TimeInterval = 2
+    private static let pageFieldBudget: TimeInterval = 5
+    private static let pageHoldsBudget: TimeInterval = 3
 
     private static func tellsPage(_ app: String) -> Bool { ChromiumApps.isBrowser(app) || FrontContextReader.wakesTree(app) }
 

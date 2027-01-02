@@ -89,6 +89,7 @@ final class VoiceModeController: ObservableObject {
         guard !isPlacing else { return }
         let id = mode.id
         isPlacing = true
+        keepPageAwake()
         findField { [self] name in
             guard isPlacing, mode.id == id else { return }
             isPlacing = false
@@ -100,7 +101,9 @@ final class VoiceModeController: ObservableObject {
     private func perform(_ actions: [VoiceMode.Action]) {
         for action in actions {
             switch action {
-            case let .start(id): listen(id)
+            case let .start(id):
+                keepPageAwake()
+                listen(id)
             case let .stop(id):
                 stoppedAt = now
                 keepPageAwake()
@@ -120,7 +123,7 @@ final class VoiceModeController: ObservableObject {
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
         let keep = AllInOneIMEInputController.focusedFieldReaders.keepPageAwake
-        Task { await keep(app) { self.mode.phase == .finishing || self.isPlacing } }
+        Task { await keep(app) { self.mode.isRecording || self.isPlacing } }
     }
 
     private func runClock() {
