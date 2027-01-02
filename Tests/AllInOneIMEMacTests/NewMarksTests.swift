@@ -39,6 +39,10 @@ struct NewMarksTests {
     ])
     func onlyAFreshInstallMarksNothing(_ line: String) throws { try expect(line) }
 
+    @Test func openingTheStartWindowFromSettingsIsNotAFreshInstall() throws {
+        try expect("START opened from Settings: 1, shown after an install: 0")
+    }
+
     @Test func aMarkGoesByItselfAfterTwoWeeks() throws {
         try expect("DAYS 13=1 14=0")
         try expect("ENDING before=1 after=0")
@@ -116,6 +120,7 @@ struct NewMarksTests {
                 install("upgraded, start window never closed")
                 install("upgraded, start window closed", startClosed: true)
                 install("upgraded, settings synced in", synced: true)
+                startWindow()
 
                 var day = 0
                 let begins = Date(timeIntervalSince1970: 1_800_000_000)
@@ -138,12 +143,26 @@ struct NewMarksTests {
                 say("ENDING before=\(before) after=\(last.marked.count)")
             }
 
+            static func startWindow() {
+                func marked() -> Int {
+                    let news = NewFeatures(defaults: store(), tell: { _ in })
+                    news.follow(tries)
+                    return news.marked.count
+                }
+                UserDefaults.standard.removeObject(forKey: StartWindow.seenKey)
+                StartWindow.open()
+                let played = marked()
+                StartWindow.show()
+                say("START opened from Settings: \(played), shown after an install: \(marked())")
+                StartWindow.close()
+                pump(0.3)
+            }
+
             static func install(_ name: String, startShown: Bool = false, startClosed: Bool = false, synced: Bool = false) {
                 let defaults = store()
                 if startClosed { StartWindow.markSeen(defaults) }
                 func launched(startShown: Bool) -> Int {
-                    let shownAt = startShown ? Date() : nil
-                    let news = NewFeatures(defaults: defaults, settingUp: { StartWindow.isSettingUp(defaults, shownAt: shownAt) }, tell: { _ in })
+                    let news = NewFeatures(defaults: defaults, settingUp: { StartWindow.isSettingUp(defaults, shownAfterInstall: startShown) }, tell: { _ in })
                     news.follow(tries)
                     if synced {
                         var arrived = tries

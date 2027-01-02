@@ -25,7 +25,7 @@ final class NewFeatures: ObservableObject {
     private var ending: DispatchWorkItem?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
-         settingUp: @escaping @MainActor () -> Bool = { StartWindow.isSettingUp(.standard, shownAt: StartWindow.shownAt) },
+         settingUp: @escaping @MainActor () -> Bool = { StartWindow.isSettingUp(.standard, shownAfterInstall: StartWindow.shownAfterInstall) },
          tell: @escaping @MainActor (Bool) -> Void = NewFeatures.showOutsideSettings) {
         (self.defaults, self.now, self.settingUp, self.tell) = (defaults, now, settingUp, tell)
     }

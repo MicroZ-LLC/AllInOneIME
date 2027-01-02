@@ -134,6 +134,7 @@ enum StartWindow {
     private static var signIn: AnyCancellable?
     private static var ready: AnyCancellable?
     private(set) static var shownAt: Date?
+    private(set) static var shownAfterInstall = false
 
     static var isKey: Bool { NSApp.isActive && window != nil && NSApp.keyWindow === window }
 
@@ -151,7 +152,7 @@ enum StartWindow {
 
     nonisolated static func shouldShow(_ defaults: UserDefaults) -> Bool { !defaults.bool(forKey: seenKey) }
 
-    nonisolated static func isSettingUp(_ defaults: UserDefaults, shownAt: Date?) -> Bool { shownAt != nil && shouldShow(defaults) }
+    nonisolated static func isSettingUp(_ defaults: UserDefaults, shownAfterInstall: Bool) -> Bool { shownAfterInstall && shouldShow(defaults) }
 
     nonisolated static func markSeen(_ defaults: UserDefaults) { defaults.set(true, forKey: seenKey) }
 
@@ -179,6 +180,7 @@ enum StartWindow {
             SettingsWindow.shared.show()
             return
         }
+        shownAfterInstall = true
         open()
     }
 
