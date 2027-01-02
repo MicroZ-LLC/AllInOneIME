@@ -211,8 +211,13 @@ extension SelfTest {
             mode.press()
             _ = pump(timeout: 25) { !mode.mode.isRecording }
             _ = pump(timeout: 1.5) { false }
+            check(!mode.mode.copyable.isEmpty, "whatever it says, the text can be copied")
             check((mode.mode.phase == .placed) == placed && !mode.mode.text.isEmpty && client.inserted.count == before + puts,
                   "\(why): \(placed ? "said to be in" : "not said to be in") (\(mode.mode.phase), put \(client.inserted.count - before) times)")
+            if puts == 0 {
+                mode.putKept()
+                check(pump(timeout: 2) { !mode.isPlacing } && client.inserted.count == before, "\(why): Put in Field puts nothing either")
+            }
             mode.discard()
         }
     }
