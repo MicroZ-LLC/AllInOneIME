@@ -994,8 +994,8 @@ extension CandidateView {
     override func accessibilityLabel() -> String? { PanelAccessibility.listLabel }
     override func accessibilityChildren() -> [Any]? {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
-        return accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) },
-                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer, settings: settingsButton)
+        return settingsNamed(accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) }, headerFrame: headerFrame,
+                                                    statusFrame: statusFrame, footerFrame: footer, settings: settingsButton))
     }
 
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {

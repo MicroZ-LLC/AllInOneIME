@@ -46,6 +46,14 @@ extension CandidateView {
         keptFooter != nil ? nil : settingsFrame.map { ($0, { @MainActor [weak self] in self?.pointer.settingsClicked() }) }
     }
 
+    static var settingsSpoken: String?
+
+    func settingsNamed(_ children: [Any]) -> [Any] {
+        guard let spoken = Self.settingsSpoken, settingsButton != nil, let button = children.last as? NSAccessibilityElement else { return children }
+        button.setAccessibilityLabel(spoken)
+        return children
+    }
+
     func drawSettingsButton(dark: Bool) {
         guard !showsRing, let frame = settingsFrame, let icon = settingsIconFrame else { return }
         if hoveredSettings {

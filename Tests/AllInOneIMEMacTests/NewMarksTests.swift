@@ -28,6 +28,12 @@ struct NewMarksTests {
         try expect("DRAWN again icon=0 gear=0 panel=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
+    @Test func thePanelsSettingsButtonSaysThereIsSomethingNew() throws {
+        try expect("SPOKEN off AllInOneIME 设置", in: Self.drawn)
+        try expect("SPOKEN on AllInOneIME 设置：新功能", in: Self.drawn)
+        try expect("SPOKEN again AllInOneIME 设置", in: Self.drawn)
+    }
+
     @Test func lookingAtItOnceIsEnough() throws {
         try expect("LOOKED before=1 open=true after=0")
         try expect("RESTARTED marked=0")
@@ -38,6 +44,10 @@ struct NewMarksTests {
         "upgraded, start window closed: 1, restarted: 1", "upgraded, settings synced in: 1, restarted: 1"
     ])
     func onlyAFreshInstallMarksNothing(_ line: String) throws { try expect(line) }
+
+    @Test func openingTheStartWindowFromSettingsIsNotAFreshInstall() throws {
+        try expect("START opened from Settings: 1, shown after an install: 0")
+    }
 
     @Test func aMarkGoesByItselfAfterTwoWeeks() throws {
         try expect("DAYS 13=1 14=0")
@@ -116,6 +126,7 @@ struct NewMarksTests {
                 install("upgraded, start window never closed")
                 install("upgraded, start window closed", startClosed: true)
                 install("upgraded, settings synced in", synced: true)
+                startWindow()
 
                 var day = 0
                 let begins = Date(timeIntervalSince1970: 1_800_000_000)
@@ -138,12 +149,26 @@ struct NewMarksTests {
                 say("ENDING before=\(before) after=\(last.marked.count)")
             }
 
+            static func startWindow() {
+                func marked() -> Int {
+                    let news = NewFeatures(defaults: store(), tell: { _ in })
+                    news.follow(tries)
+                    return news.marked.count
+                }
+                UserDefaults.standard.removeObject(forKey: StartWindow.seenKey)
+                StartWindow.open()
+                let played = marked()
+                StartWindow.show()
+                say("START opened from Settings: \(played), shown after an install: \(marked())")
+                StartWindow.close()
+                pump(0.3)
+            }
+
             static func install(_ name: String, startShown: Bool = false, startClosed: Bool = false, synced: Bool = false) {
                 let defaults = store()
                 if startClosed { StartWindow.markSeen(defaults) }
                 func launched(startShown: Bool) -> Int {
-                    let shownAt = startShown ? Date() : nil
-                    let news = NewFeatures(defaults: defaults, settingUp: { StartWindow.isSettingUp(defaults, shownAt: shownAt) }, tell: { _ in })
+                    let news = NewFeatures(defaults: defaults, settingUp: { StartWindow.isSettingUp(defaults, shownAfterInstall: startShown) }, tell: { _ in })
                     news.follow(tries)
                     if synced {
                         var arrived = tries
@@ -197,7 +222,8 @@ struct NewMarksTests {
                 pump(0.5)
                 let gearMarks = marks(gear.contentView, "gear-\(state)")
                 gear.close()
-                let panelMarks = marks(candidates(appearance), "panel-\(state)")
+                let list = candidates(appearance), panelMarks = marks(list, "panel-\(state)")
+                say("SPOKEN \(state) \((list.accessibilityChildren()?.last as? NSAccessibilityElement)?.accessibilityLabel() ?? "nothing")")
                 func settings(_ page: SettingsPage, compact: Bool, _ name: String) -> Int {
                     let window = SettingsWindow.makeWindow(model, page: page, sidebar: SettingsSidebarModel(defaults: nil, compact: compact))
                     window.appearance = appearance
