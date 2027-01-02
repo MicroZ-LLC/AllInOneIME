@@ -4,24 +4,18 @@ on:
   push:
     branches: [claude/project-thread-k9gzhr]
 concurrency:
-  group: typing-speed-2
+  group: typing-speed-3
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  trial-build:
+  in-turn:
     runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: d7110d94fec2e9cd34513ee08d4ecb8f72500df4
-          persist-credentials: false
-          fetch-depth: 0
-      - run: make app SIGN_IDENTITY= PROFILE=
-  notice:
-    runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
     env:
       AWS_CONFIG_FILE: /nonexistent/aws-config
       AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
@@ -34,16 +28,26 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - name: With as many questions as there are, each loop's count printed
+      - name: Both versions built, then run in turn
         run: |
-          export ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)"
-          f=Tests/AllInOneIMEMacTests/Acceptance/KeyInTheMiddle.swift
-          sed -i '' 's/withKeys.count >= 3, "only/withKeys.count >= 1, "only/; s/withKeys = played.dropLast()/withKeys = played.dropLast(); print("QUESTIONS", withKeys.count)/' $f
-          git diff --stat; grep -c QUESTIONS $f
-          swift build --build-tests > build.log 2>&1 || { tail -30 build.log; exit 1; }
-          for try in 1 2 3; do
-            Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter "KeyDuringTheNotice|KeyThatFollowsTheSuggestion|KeyDuringTheReminder|KeyDuringTheSuggestion" > run.log 2>&1 || true
-            echo "RESULT $try: $(grep 'Test run with' run.log | tail -1)"
-            echo "RESULT $try questions: $(grep -o 'QUESTIONS [0-9]*' run.log | cut -d' ' -f2 | paste -sd' ' -)"
-            grep -E "recorded an issue|↳" run.log | cut -c1-400 | head -20
+          export ALLINONEIME_THIRDPARTY="$PWD/ThirdParty"
+          new=$(git rev-parse HEAD)
+          for side in after before; do
+            git worktree add -q --detach "$RUNNER_TEMP/$side" "$new"
+            cd "$RUNNER_TEMP/$side"
+            [ $side = after ] || git checkout -q origin/release-0.8.1 -- Sources/AllInOneIMEMac/FieldAnchor.swift
+            swift build --build-tests > build.log 2>&1 || { tail -20 build.log; exit 1; }
+          done
+          one() {
+            cd "$RUNNER_TEMP/$1"
+            ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)" Scripts/test-tmpdir.sh swift test --skip-build --no-parallel \
+              --filter '/aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder\(' > run.log 2>&1 || true
+            ok=$(grep -c '✔ Test run with' run.log || true)
+            order=$(grep 'recorded an issue' run.log | grep -c 'report\[key\] == text' || true)
+            tries=$(grep 'recorded an issue' run.log | grep -c 'tries' || true)
+            echo "RESULT $1 pair $2: passed=$ok order=$order tries=$tries load=$(sysctl -n vm.loadavg)"
+            [ "$ok" = 1 ] || grep -oE 'has the keys: .*|moment meant: .*' run.log | head -1 | cut -c1-500
+          }
+          for pair in $(seq 1 14); do
+            if [ $((pair % 2)) = 1 ]; then one after $pair; one before $pair; else one before $pair; one after $pair; fi
           done
