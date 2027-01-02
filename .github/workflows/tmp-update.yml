@@ -1,4 +1,4 @@
-# Temporary: the updater's test with the archive for one chip. Removed before any pull request.
+# Temporary: one timing test, before and after the hang watch's rest. Removed before any pull request.
 name: Update trial
 on:
   push:
@@ -7,22 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
-  update:
+  brief:
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-        with: {persist-credentials: false}
+        with: {fetch-depth: 0, persist-credentials: false}
       - run: swift package resolve --force-resolved-versions && make deps > deps.log 2>&1 || { tail -40 deps.log; exit 1; }
-      - name: update-test
-        env: {AWS_CONFIG_FILE: /nonexistent/a, AWS_SHARED_CREDENTIALS_FILE: /nonexistent/b}
-        run: "true"
-      - name: unit tests
-        if: always()
+      - name: in turns
         run: |
           export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
-          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'UpdateInstall|BetaChannel|UpdateNotice|AutomaticUpdater|WatchRest|Watchdog|SwiftUILockHang|AuditEDiagnostics|ExceptionLogAcceptance|FollowUpDEDiagnostics' 2>&1 | grep -E '^(✘|✔) |error:|Test run with' | cut -c1-400; exit ${PIPESTATUS[0]}
-      - name: lint
-        if: always()
-        run: make swiftlint ratchet no-comments changelog-check
-# again 2
+          one() { Scripts/test-tmpdir.sh swift test --no-parallel --filter aBriefStallJustAfter > one.log 2>&1; grep -E 'error: |stall [0-9]: |Test run with' one.log | sed "s/^/$1 /" | cut -c1-500; }
+          for turn in 1 2 3; do
+            git checkout -q "$GITHUB_SHA" -- Sources Tests
+            for i in 1 2 3 4 5; do one head; done
+            git checkout -q 14d61710 -- Sources/AllInOneIMEMac/MainThreadWatchdog.swift; rm -f Sources/AllInOneIMEMac/WatchRest.swift Tests/AllInOneIMEMacTests/WatchRestTests.swift
+            for i in 1 2 3 4 5; do one base; done
+          done
