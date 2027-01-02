@@ -32,6 +32,12 @@ private final class PageWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var awake = 0
     private var readAsleep = 0
+    private var waits = 0.0
+
+    var patience: TimeInterval {
+        get { lock.withLock { waits } }
+        set { lock.withLock { waits = newValue } }
+    }
 
     var isAwake: Bool { lock.withLock { awake > 0 } }
     var readsAsleep: Int { lock.withLock { readAsleep } }
@@ -85,6 +91,7 @@ extension SelfTest {
         testPage(mode, controller, client, in: directory)
         testPageStaysAwake(mode, in: directory)
         testPageIsLetGo(mode, controller, client)
+        testNoField(mode, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -211,7 +218,8 @@ extension SelfTest {
     }
 
     private static func readPage(field: PageField?, holds: Bool?) {
-        PageReaders.shared.field = { _ in field }
+        PageReaders.shared.field = { _, _ in field }
+        PageReaders.shared.tellsNoField = { _ in false }
         PageReaders.shared.holds = { _, _ in holds }
         PageReaders.shared.keepAwake = { _, _ in }
     }
@@ -273,9 +281,40 @@ extension SelfTest {
         record(mode, nil, in: directory)
         mode.press()
         check(pump(timeout: 25) { mode.mode.phase == .kept } && pump(timeout: 2) { !page.isAwake }, "kept: the page is let go")
+        mode.isPointedAt = true
+        check(pump(timeout: 1) { page.isAwake }, "pointing at the kept text wakes the page before the click")
+        mode.isPointedAt = false
+        check(pump(timeout: 1) { !page.isAwake }, "and pointing away lets it go")
         readPageAwake(field: .text)
         mode.putKept()
         check(pump(timeout: 3) { mode.mode.phase == .placed } && page.readsAsleep == 0, "Put in Field keeps it awake until the text is seen too")
+        mode.discard()
+    }
+
+    private static func testNoField(_ mode: VoiceModeController, _ client: FakeTextClient, in directory: URL) {
+        let asked = PageWatch(), before = client.inserted.count
+        defer { readPage(field: nil, holds: nil) }
+        PageReaders.shared.tellsNoField = { _ in true }
+        record(mode, nil, in: directory)
+        mode.press()
+        check(pump(timeout: 25) { !mode.mode.isRecording } && mode.mode.phase == .kept && client.inserted.count == before,
+              "an app whose focus is no text field: nothing is put in, the text is kept (\(mode.mode.phase))")
+        mode.putKept()
+        check(pump(timeout: 2) { !mode.isPlacing } && client.inserted.count == before, "nor with Put in Field")
+        mode.discard()
+        PageReaders.shared.tellsNoField = { _ in false }
+        PageReaders.shared.field = { _, patience in
+            asked.patience = patience
+            return .untold
+        }
+        record(mode, nil, in: directory)
+        _ = pump(timeout: 2.5) { false }
+        mode.press()
+        check(pump(timeout: 25) { mode.mode.phase == .kept } && (1.5...2.5).contains(asked.patience),
+              "a page awake since the recording started isn't waited for long (\(asked.patience) s)")
+        _ = pump(timeout: 0.5) { false }
+        mode.putKept()
+        check(pump(timeout: 2) { !mode.isPlacing } && asked.patience > 4, "one just woken is (\(asked.patience) s)")
         mode.discard()
     }
 

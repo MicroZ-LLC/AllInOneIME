@@ -5,6 +5,8 @@ import AppKit
 extension CandidateView {
     static var settingsWord: String { tr("设置", "Settings") }
 
+    static var settingsPlaced: (@MainActor (CandidateView) -> Void)?
+
     var ringView: SettingsRingView? { subviews.lazy.compactMap { $0 as? SettingsRingView }.first }
 
     var showsRing: Bool { ringView?.isHidden == false }
@@ -36,6 +38,7 @@ extension CandidateView {
     }
 
     func placeRing() {
+        Self.settingsPlaced?(self)
         guard let ring = ringView else { return }
         guard let button = settingsFrame else { return ringShown(false) }
         ring.alphaValue = keptFooter == nil ? 1 : KeptCommandPanel.footerAlpha
