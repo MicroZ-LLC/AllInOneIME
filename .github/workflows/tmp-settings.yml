@@ -28,4 +28,4 @@ jobs:
           ls -l sample*.txt
       - name: where the time goes
         if: always()
-        run: for f in sample*.txt; do echo "=== $f"; python3 -I Scripts/tmp-sample-tree.py $f; done
+        run: for f in sample3.txt sample2.txt sample1.txt; do echo "=== $f"; python3 -I Scripts/tmp-sample-tree.py $f || true; done

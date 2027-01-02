@@ -1,11 +1,16 @@
 import re, sys
 lines = open(sys.argv[1], errors="replace").read().split("\n")
-start = next(i for i, l in enumerate(lines) if "com.apple.main-thread" in l)
+heads = [i for i, l in enumerate(lines) if re.match(r"^ {4}\d+ Thread_", l)]
+print("threads:", *[lines[i].strip() for i in heads[:6]], sep="\n  ")
+if not heads:
+    print("\n".join(l[:200] for l in lines[:60]))
+    sys.exit()
+start = next((i for i in heads if "main-thread" in lines[i] or "Main Thread" in lines[i]), heads[0])
 stack, inclusive, rows = [], {}, []
 for line in lines[start + 1:]:
     m = re.match(r"^([\s+!:|]*)(\d+) (.*?)\s+\(in ([^)]*)\)", line)
     if not m:
-        if line.startswith("    ") and "Thread_" in line or not line.strip():
+        if re.match(r"^ {4}\d+ Thread_", line) or not line.strip():
             break
         continue
     depth, count, name, image = len(m[1]), int(m[2]), m[3], m[4]
