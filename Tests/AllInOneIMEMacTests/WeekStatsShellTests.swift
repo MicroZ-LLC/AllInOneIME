@@ -13,7 +13,7 @@ struct WeekStatsShellTests {
     }
 
     @Test func forgetAllForgetsAtTheClick() throws {
-        let source = try AppAutocompleteDestinationTests.source("SettingsWindow.swift")
+        let source = try AppAutocompleteDestinationTests.source("SettingsModel+Learned.swift")
         let body = try #require(InputMenuWritesTests.body(of: "forgetWeekStats", in: source))
         #expect(body.contains("WeekStatsShared.store.forgetAll()"), "\(body)")
         #expect(!body.contains("Task") && !body.contains("await"), "\(body)")
