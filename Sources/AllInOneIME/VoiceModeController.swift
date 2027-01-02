@@ -123,7 +123,11 @@ final class VoiceModeController: ObservableObject {
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
         let keep = PageReaders.shared.keepAwake
-        Task { await keep(app) { self.mode.isRecording || self.isPlacing } }
+        Task { await keep(app) { self.isPlacing || self.mode.phase == .finishing || self.mode.phase == .listening && self.isIn(app) } }
+    }
+
+    private func isIn(_ app: String?) -> Bool {
+        AllInOneIMEInputController.activeController != nil && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app
     }
 
     private func runClock() {

@@ -83,7 +83,8 @@ extension SelfTest {
         testKeeping(mode, controller, client, in: directory)
         testLosing(mode, controller, client, in: directory)
         testPage(mode, controller, client, in: directory)
-        testPageStaysAwake(mode, client, in: directory)
+        testPageStaysAwake(mode, in: directory)
+        testPageIsLetGo(mode, controller, client)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -250,7 +251,7 @@ extension SelfTest {
         }
     }
 
-    private static func testPageStaysAwake(_ mode: VoiceModeController, _ client: FakeTextClient, in directory: URL) {
+    private static func testPageStaysAwake(_ mode: VoiceModeController, in directory: URL) {
         let page = PageWatch()
         defer { readPage(field: nil, holds: nil) }
         func readPageAwake(field: PageField) {
@@ -276,6 +277,39 @@ extension SelfTest {
         mode.putKept()
         check(pump(timeout: 3) { mode.mode.phase == .placed } && page.readsAsleep == 0, "Put in Field keeps it awake until the text is seen too")
         mode.discard()
+    }
+
+    @available(macOS 26.0, *)
+    private static func testPageIsLetGo(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
+        let page = PageWatch(), standIn = mode.standIn, clip = mode.clip
+        PageReaders.shared.keepAwake = { await page.keepAwake(while: $1) }
+        defer {
+            (mode.standIn, mode.clip) = (standIn, clip)
+            readPage(field: nil, holds: nil)
+        }
+        let ends: [(why: String, end: () -> Void)] = [
+            ("discarded", { mode.discard() }),
+            ("the field left while talking", { controller.deactivateServer(client) }),
+            ("the bar closed", { mode.setOpen(false) }),
+        ]
+        for (why, end) in ends {
+            mode.press()
+            let woken = pump(timeout: 1) { page.isAwake }
+            end()
+            check(woken && pump(timeout: 2) { !page.isAwake }, "\(why): the page is let go")
+            mode.discard()
+            mode.setOpen(true)
+            controller.activateServer(client)
+        }
+        mode.clip = nil
+        mode.standIn = { id, _, ends in
+            StandInDictation(id: id, hears: { _ in }, ends: { _ in ends(.failure(VoiceError.unsupportedSystem)) })
+        }
+        mode.press()
+        let woken = pump(timeout: 1) { page.isAwake }
+        mode.press()
+        check(woken && pump(timeout: 3) { !page.isAwake }, "a failure: the page is let go")
+        check(pump(timeout: 15) { mode.mode.phase == .ready }, "and the failure goes away")
     }
 
     private static func record(_ mode: VoiceModeController, _ name: String?, in directory: URL) {
