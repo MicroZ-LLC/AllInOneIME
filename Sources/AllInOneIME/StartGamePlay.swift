@@ -75,6 +75,16 @@ enum StartGameStage {
         }
     }
 
+    static func clearOfField(_ rect: NSRect) -> NSRect {
+        guard playing != nil, let editor = NSApp.keyWindow?.firstResponder as? NSTextView, let window = editor.window else { return rect }
+        return below(window.convertToScreen(editor.convert(editor.bounds, to: nil)), rect)
+    }
+
+    static func below(_ field: NSRect, _ rect: NSRect) -> NSRect {
+        let bottom = min(rect.minY, field.minY)
+        return NSRect(x: rect.minX, y: bottom, width: rect.width, height: rect.maxY - bottom)
+    }
+
     private static func seen(_ controller: AllInOneIMEInputController) -> StartGameKeys.Seen {
         let composer = controller.composer
         if controller.session.clipboardShown { return .init(way: .clipboardHistory) }
