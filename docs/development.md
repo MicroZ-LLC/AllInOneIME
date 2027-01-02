@@ -164,7 +164,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
   draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code; of that
   Mac's files it reads the checkout and the system's own; the other repository's source is put in the checkout for it:
-  the core that `Package.swift` pins, or for the core the app's branch of the same name),
+  the core that `Package.resolved` pins, or for the core the app's branch of the same name),
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
   problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
   from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, pinned to the commit SHA its tip has when the run starts (a pull request's base must be `mainline` or `release-N.N`, no other name; a push to a protected branch uses its own pushed commit). When the base has no `Scripts/ci-checkout.sh` yet, the run says so and checks out with actions/checkout (no token kept, the whole history) instead. The review's token
