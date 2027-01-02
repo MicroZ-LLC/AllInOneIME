@@ -104,6 +104,7 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
     let element: CFTypeRef
     var secure = false
     var process: pid_t?
+    var isOneLine = false
 
     static func == (a: FieldIdentity, b: FieldIdentity) -> Bool { CFEqual(a.element, b.element) }
 }

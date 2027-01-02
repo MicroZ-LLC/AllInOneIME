@@ -8,7 +8,10 @@ struct AgentFieldReaders: Sendable {
     }
     var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
     var text: @Sendable (FieldIdentity) -> String? = { AgentFieldAccess.text(in: $0) }
+    var takesLines: @Sendable (FieldIdentity) -> Bool = { AgentFieldAccess.takesLines($0) }
+    var written: @Sendable (_ draft: String, FieldIdentity) -> String = { draft, _ in AgentBoxContent.written(draft) }
     var write: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.write($0, in: $1) }
+    var insert: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.insert($0, in: $1) }
     var end: @Sendable (FieldIdentity, _ told: Int) -> Int = { AgentFieldAccess.end(of: $0, told: $1) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
@@ -44,7 +47,7 @@ struct AgentFieldReaders: Sendable {
         }
         guard isEmpty(text(field)), !wasUsed(since: start), !Task.isCancelled else { return .notNow }
         guard isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .untold }
-        return write(AgentBoxContent.written(draft), field) ? .taken : .refused
+        return write(written(draft, field), field) ? .taken : .refused
     }
 
     static let answerStaysTrue: TimeInterval = 0.5
@@ -145,6 +148,23 @@ enum AgentFieldAccess {
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
         let result = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
         if result != .success { log.notice("a task's result: the box answered \(result.rawValue, privacy: .public)") }
+        return mayHaveTaken(result)
+    }
+
+    static func takesLines(_ field: FieldIdentity) -> Bool {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return false }
+        return value(of: unsafeDowncast(field.element, to: AXUIElement.self), kAXRoleAttribute) as? String == kAXTextAreaRole
+    }
+
+    static func insert(_ text: String, in field: FieldIdentity) -> Bool {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return false }
+        let element = unsafeDowncast(field.element, to: AXUIElement.self)
+        guard let caret = value(of: element, "AXSelectedTextMarkerRange") else { return false }
+        let change: [String: Any] = ["AXTextOperationType": "TextOperationReplacePreserveCase", "AXTextOperationMarkerRanges": [caret],
+                                     "AXTextOperationReplacementString": text, "AXTextOperationSmartReplace": false]
+        var answer: CFTypeRef?
+        let result = AXUIElementCopyParameterizedAttributeValue(element, "AXTextOperation" as CFString, change as CFDictionary, &answer)
+        if result != .success { log.notice("a task's result: the email answered \(result.rawValue, privacy: .public)") }
         return mayHaveTaken(result)
     }
 

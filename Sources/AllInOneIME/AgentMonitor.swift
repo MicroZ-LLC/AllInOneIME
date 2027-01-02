@@ -310,7 +310,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         markForItsBox = markForItsBox.filter { keeper.shown[$0.key] != nil }
         markForItsBox[task.id] = reply?.hashValue
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
-        case .settled: break
+        case .settled, .soon: break
         case .waiting:
             notify(id: task.id, title: title,
                    body: tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
