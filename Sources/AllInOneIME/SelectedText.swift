@@ -43,7 +43,7 @@ enum SelectedText {
     private static func tellsPage(_ app: String) -> Bool { ChromiumApps.isBrowser(app) || FrontContextReader.wakesTree(app) }
 
     static func pageField(in app: String?, patience: TimeInterval) -> PageField? {
-        guard let app, tellsPage(app) else { return nil }
+        guard let app, tellsPage(app) || app == FrontContextReader.safari else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + patience
         return inPage(app) { page in
             guard let field = FrontContextReader.builtFocus(page, by: deadline) else { return .untold }

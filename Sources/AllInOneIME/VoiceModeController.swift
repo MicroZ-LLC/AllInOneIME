@@ -10,13 +10,18 @@ final class VoiceModeController: ObservableObject {
     private static let lastSyllable = 0.2
 
     @Published private(set) var mode = VoiceMode()
-    @Published var isPointedAt = false
+    @Published var isPointedAt = false {
+        didSet { if isPointedAt, mode.phase == .kept || mode.phase == .unsure { keepPageAwake() } }
+    }
     @Published private(set) var isPlacing = false
     var clip: (url: URL, speed: Double)?
     var standIn: (@MainActor (_ id: Int, _ hears: @escaping ModelDictation.Text, _ ends: @escaping ModelDictation.Finish) -> AnyObject)?
     var touched: @MainActor (_ within: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
     private var stoppedAt: TimeInterval = 0
     private var dictation: AnyObject?
+    private static let wakingPatience: TimeInterval = 5
+    private static let awakePatience: TimeInterval = 1.5
+    private var awake: (app: String?, since: TimeInterval)?
     private var clock: Timer?
     private(set) var panel: VoiceModePanel?
     private var observer: NSObjectProtocol?
@@ -122,9 +127,24 @@ final class VoiceModeController: ObservableObject {
 
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
+        if awake?.app != app { awake = (app, now) }
         let keep = PageReaders.shared.keepAwake
-        Task { await keep(app) { self.isPlacing || self.mode.phase == .finishing || self.mode.phase == .listening && self.isIn(app) } }
+        Task {
+            await keep(app) { self.needsPage(of: app) }
+            if awake?.app == app, !needsPage(of: app) { awake = nil }
+        }
     }
+
+    private func needsPage(of app: String?) -> Bool {
+        switch mode.phase {
+        case .finishing: true
+        case .listening: isIn(app)
+        case .kept, .unsure: isPlacing || isPointedAt && isIn(app)
+        case .ready, .placed, .failed: isPlacing
+        }
+    }
+
+    private var patience: TimeInterval { max(Self.awakePatience, Self.wakingPatience - (now - (awake?.since ?? now))) }
 
     private func isIn(_ app: String?) -> Bool {
         AllInOneIMEInputController.activeController != nil && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app
@@ -168,10 +188,11 @@ extension VoiceModeController {
     private func askWhereTextGoes(_ field: Field, _ told: @escaping @MainActor (PageField) -> Void) {
         let harness = field.controller.passwordField?()
         guard harness != true else { return told(.password) }
-        let (isSecure, page, app) = (AllInOneIMEInputController.focusedFieldReaders.isSecure, PageReaders.shared.field, field.client.bundleIdentifier())
+        let (isSecure, app, patience) = (AllInOneIMEInputController.focusedFieldReaders.isSecure, field.client.bundleIdentifier(), patience)
+        let (page, tellsNoField) = (PageReaders.shared.field, PageReaders.shared.tellsNoField)
         DispatchQueue.global(qos: .userInitiated).async {
             let isPassword = harness ?? (isSecure(app) == true)
-            let place = page(app, 5) ?? (isPassword ? .password : .text)
+            let place = page(app, patience) ?? (isPassword ? .password : tellsNoField(app) ? .untold : .text)
             DispatchQueue.main.async { MainActor.assumeIsolated { told(place) } }
         }
     }
