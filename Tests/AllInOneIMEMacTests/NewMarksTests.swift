@@ -2,29 +2,30 @@ import Foundation
 import Testing
 
 struct NewMarksTests {
-    static let output = Result { try SettingsOffMainTests.run("news") }
+    static let rules = Result { try SettingsOffMainTests.run("newsRules") }
+    static let drawn = Result { try SettingsOffMainTests.run("newsDrawn") }
 
-    private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
+    private func lines(_ output: Result<String, any Error>) throws -> [String] { try output.get().split(separator: "\n").map(String.init) }
 
-    private func expect(_ line: String) throws {
-        let lines = try lines()
+    private func expect(_ line: String, in output: Result<String, any Error> = rules) throws {
+        let lines = try lines(output)
         #expect(lines.contains(line), "\(lines)")
     }
 
     @Test func withTheTrialOffNothingIsMarkedOrKept() throws {
         try expect("OFF marked=0 kept=false told=[]")
-        try expect("DRAWN off icon=0 gear=0 sidebar=0 compact=0 inputs=0")
+        try expect("DRAWN off icon=0 gear=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
     @Test func turningItOnMarksWhatIsNewEverywhereItLeads() throws {
         try expect("ON marked=1 kept=true told=[true]")
         try expect("LEADS sidebar=common page=inputs")
-        try expect("DRAWN on icon=1 gear=1 sidebar=1 compact=1 inputs=1")
+        try expect("DRAWN on icon=1 gear=1 sidebar=1 compact=1 inputs=1", in: Self.drawn)
     }
 
     @Test func turningItOffTakesTheMarksAway() throws {
         try expect("OFFAGAIN marked=0 told=[true, false]")
-        try expect("DRAWN again icon=0 gear=0 sidebar=0 compact=0 inputs=0")
+        try expect("DRAWN again icon=0 gear=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
     @Test func lookingAtItOnceIsEnough() throws {
@@ -40,9 +41,11 @@ struct NewMarksTests {
     }
 
     @Test func itsPagesPublishOnTheMainThread() throws {
-        let lines = try lines()
-        #expect(!lines.contains { $0.hasPrefix("OFFMAIN") || $0.hasPrefix("EXCEPTION") }, "\(lines)")
-        #expect(lines.last == "DONE", "\(lines)")
+        for output in [Self.rules, Self.drawn] {
+            let lines = try lines(output)
+            #expect(!lines.contains { $0.hasPrefix("OFFMAIN") || $0.hasPrefix("EXCEPTION") }, "\(lines)")
+            #expect(lines.last == "DONE", "\(lines)")
+        }
     }
 
     static let childSource = #"""
@@ -65,10 +68,11 @@ struct NewMarksTests {
                 return config
             }
 
-            static func run(_ model: SettingsModel) {
+            static let pictures = ProcessInfo.processInfo.environment["NEW_MARKS_PICTURES"].map { URL(fileURLWithPath: $0) }
+
+            static func drawing(_ model: SettingsModel) {
+                let began = Date()
                 UIText.choice = "zh"
-                rules()
-                looking()
                 UserDefaults.standard.removeObject(forKey: NewFeatures.key)
                 StartWindow.markSeen(.standard)
                 MenuBarIcon.shared.apply(true)
@@ -76,10 +80,11 @@ struct NewMarksTests {
                 draw(model, "off")
                 NewFeatures.shared.follow(tries)
                 draw(model, "on")
-                draw(model, "dark", dark: true)
+                if pictures != nil { draw(model, "dark", dark: true) }
                 NewFeatures.shared.follow(.default)
                 draw(model, "again")
                 MenuBarIcon.shared.apply(false)
+                say("TOOK \(Int(Date().timeIntervalSince(began))) s")
             }
 
             static func store(seen: Bool) -> UserDefaults {
@@ -192,29 +197,35 @@ struct NewMarksTests {
             static func marks(_ view: NSView?, _ name: String) -> Int {
                 guard let view, let rep = sharp(view.bounds.size) else { return -1 }
                 view.cacheDisplay(in: view.bounds, to: rep)
-                if let folder = ProcessInfo.processInfo.environment["NEW_MARKS_PICTURES"] {
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
+                if let pictures {
+                    try? rep.representation(using: .png, properties: [:])?.write(to: pictures.appendingPathComponent(name + ".png"))
                 }
-                let blue = (0..<rep.pixelsHigh).reduce(0) { sum, y in
-                    sum + (0..<rep.pixelsWide).count { x in isMark(rep.colorAt(x: x, y: y)) }
-                }
+                let blue = blues(rep)
                 say("PIXELS \(name) \(blue)")
                 return blue > 8 ? 1 : 0
             }
 
             static func sharp(_ size: NSSize) -> NSBitmapImageRep? {
-                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8,
+                let scale = pictures == nil ? 1 : 2
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale, bitsPerSample: 8,
                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
                 rep?.size = size
                 return rep
             }
 
-            static func isMark(_ color: NSColor?) -> Bool {
-                guard let color, color.colorSpace.colorSpaceModel == .rgb, color.alphaComponent > 0.9 else { return false }
-                return [(0x0A, 0x6C, 0xFF), (0x5A, 0xA7, 0xFF)].contains { red, green, blue in
-                    abs(color.redComponent - CGFloat(red) / 255) + abs(color.greenComponent - CGFloat(green) / 255)
-                        + abs(color.blueComponent - CGFloat(blue) / 255) < 0.06
+            static func blues(_ rep: NSBitmapImageRep) -> Int {
+                guard let bytes = rep.bitmapData else { return -1 }
+                var count = 0
+                for y in 0..<rep.pixelsHigh {
+                    for x in 0..<rep.pixelsWide where isMark(bytes + y * rep.bytesPerRow + x * 4) { count += 1 }
                 }
+                return count
+            }
+
+            static func isMark(_ pixel: UnsafeMutablePointer<UInt8>) -> Bool {
+                guard pixel[3] > 229 else { return false }
+                let (red, green, blue) = (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+                return abs(red - 0x0A) + abs(green - 0x6C) + abs(blue - 0xFF) < 16 || abs(red - 0x5A) + abs(green - 0xA7) + abs(blue - 0xFF) < 16
             }
         }
         """#

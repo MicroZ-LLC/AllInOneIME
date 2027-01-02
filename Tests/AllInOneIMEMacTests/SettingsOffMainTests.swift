@@ -210,7 +210,10 @@ struct SettingsOffMainTests {
                 case "library":
                     PluginLibraryChild.run(model)
                 case "script": ScriptMakerChild.run()
-                case "news": NewMarksChild.run(model)
+                case "newsRules":
+                    NewMarksChild.rules()
+                    NewMarksChild.looking()
+                case "newsDrawn": NewMarksChild.drawing(model)
                 case "signOut":
                     SignOutOfflineChild.run(model)
                 case "watched":
