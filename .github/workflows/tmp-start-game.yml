@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        filter: ['CommandNamesSource|StartWindow|StartPermissions|StartGuide|MagicKeyNamed|MagicChord|PanelAnchor|Trial|ScriptMakerPage|Issue35|Issue52|NewMarks']
+        filter: ['CommandNamesSource|StartWindow|StartPermissions|StartGuide|MagicKeyNamed|MagicChord|PanelAnchor|Release076MainThread|AnchorReentrancy|ControllerOffMain|Trial|ScriptMakerPage|Issue35|Issue52|NewMarks']
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
