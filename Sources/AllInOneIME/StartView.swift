@@ -42,12 +42,12 @@ struct StartView: View {
             Text("AllInOneIME").font(.system(size: 15, weight: .semibold))
             Spacer()
             HStack(spacing: 6) {
-                ForEach(1...model.shownStepCount, id: \.self) { index in
+                ForEach(1...StartModel.stepCount + model.gameSteps, id: \.self) { index in
                     Circle().fill(index == model.shownStep ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
                 }
             }
             .accessibilityHidden(true)
-            Text("\(model.shownStep) / \(model.shownStepCount)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(model.shownStep) / \(StartModel.stepCount + model.gameSteps)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
         }
     }
 

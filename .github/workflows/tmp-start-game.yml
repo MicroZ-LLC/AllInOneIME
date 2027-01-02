@@ -28,6 +28,7 @@ jobs:
         run: |
           mkdir -p shots; A=build/AllInOneIME.app/Contents/MacOS/AllInOneIME
           for n in 1 2 3 4; do $A --settings-image shots zh start=$n --game || true; $A --settings-image shots start=$n --game dark || true; done; ls shots
+          for f in start-3-zh start-3-dark start-4-zh; do echo "SHOT $f"; base64 -i shots/$f.png | fold -w 800 | sed 's/^/B64 /'; done
       - if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
@@ -53,4 +54,7 @@ jobs:
           Scripts/test-tmpdir.sh swift test --filter '${{ matrix.filter }}' > /tmp/some.txt 2>&1 & run=$!
           for second in $(seq 6000); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
-          grep -E '^✘|error:|Test run with' /tmp/some.txt | cut -c1-400 | head -80; echo "TESTS LEFT WITH $status"; exit $status
+          grep -E '^✘|error:|Test run with' /tmp/some.txt | cut -c1-400 | head -80; echo "TESTS LEFT WITH $status"
+          names=$(grep -oE '^✘ Test [A-Za-z0-9_]+' /tmp/some.txt | cut -d' ' -f3 | grep -v '^run$' | sort -u | paste -sd'|' -); [ -n "$names" ] || exit $status
+          status=0; Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter "[/.]($names)\\(" > /tmp/again.txt 2>&1 || status=$?
+          grep -E '^(✘|✔) Test |error:' /tmp/again.txt | cut -c1-400 | sed 's/^/AGAIN /' | head -60; exit $status

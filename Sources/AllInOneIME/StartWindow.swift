@@ -172,11 +172,15 @@ enum StartWindow {
         }
     }
 
-    static func show(again: Bool = false) {
-        guard again || shouldShow(.standard) else {
+    static func show() {
+        guard shouldShow(.standard) else {
             SettingsWindow.shared.show()
             return
         }
+        open()
+    }
+
+    static func open() {
         shownAt = Date()
         EditMenu.install()
         if let window {

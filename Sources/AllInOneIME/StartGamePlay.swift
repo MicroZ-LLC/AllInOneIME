@@ -17,12 +17,13 @@ struct StartGameKeys: Equatable {
 
 extension StartModel {
     var playsGame: Bool { step >= 3 && game?.level != nil }
-    var shownStepCount: Int { game == nil ? Self.stepCount : Self.stepCount + 1 }
+    var gameSteps: Int { game == nil ? 0 : 1 }
     var shownStep: Int { game == nil || step < 3 ? step : playsGame ? 3 : step + 1 }
 
     func beginGame(_ config: Config) {
         game = StartGame(address: StartGame.sampleAddress, sentence: StartGame.sampleSentence, typesPinyin: Self.turnsLettersIntoChinese(config))
         StartGameStage.model = self
+        ClipboardHistoryShared.practice = { StartGameStage.practice }
     }
 
     func offerImproving() {

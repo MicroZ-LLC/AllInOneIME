@@ -6,8 +6,9 @@ extension SelfTest {
     static var startGameOnly: Bool { CommandLine.arguments.contains("--start-game-only") }
 
     static func startGame(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, userConfig: Data?) -> Int32 {
-        let front = StartGameStage.isFront, history = controller.services.clipboardHistory
-        defer { (StartGameStage.isFront, controller.services.clipboardHistory) = (front, history) }
+        let front = StartGameStage.isFront, history = controller.services.clipboardHistory, password = controller.passwordField
+        defer { (StartGameStage.isFront, controller.services.clipboardHistory, controller.passwordField) = (front, history, password) }
+        controller.passwordField = { false }
         (settings.typeOut, settings.typeOutMistakes) = (false, false)
         controller.services.loadSettings = { SelfTest.settings }
         controller.services.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: { StartGameStage.practice ?? [] })
@@ -28,7 +29,7 @@ extension SelfTest {
         StartGameStage.isFront = { true }
         model.start(currentSourceID: "")
         model.permissionsDone()
-        check(!model.playsGame && model.shownStep == 3 && model.shownStepCount == StartModel.stepCount, "three of four steps")
+        check(!model.playsGame && model.shownStep == 3 && model.gameSteps == 0, "three of four steps")
         press(controller, client, "@", code: 0x13, flags: .shift)
         check(model.gameKeys == StartGameKeys() && StartGameStage.practice == nil, "no key is looked at and the clipboard history is the user's")
         controller.cancelComposition()
@@ -64,11 +65,11 @@ extension SelfTest {
         startGameField(model, controller, client)
         client.selection = NSRange(location: 0, length: (client.document as NSString).length)
         press(controller, client, "@", code: 0x13, flags: .shift)
-        check(pump(timeout: 3) { model.gameKeys.after.way == .selection }, "the selection is seen (\(model.gameKeys.after))")
+        check(pump(timeout: 3) { model.gameKeys.after.way == .selection }, "the selection is seen (\(model.gameKeys.after), \(controller.panelModel().rows.map(\.text)))")
         press(controller, client, "\r", code: VirtualKey.returnKey)
         check(said(model, client, nil) == .passed, "the letters turned into Chinese pass (\(client.document))")
         model.game?.next()
-        check(!model.playsGame && model.shownStep == 4 && model.shownStepCount == 5, "then an AI is connected, four of five")
+        check(!model.playsGame && model.shownStep == 4 && model.gameSteps == 1, "then an AI is connected, four of five")
     }
 
     private static func startGameField(_ model: StartModel, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {

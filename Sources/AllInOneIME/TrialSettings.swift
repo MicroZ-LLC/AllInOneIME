@@ -30,7 +30,7 @@ struct TrialsSection: View {
                         explained(trial.title, trial.note)
                     }
                     if trial == .startGame, model.config.tries(.startGame) {
-                        Button(tr("玩一次", "Play It")) { StartWindow.show(again: true) }
+                        Button(tr("玩一次", "Play It")) { StartWindow.open() }
                     }
                     if trial == .voiceModel, model.config.tries(.voiceModel) { SpeechModelRow() }
                 }
