@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
 @MainActor
@@ -24,10 +25,14 @@ struct TrialsSection: View {
     var body: some View {
         if door.shows(model.config) {
             BlockSection {
-                ForEach(Trial.allCases) { trial in
-                    BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { set(trial, on: $0) })) {
+                ForEach(Trial.allCases.filter { $0 != .voiceModel || SpeechHelper.runsHere }) { trial in
+                    BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { model.setTrial(trial, on: $0) })) {
                         explained(trial.title, trial.note)
                     }
+                    if trial == .startGame, model.config.tries(.startGame) {
+                        Button(tr("玩一次", "Play It")) { StartWindow.open() }
+                    }
+                    if trial == .voiceModel, model.config.tries(.voiceModel) { SpeechModelRow() }
                 }
             } header: {
                 Text(tr("试验功能", "Trial Features"))
@@ -35,10 +40,14 @@ struct TrialsSection: View {
             .disabled(!model.canSave)
         }
     }
+}
 
-    private func set(_ trial: Trial, on: Bool) {
-        model.config.setTrial(trial, on: on)
-        model.save()
+extension SettingsModel {
+    func setTrial(_ trial: Trial, on: Bool) {
+        config.setTrial(trial, on: on)
+        save()
+        if trial == .newMarks, persists { NewFeatures.shared.follow(config) }
+        if trial == .voiceMode { ExtensionSourceController.postChanged() }
     }
 }
 
@@ -48,6 +57,10 @@ extension Trial {
         case .scriptMaker: tr("让 AI 写命令", "Let AI write commands")
         case .pinyinOffer: tr("忘切中文时按 Tab 转换", "Tab turns pinyin into Chinese")
         case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
+        case .voiceModel: tr("说话中英混着也听得准", "Better at mixed Chinese and English")
+        case .voiceMode: tr("语音模式", "Voice Mode")
+        case .newMarks: tr("新功能标蓝点", "Blue marks on new features")
+        case .startGame: tr("新手引导小游戏", "Getting started as a game")
         }
     }
 
@@ -62,6 +75,17 @@ extension Trial {
         case .reselect:
             tr("选中 1 到 4 个中文字，按魔法键，重新列出候选。",
                "Select 1 to 4 Chinese characters and press the magic key to see the candidates again.")
+        case .voiceModel:
+            tr("语音输入改用 Qwen3-ASR，黑话库里的词也认得。在这台 Mac 上识别，不上传。",
+               "Voice typing uses Qwen3-ASR and knows the words in your jargon list. Recognized on this Mac, never uploaded.")
+        case .voiceMode:
+            tr("屏幕底部常驻一个入口。点一下开始说，再点一下，字进光标所在的输入框。",
+               "Stays at the bottom of the screen. Click to talk and click again: the text goes where the cursor is.")
+        case .newMarks:
+            tr("更新后，新功能旁边有蓝色记号。看过或用过就没了。",
+               "After an update, new features have a blue mark. It goes away once you've looked at the feature or used it.")
+        case .startGame:
+            tr("把“开始使用”变成几个小关，动手试一试。", "Turns Get Started into a few small levels to try by hand.")
         }
     }
 }

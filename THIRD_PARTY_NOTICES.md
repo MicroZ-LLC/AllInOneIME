@@ -16,6 +16,8 @@ They are not stored in this repository.
 | librime-lua (plugin, in the release build) | 68f9c36 | BSD-3-Clause | https://github.com/hchunhui/librime-lua |
 | librime-octagram (plugin, in the release build) | dfcc151 | BSD-3-Clause | https://github.com/lotem/librime-octagram |
 | librime-predict (plugin, in the release build) | 920bd41 | BSD-3-Clause | https://github.com/rime/librime-predict |
+| llama.cpp and ggml (in AllInOneIMESpeech, which voice input downloads for the speech model) | b13849 | MIT | https://github.com/ggml-org/llama.cpp |
+| miniaudio and Wuffs (in AllInOneIMESpeech, as part of llama.cpp) | as in b13849 | MIT-0; Apache-2.0 or MIT | https://github.com/mackron/miniaudio, https://github.com/google/wuffs |
 | Chinese language pack, `zh-pinyin` (rime-ice, Quick, the Cangjie shape codes: nothing of it in the app or on the disk image) | as published | GPL-3.0 and LGPL-3.0, listed in its repository's [NOTICES.md](https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md) | https://github.com/MicroZ-LLC/AllInOneIME-languages |
 | OpenCC conversion data for Traditional characters (`s2twp.json`, `s2hk.json`, `s2tw.json`, and for Zhuyin and Quick `t2tw.json`, `t2hk.json`, `t2s.json`, with their `.ocd2` dictionaries, in the app's `Contents/SharedSupport/opencc`), from librime's own build of its dependencies (`rime-deps-de4700e-macOS-universal.tar.bz2`) | 556ed22, as pinned by librime 1.16.1 | Apache-2.0 | https://github.com/BYVoid/OpenCC |
 | rime-bopomofo 注音 (Zhuyin's `bopomofo` schema and `zhuyin.yaml`, in the app's `Contents/SharedSupport/rime-zhuyin`) | 6085c9a | LGPL-3.0 | https://github.com/rime/rime-bopomofo |
@@ -202,6 +204,30 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ```
 
 ## MIT notices
+
+### llama.cpp and ggml
+
+```
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
 
 ### yaml-cpp
 

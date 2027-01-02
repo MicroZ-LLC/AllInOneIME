@@ -293,6 +293,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func keyWhileReplacing(_ event: NSEvent) -> Bool? {
+        if keyBeforeLateText(event) { return true }
         guard placing.replacing != nil else { return nil }
         let shiftOnly = Self.modifiers(event.modifierFlags).subtracting(.capsLock) == .shift
         if event.keyCode == VirtualKey.left, shiftOnly { return false }

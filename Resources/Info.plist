@@ -37,7 +37,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 MicroZ LLC. Licensed under the FSL-1.1-ALv2.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>按住 fn 说话时录音。语音在这台 Mac 上识别成文字，不会上传。</string>
+	<string>只在你用语音输入时录音。语音在这台 Mac 上识别成文字，不会上传。</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemindersFullAccessUsageDescription</key>

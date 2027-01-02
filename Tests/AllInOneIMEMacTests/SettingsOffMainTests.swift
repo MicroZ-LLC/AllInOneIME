@@ -126,9 +126,11 @@ struct SettingsOffMainTests {
         try (SignOutOfflineTests.childSource + CloudAutocompleteSignInHarness.standIns).write(to: signOut, atomically: true, encoding: .utf8)
         let script = scratch.appendingPathComponent("ScriptMakerChild.swift")
         try ScriptMakerPageTests.childSource.write(to: script, atomically: true, encoding: .utf8)
+        let news = scratch.appendingPathComponent("NewMarksChild.swift")
+        try NewMarksTests.childSource.write(to: news, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path, signOut.path, script.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path, signOut.path, script.path, news.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -208,6 +210,10 @@ struct SettingsOffMainTests {
                 case "library":
                     PluginLibraryChild.run(model)
                 case "script": ScriptMakerChild.run()
+                case "newsRules":
+                    NewMarksChild.rules()
+                    NewMarksChild.looking()
+                case "newsDrawn": NewMarksChild.drawing(model)
                 case "signOut":
                     SignOutOfflineChild.run(model)
                 case "watched":

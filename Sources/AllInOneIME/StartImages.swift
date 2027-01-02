@@ -18,6 +18,7 @@ enum StartImages {
         if step > 2 { model.permissionsDone() }
         if step > 3 { model.later() }
         StartPermissionsCard.shownStatuses = [.accessibility: .notDetermined, .notifications: .granted]
+        if CommandLine.arguments.contains("--game") { model.game = StartGame.shown(level: step) }
         let settings = SettingsModel(configURL: Config.defaultURL, persists: false)
         let name = "start-\(step)" + (chinese ? "-zh" : "") + (dark ? "-dark" : "") + ".png"
         SettingsPageImages.render(StartView(model: model, settings: settings), size: NSSize(width: 560, height: 440),

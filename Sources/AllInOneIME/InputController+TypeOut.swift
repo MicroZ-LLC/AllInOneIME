@@ -6,6 +6,7 @@ import InputMethodKit
 extension AllInOneIMEInputController {
     @MainActor
     func typeOut(_ text: String, into client: IMKTextInput, after: NSRange? = nil) {
+        putLateText()
         stopTyping(insertingRest: true, waiting: false)
         let field = TypingField(client, pastesControls: Composer.actsInTerminal(text) && Self.isTerminal(client) && canPasteInTerminal())
         field.firstRange = after
@@ -26,6 +27,10 @@ extension AllInOneIMEInputController {
             while true {
                 if !waited, let delay = self?.typist.nextDelay { await sleep(delay) }
                 guard let self, !Task.isCancelled, let field = self.typingField else { return }
+                if SecureInput.blocksComposing(field.client) {
+                    self.stopTyping(insertingRest: false, waiting: false)
+                    return
+                }
                 let progress = self.typist.step(in: field)
                 self.rememberFailure(app)
                 if progress == .done { break }

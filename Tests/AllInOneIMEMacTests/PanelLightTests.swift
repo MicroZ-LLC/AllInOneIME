@@ -15,6 +15,7 @@ struct PanelLightTests {
     @Test(arguments: [true, false]) func theCaretStandsOutOnThePanel(dark: Bool) {
         for ground in PanelGround.behindText(dark: dark, seesThrough: true) {
             #expect(MagicKeyPalette.contrast(PanelLight.caret(dark: dark), ground) >= 3)
+            #expect(MagicKeyPalette.contrast(PanelLight.hearingCaret(dark: dark), ground) >= 3)
         }
     }
 
@@ -47,7 +48,7 @@ struct PanelLightTests {
         }
     }
 
-    @Test(arguments: [PanelLight.Ground.dark, .light, .darkPage, .lightPage]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
+    @Test(arguments: [PanelLight.Ground.dark, .light, .darkPage, .lightPage, .darkHearing, .lightHearing]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
         let made = try #require(PanelLightPictures.make(on: ground))
         #expect(made.specks.count == 2 && made.beam.height == Int(PanelBeam.height * PanelLightPictures.pixels))
     }

@@ -7,13 +7,14 @@ extension AllInOneIMEInputController {
     @MainActor
     func leaveField(_ event: SessionEvent, client target: IMKTextInput?, insertingRest: Bool) {
         commitRow()
+        if case .blur = event { putLateText() }
         cancelPendingReplace("the field left, or the app asked for what is composed")
         if case .blur = event, stopsInsertingRest != nil, keysWhileStopping.isEmpty {
             stopsInsertingRest = false
         } else {
             stopTyping(insertingRest: insertingRest, waiting: keysWhileStopping.isEmpty)
         }
-        apply(session.handle(event).outputs, client: target)
+        apply(textForThisField(after: event, client: target), client: target)
     }
 
     override func cancelComposition() {
@@ -51,6 +52,8 @@ extension AllInOneIMEInputController {
             log.notice("a mouse down in another app while composing: what is being typed stays")
         } else {
             if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
+            typingField?.clicked = true
+            waitForClickToSettle()
             leaveField(.pointerDown, client: nil, insertingRest: true)
         }
         KeyGuard.shared.focusMayMove()
@@ -59,11 +62,12 @@ extension AllInOneIMEInputController {
     @MainActor
     func fieldChanged() {
         log.notice("another field has the focus while composing: what is being typed is dropped")
+        late.rest = nil
         cancelPendingReplace("another field has the focus")
         if stopsInsertingRest != nil, keysWhileStopping.isEmpty { stopsInsertingRest = false }
         stopTyping(insertingRest: false, waiting: keysWhileStopping.isEmpty)
         apply(session.handle(.cancel).outputs, client: nil)
-        apply(session.handle(.pointerDown).outputs, client: nil)
+        apply(textForThisField(after: .pointerDown), client: nil)
         attachKeyGuard()
     }
 }

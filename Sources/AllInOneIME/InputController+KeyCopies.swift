@@ -21,7 +21,9 @@ extension AllInOneIMEInputController {
             Self.logKeyCopy(key, of: copy.key, late: (now - event.timestamp) * 1000)
             return copy.handled
         }
+        StartGameStage.keyComes(to: self)
         let handled = handle()
+        StartGameStage.keyWent(to: self)
         Self.keyEchoes.answered(key, now: now, handled: handled, atTap: tap)
         Self.refusedAtTap.removeAll { now - $0.at > KeyEchoes.window }
         if tap, !handled { Self.refusedAtTap.append(TapRefusal(keyCode: key.keyCode, timestamp: key.timestamp, at: now, by: ObjectIdentifier(self))) }

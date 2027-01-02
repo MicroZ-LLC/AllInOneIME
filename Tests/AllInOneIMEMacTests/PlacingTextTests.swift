@@ -2,14 +2,14 @@ import Testing
 
 @Suite
 struct PlacingTextTests {
-    @Test(arguments: PlacedText.apps)
+    @Test(arguments: RecordedPlacing.apps)
     func everyWayOfPuttingTextInReachesTheFieldAsItDid(_ app: String) throws {
         let report = try ControllerOffMainChild.run("place-\(app)")
-        let recorded = PlacedText.recorded(for: app)
+        let recorded = RecordedPlacing.recorded(for: app)
         #expect(report.count > 40, "\(report.count) ways tried")
         #expect(Set(recorded.keys).subtracting(report.keys).isEmpty, "ways no longer tried")
         for (way, told) in report.sorted(by: { $0.key < $1.key }) {
-            let now = PlacedText.Trace(told)
+            let now = RecordedPlacing.Trace(told)
             guard let before = recorded[way] else {
                 Issue.record("not recorded: \(app) \(way) \(told)")
                 continue

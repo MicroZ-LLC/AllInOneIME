@@ -5,6 +5,8 @@ extension SelfTest {
     static func sectionOnly(clipboard: Bool, aiCommands: Bool, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                             snapshotDirectory: URL, userConfig: Data?) -> Int32? {
         if clipboard { return clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
+        if startGameOnly { return startGame(controller, client, userConfig: userConfig) }
+        if voiceModeOnly { return voiceMode(controller, client, in: snapshotDirectory, userConfig: userConfig) }
         guard aiCommands else { return nil }
         controller.ensureEngine()
         testAICommandImages(controller, client, snapshotDirectory: snapshotDirectory)

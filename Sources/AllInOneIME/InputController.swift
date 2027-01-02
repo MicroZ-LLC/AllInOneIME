@@ -159,7 +159,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func received(_ event: SessionEvent) {
         commitRow()
-        apply(session.handle(event).outputs, client: nil)
+        apply(textForThisField(after: event), client: nil)
     }
 
     @MainActor
@@ -220,7 +220,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var stopsInsertingRest: Bool?
     var keysWhileStopping: [(event: NSEvent, client: IMKTextInput?)] = []
     var typingField: TypingField?
-    var typingPastes = false
+    var typingPastes = false, late = LateText()
     var caretAfterTyping: Int?
 
     var canPasteInTerminal: @MainActor () -> Bool = { TerminalPaste.isAllowed() }
@@ -273,7 +273,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 return false
             }
             if waiting { rememberFailure(field.client.bundleIdentifier() ?? "") }
-            if !rest.isEmpty { insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
+            if !rest.isEmpty { insertRest(rest, in: field) }
         }
         log.notice("typing out stopped (\(insertingRest ? "the rest inserted" : "the rest dropped"), privacy: .public)")
         (typingTask, typist, typingField, typingPastes, stopsInsertingRest) = (nil, TypeOut.Typist([], start: 0), nil, false, nil)
@@ -318,7 +318,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         log.notice("input menu requested")
-        return MainActor.assumeIsolated { MainThreadBox(addingKeyboardLock(to: addingSuggestions(to: addingAutocomplete(to: addingCode(to: makeMenu()))))) }.value
+        return MainActor.assumeIsolated { MainThreadBox(addingKeyboardLock(to: addingSuggestions(to: addingAutocomplete(to: addingCode(to: addingVoiceMode(to: makeMenu())))))) }.value
     }
 
     @MainActor
@@ -617,8 +617,8 @@ final class AllInOneIMEInputController: IMKInputController {
             return
         }
         cancelVoiceSession()
-        let session = DictationSession(
-            id: id, language: language, chinese: services.loadSettings().typedChinese,
+        let session = Dictation.session(
+            id: id, language: language, settings: services.loadSettings(), jargon: services.jargon,
             onText: { [weak self] text in self?.received(.voice(.text(text, id: id))) },
             onFinish: { [weak self] result in
                 self?.voiceDidFinish(result, id: id, language: language)
@@ -630,7 +630,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func stopVoice(id: Int) {
-        guard #available(macOS 26.0, *), let session = voiceSession as? DictationSession, session.id == id else { return }
+        guard #available(macOS 26.0, *), let session = voiceSession as? any Dictating, session.id == id else { return }
         session.stop()
         scheduleVoiceFallback(id: id, heard: composer.voice.text, waited: 0)
     }
@@ -652,7 +652,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func cancelVoiceSession(id: Int? = nil) {
-        guard #available(macOS 26.0, *), let session = voiceSession as? DictationSession,
+        guard #available(macOS 26.0, *), let session = voiceSession as? any Dictating,
               id == nil || session.id == id else { return }
         session.cancel()
         voiceSession = nil
@@ -660,7 +660,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func voiceDidFinish(_ result: Result<String, Error>, id: Int, language: Language) {
-        if #available(macOS 26.0, *), (voiceSession as? DictationSession)?.id == id { voiceSession = nil }
+        if #available(macOS 26.0, *), (voiceSession as? any Dictating)?.id == id { voiceSession = nil }
         switch result {
         case let .success(text):
             log.notice("voice \(id) finished (\(text.count) chars)")

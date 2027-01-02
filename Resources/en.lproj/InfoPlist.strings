@@ -2,7 +2,7 @@
 "CFBundleName" = "AllInOneIME";
 "CFBundleDisplayName" = "AllInOneIME";
 "com.allinoneime.inputmethod.AllInOneIME" = "AllInOneIME";
-"NSMicrophoneUsageDescription" = "Records while you hold fn to talk. Speech is turned into text on this Mac and never uploaded.";
+"NSMicrophoneUsageDescription" = "Records only while you use voice input. Speech is turned into text on this Mac and never uploaded.";
 "NSSpeechRecognitionUsageDescription" = "Turns speech into text while you hold fn, on this Mac.";
 "NSAppleEventsUsageDescription" = "Opens Terminal windows for @agent and your own commands that run in Terminal, saves your text to Notes (the AllInOneIME folder) when you use @note, and has Messages send what you confirmed with @imessage.";
 "NSContactsUsageDescription" = "Finds recipients for @imessage by name, pinyin, phone number or email. Only names, phone numbers and emails are read, and nothing is uploaded.";

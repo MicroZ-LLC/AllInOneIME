@@ -1,4 +1,4 @@
-enum PlacedText {
+enum RecordedPlacing {
     struct Trace {
         let asks: Int
         let steps: String
