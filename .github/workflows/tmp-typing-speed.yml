@@ -1,26 +1,31 @@
-# Temporary: three tests that failed here once, repeated before and after, on GitHub's Mac. Removed before the pull request is ready.
+# Temporary: this change's own checks on GitHub's Mac. Removed before the pull request is ready.
 name: Typing speed tests
 on:
   push:
     branches: [claude/project-thread-k9gzhr]
 concurrency:
-  group: typing-speed
+  group: typing-speed-2
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  test:
+  trial-build:
     runs-on: xcode-27
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [aPanelThatAKeyOpensWhileTheNoticeTakesThePlaceOfTheSuggestionStays, theLightFlowsAndFlowsFasterAndBrighterWhilePointedAt, aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: d7110d94fec2e9cd34513ee08d4ecb8f72500df4
+          persist-credentials: false
+          fetch-depth: 0
+      - run: make app SIGN_IDENTITY= PROFILE=
+  notice:
+    runs-on: xcode-27
+    timeout-minutes: 90
     env:
       AWS_CONFIG_FILE: /nonexistent/aws-config
       AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
       SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
-      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
       ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
       ALLINONEIME_REQUIRE_RIME_DATA: "1"
     steps:
@@ -29,23 +34,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: make deps
-      - run: swift build --build-tests 2>&1 | tail -3
-      - name: Repeated, after and before in turn
-        env:
-          PART: ${{ matrix.part }}
+      - name: With as many questions as there are, each loop's count printed
         run: |
           export ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)"
-          new=$(git rev-parse HEAD)
-          for round in 1 2 3; do
-            for side in after before; do
-              ref=$new; [ "$side" = after ] || ref=origin/release-0.8.1
-              git checkout -q "$ref" -- Sources/AllInOneIMEMac/FieldAnchor.swift
-              touch Sources/AllInOneIMEMac/FieldAnchor.swift
-              swift build --build-tests > build.log 2>&1 || { tail -20 build.log; exit 1; }
-              for try in 1 2 3 4; do
-                Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter "/$PART\\(" > run.log 2>&1 || true
-                echo "RESULT $side $round.$try: $(grep 'Test run with' run.log | tail -1)"
-                grep "recorded an issue" run.log | cut -c1-300 | head -3
-              done
-            done
+          f=Tests/AllInOneIMEMacTests/Acceptance/KeyInTheMiddle.swift
+          sed -i '' 's/withKeys.count >= 3, "only/withKeys.count >= 1, "only/; s/withKeys = played.dropLast()/withKeys = played.dropLast(); print("QUESTIONS", withKeys.count)/' $f
+          git diff --stat; grep -c QUESTIONS $f
+          swift build --build-tests > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          for try in 1 2 3; do
+            Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter "KeyDuringTheNotice|KeyThatFollowsTheSuggestion|KeyDuringTheReminder|KeyDuringTheSuggestion" > run.log 2>&1 || true
+            echo "RESULT $try: $(grep 'Test run with' run.log | tail -1)"
+            echo "RESULT $try questions: $(grep -o 'QUESTIONS [0-9]*' run.log | cut -d' ' -f2 | paste -sd' ' -)"
+            grep -E "recorded an issue|↳" run.log | cut -c1-400 | head -20
           done
