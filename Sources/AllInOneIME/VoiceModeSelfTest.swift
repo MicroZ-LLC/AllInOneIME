@@ -8,6 +8,7 @@ private final class StandInDictation: @preconcurrency Dictating {
     let id: Int
     private let hears: ModelDictation.Text
     private let ends: ModelDictation.Finish
+    private(set) static var stopped = 0
 
     init(id: Int, hears: @escaping ModelDictation.Text, ends: @escaping ModelDictation.Finish) {
         (self.id, self.hears, self.ends) = (id, hears, ends)
@@ -16,6 +17,7 @@ private final class StandInDictation: @preconcurrency Dictating {
     func start(source: DictationSource) { hears("明天下午") }
 
     func stop() {
+        Self.stopped += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [ends] in ends(.success("明天下午三点开会。")) }
     }
 
@@ -77,7 +79,10 @@ extension SelfTest {
             StandInDictation(id: id, hears: { _ in }, ends: { _ in ends(.failure(VoiceError.unsupportedSystem)) })
         }
         mode.press()
+        let stopped = StandInDictation.stopped
         mode.press()
+        check(StandInDictation.stopped == stopped && pump(timeout: 2) { StandInDictation.stopped == stopped + 1 },
+              "the click that stops leaves a moment for the last syllable")
         let failed = pump(timeout: 3) { if case .failed = mode.mode.phase { true } else { false } }
         check(failed, "a failure is said (\(mode.mode.phase))")
         _ = pump(timeout: 0.6) { false }
