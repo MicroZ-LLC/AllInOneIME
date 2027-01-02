@@ -1,12 +1,12 @@
 {
-  "originHash" : "5bff0c11fc2c0ee5b61f24050ad48402087d5717b1ed5c32541e7e6c9a9073d7",
+  "originHash" : "4345660c10ca1037d9ba5d1fa11e01beeec1b9d67112f51fb22b84842f35eaae",
   "pins" : [
     {
       "identity" : "allinoneime-core",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MicroZ-LLC/AllInOneIME-Core.git",
       "state" : {
-        "revision" : "a354d684a613cafd6f76a3aaa3813931a536f524"
+        "revision" : "b1f5466b33fbffb7a89e42405a18527af37b3497"
       }
     },
     {
