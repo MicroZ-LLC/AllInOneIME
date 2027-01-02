@@ -63,7 +63,7 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         MainActor.assumeIsolated {
-            if let shown = StartWindow.shownAt, Date().timeIntervalSince(shown) < 5 { return }
+            if NotificationClick.takesReopen() || StartWindow.shownAt.map({ Date().timeIntervalSince($0) < 5 }) == true { return }
             UpdateController.shared.settingsReopened()
         }
         return false

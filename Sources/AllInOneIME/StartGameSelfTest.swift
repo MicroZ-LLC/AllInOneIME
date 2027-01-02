@@ -17,7 +17,10 @@ extension SelfTest {
         controller.applySettings()
         let model = StartModel(defaults: UserDefaults(), ourSourceID: "")
         startGameOffDoesNothing(model, controller, client)
-        startGameLevels(model, controller, client)
+        startGameLevels(model, controller, client) { press(controller, client, "@", code: 0x13, flags: .shift) }
+        settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
+        controller.applySettings()
+        startGameLevels(model, controller, client) { _ = optionSpace(controller, client) }
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
@@ -35,8 +38,9 @@ extension SelfTest {
         controller.cancelComposition()
     }
 
-    private static func startGameLevels(_ model: StartModel, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
-        section("the start as a game: each level by its own keys", needs: .composing)
+    private static func startGameLevels(_ model: StartModel, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+                                        magicKey: () -> Void) {
+        section("the start as a game: each level by its own keys, the magic key \(settings.magicChord.map { "\($0)" } ?? "@")", needs: .composing)
         model.game = StartGame(address: StartGame.sampleAddress, sentence: StartGame.sampleSentence, typesPinyin: true)
         StartGameStage.isFront = { false }
         check(StartGameStage.practice == nil, "behind another window the clipboard history is the user's")
@@ -46,7 +50,7 @@ extension SelfTest {
         startGameField(model, controller, client)
         press(controller, client, "\r", code: VirtualKey.returnKey)
         check(said(model, client, "162") == .nothing, "nothing typed, nothing said")
-        press(controller, client, "@", code: 0x13, flags: .shift)
+        magicKey()
         type(StartGame.sum, controller, client)
         check(model.gameKeys.after == .init(way: .magicKey, draft: StartGame.sum), "the sum is seen as typed (\(model.gameKeys.after))")
         press(controller, client, "\r", code: VirtualKey.returnKey)
@@ -64,7 +68,7 @@ extension SelfTest {
         model.game?.next()
         startGameField(model, controller, client)
         client.selection = NSRange(location: 0, length: (client.document as NSString).length)
-        press(controller, client, "@", code: 0x13, flags: .shift)
+        magicKey()
         check(pump(timeout: 3) { model.gameKeys.after.way == .selection }, "the selection is seen (\(model.gameKeys.after), \(controller.panelModel().rows.map(\.text)))")
         press(controller, client, "\r", code: VirtualKey.returnKey)
         check(said(model, client, nil) == .passed, "the letters turned into Chinese pass (\(client.document))")

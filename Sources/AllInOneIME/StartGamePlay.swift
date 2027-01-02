@@ -75,12 +75,11 @@ enum StartGameStage {
     }
 
     private static func seen(_ controller: AllInOneIMEInputController) -> StartGameKeys.Seen {
-        let composer = controller.composer, trigger = composer.commandTrigger
+        let composer = controller.composer
         if controller.session.clipboardShown { return .init(way: .clipboardHistory) }
         if composer.isLevelTwo { return .init(way: .answer) }
-        guard composer.isComposing, !trigger.isEmpty, composer.draft.hasPrefix(trigger) else { return .init() }
-        let word = composer.oneAt.map { $0.letters ?? $0.text } ?? String(composer.draft.dropFirst(trigger.count))
-        return .init(way: composer.selection == nil ? .magicKey : .selection, draft: word)
+        guard let words = composer.wordsAfterMagicKey else { return .init() }
+        return .init(way: composer.selection == nil ? .magicKey : .selection, draft: words)
     }
 }
 
