@@ -1,16 +1,18 @@
+import AllInOneIMECore
 import Foundation
 import UserNotifications
 
-@MainActor
 enum NotificationClick {
     private static let timeToReopen: TimeInterval = 2
-    private static var last = -TimeInterval.infinity
+    private static let last = Locked(initialState: -TimeInterval.infinity)
 
-    static func note() { last = ProcessInfo.processInfo.systemUptime }
+    static func note() { last.withLock { $0 = ProcessInfo.processInfo.systemUptime } }
 
     static func takesReopen() -> Bool {
-        defer { last = -.infinity }
-        return ProcessInfo.processInfo.systemUptime - last < timeToReopen
+        last.withLock { last in
+            defer { last = -.infinity }
+            return ProcessInfo.processInfo.systemUptime - last < timeToReopen
+        }
     }
 }
 
@@ -22,8 +24,8 @@ extension AgentMonitor {
         let goesBack = info[Self.goesBackKey] as? Bool == true
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
         let version = info[SystemUpdateNotices.versionKey] as? String
+        if id != nil || result != nil { NotificationClick.note() }
         DispatchQueue.main.async {
-            if id != nil || result != nil { MainActor.assumeIsolated { NotificationClick.note() } }
             if let id { MainActor.assumeIsolated { AgentMonitor.shared.follow(id, goesBack: goesBack) } }
             if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
             if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update, version: version) } }
