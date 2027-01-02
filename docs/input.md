@@ -176,10 +176,10 @@ end of the line.
 | `15% of 230`, `30% off 200`, `2300 的 15%`, `399 打八折` | The result |
 | `480 split 3 ways`, `480 三个人分` | What each one pays |
 | `9am to 5pm`, `9:30 到 11:15` | How long that is |
-| `days until Christmas`, `离春节还有`, `离6月1日还有` | The days left |
 | `3200 元，大写：` | The amount in capitals, `叁仟贰佰元整` |
 
 - Tab always adds the answer after what you typed, in every app: `3+5=8`, `5 miles (8 km)`. Nothing you typed is replaced.
+- One space typed after it keeps the answer, and no second space is added. The next key takes it down.
 - No answer rather than a doubtful one: an amount right after another number gives nothing (`12/29 300 USD`), nor does a
   time where only the end says pm and the start could be either (`1:00-3:00pm`; write `1pm-3pm`).
 - **Rates** are by [ExchangeRate-API](https://www.exchangerate-api.com). The table is downloaded when you type an amount

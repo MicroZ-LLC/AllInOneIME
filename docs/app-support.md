@@ -41,8 +41,10 @@ The general exceptions, the same for every feature:
 
 - **Secure input and password fields.** While secure input is on (a password field, the lock screen, a terminal's
   Secure Keyboard Entry), nothing is sent to the AI and nothing of the field is read. Nothing is composed in the app
-  that turned secure input on, in a terminal, or when macOS does not tell which app turned it on. A password field that
-  Accessibility tells is treated the same. A field that the Mac cannot tell is no password field is not read.
+  that turned secure input on, in anything typed into while that app is in front (not when it is a terminal: Spotlight
+  over a terminal's Secure Keyboard Entry still types Chinese), in macOS's own password dialogs, in a terminal, or when
+  macOS does not tell which app turned it on. A password field that Accessibility tells is treated the same. A field
+  that the Mac cannot tell is no password field is not read.
 - **Terminals** (Terminal, iTerm2, Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper, Tabby, Rio, Wave). Typing and
   commands work. Output with several lines is pasted, so the shell takes its line breaks as text (without Accessibility
   it goes in as one line, because a terminal runs every line). The selection, the text around the caret and the window
@@ -136,8 +138,10 @@ not used again. Settings → Privacy → Learned… lists it; Forget lets it try
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
 
-Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. The new
-kinds are not tested on screen yet.
+Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. Tried on
+screen in signed test builds, on 2026-12-29 and 2026-12-30: `300 EUR`, `300 USD to TWD`, `15% of 230`, `9am to 5pm`, and
+`my email is ` in TextEdit. The other new kinds, an answer after a space for the rest, and apps that tell their text late
+are only covered by the unit tests so far.
 
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 
