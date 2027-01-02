@@ -176,6 +176,11 @@ extension SelfTest {
         check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before, "a click or a key after the stop: it is kept too")
         mode.touched = { _ in false }
         mode.discard()
+        record(mode, nil, in: directory)
+        mode.press()
+        mode.clicksElsewhere.clicked()
+        check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before, "a click elsewhere that macOS doesn't count yet: it is kept too")
+        mode.discard()
     }
 
     private static func testKeeping(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {

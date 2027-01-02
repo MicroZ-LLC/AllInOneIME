@@ -9,7 +9,9 @@ final class VoiceModeController: ObservableObject {
     static let closedKey = "voiceModeClosed"
     private static let lastSyllable = 0.2
 
-    @Published private(set) var mode = VoiceMode()
+    @Published private(set) var mode = VoiceMode() {
+        didSet { if mode.phase != .finishing { clicksElsewhere.stop() } }
+    }
     @Published var isPointedAt = false {
         didSet { if isPointedAt, mode.phase == .kept || mode.phase == .unsure { keepPageAwake() } }
     }
@@ -17,6 +19,7 @@ final class VoiceModeController: ObservableObject {
     var clip: (url: URL, speed: Double)?
     var standIn: (@MainActor (_ id: Int, _ hears: @escaping ModelDictation.Text, _ ends: @escaping ModelDictation.Finish) -> AnyObject)?
     var touched: @MainActor (_ within: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
+    let clicksElsewhere = ClickWatch()
     private var stoppedAt: TimeInterval = 0
     private var dictation: AnyObject?
     private static let wakingPatience: TimeInterval = 5
@@ -111,6 +114,7 @@ final class VoiceModeController: ObservableObject {
                 listen(id)
             case let .stop(id):
                 stoppedAt = now
+                clicksElsewhere.start()
                 keepPageAwake()
                 stopAfterLastSyllable(id)
             case let .cancel(id): cancel(id)
@@ -256,7 +260,7 @@ extension VoiceModeController {
         switch result {
         case let .success(text):
             findField { [self] name in
-                let stays = name != nil && !touched(now - stoppedAt)
+                let stays = name != nil && !clicksElsewhere.hasClicked && !touched(now - stoppedAt)
                 perform(mode.finished(text, id: id, field: stays ? name : nil, now: now, nothingHeard: nothingHeard))
             }
         case let .failure(VoiceError.modelMissing(missing)):
