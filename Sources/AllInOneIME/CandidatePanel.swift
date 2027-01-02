@@ -5,7 +5,7 @@ import os
 import QuartzCore
 
 final class CandidatePanel: NSPanel {
-    private(set) static var shared = CandidatePanel()
+    static var shared = CandidatePanel()
 
     static var invisible = false
 
