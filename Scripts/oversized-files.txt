@@ -5,8 +5,7 @@
 634 Sources/AllInOneIME/AssistantPage.swift
 894 Sources/AllInOneIME/AssistantSelfTest.swift
 498 Sources/AllInOneIME/AutocompleteSelfTest.swift
-945 Sources/AllInOneIME/CandidatePanel.swift
-535 Sources/AllInOneIME/CommandEditor.swift
+426 Sources/AllInOneIME/CommandEditor.swift
 939 Sources/AllInOneIME/ElectronSelfTest.swift
 573 Sources/AllInOneIME/ExtensionSourcesSelfTest.swift
 679 Sources/AllInOneIME/ExtensionSourcesSettings.swift

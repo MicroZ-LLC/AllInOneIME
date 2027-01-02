@@ -22,7 +22,7 @@ struct CommandEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var takenOnSave: String?
 
-    @State private var name: String
+    @State var name: String
     @State private var type: CustomCommand.CommandType
     @State private var summary: String
     @State private var prompt: String
@@ -31,7 +31,7 @@ struct CommandEditor: View {
     @State private var latin: Bool
     @State private var timeout: Double
     @State private var url: String
-    @State private var text: String
+    @State var text: String
     @State private var placeholderTarget = PlainTextEditor.Inserter()
     @State private var prefix: String
     @State private var query: Bool
@@ -113,7 +113,7 @@ struct CommandEditor: View {
         return c
     }
 
-    private var problem: String? {
+    var problem: String? {
         if type == .suggestions, SuggestionSourceForm.parse(insert) == nil {
             return tr("插入模板要写成 JSON，比如 {\"default\": \"{arg}\"}", "Write the insert templates as JSON, like {\"default\": \"{arg}\"}")
         }
@@ -358,19 +358,6 @@ struct CommandEditor: View {
         (icon, color) = (example.icon, example.color)
     }
 
-    static let placeholders = ["{input}", "{name?}", "{clipboard}", "{selection}", "{date}", "{time}", "{date:EEEE}", "{cursor}"]
-
-    static func preview(_ text: String, now: Date = Date()) -> String {
-        let template = SnippetTemplate.parse(text)
-        let values = SnippetValues(input: "‹input›", fields: template.fieldLabels.map { "‹\($0)›" }, clipboard: "‹clipboard›",
-                                   selection: "‹selection›", now: now, timeZone: .current, locale: Locale(identifier: UIText.language))
-        let rendered = template.render(values)
-        guard let back = rendered.caretBack else { return rendered.text }
-        let units = Array(rendered.text.utf16)
-        let at = max(units.count - back, 0)
-        return String(decoding: units[..<at], as: UTF16.self) + "▏" + String(decoding: units[at...], as: UTF16.self)
-    }
-
     private func checkProgram() async {
         guard type == .run || type == .terminal || type == .suggestions, let program = CustomCommand.arguments(fromCommandLine: commandLine)?.first, !program.isEmpty else {
             missingProgram = nil
@@ -378,78 +365,6 @@ struct CommandEditor: View {
         }
         let found = await Task.detached { CommandRunner.isInstalled(program, path: ShellEnvironment.current["PATH"]) }.value
         missingProgram = found ? nil : program
-    }
-
-    static func describe(_ problem: CustomCommand.Problem) -> String { UIText.describe(problem) }
-}
-
-struct PlainTextEditor: NSViewRepresentable {
-    @Binding var text: String
-    var inserter: Inserter?
-    var label: String?
-
-    @MainActor final class Inserter {
-        weak var textView: NSTextView?
-
-        func insert(_ piece: String, into text: Binding<String>) {
-            guard let textView, textView.window != nil else {
-                text.wrappedValue += piece
-                return
-            }
-            let range = textView.selectedRange()
-            guard textView.shouldChangeText(in: range, replacementString: piece) else { return }
-            textView.replaceCharacters(in: range, with: piece)
-            textView.didChangeText()
-            textView.setSelectedRange(NSRange(location: range.location + (piece as NSString).length, length: 0))
-        }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
-        scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = true
-        guard let view = scroll.documentView as? NSTextView else { return scroll }
-        Self.plain(view)
-        view.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        view.textContainerInset = NSSize(width: 2, height: 4)
-        view.string = text
-        view.delegate = context.coordinator
-        view.setAccessibilityLabel(label)
-        inserter?.textView = view
-        return scroll
-    }
-
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
-        context.coordinator.text = $text
-        guard let view = scroll.documentView as? NSTextView else { return }
-        if view.string != text, !view.hasMarkedText() { view.string = text }
-        inserter?.textView = view
-    }
-
-    static func plain(_ view: NSTextView) {
-        view.isRichText = false
-        view.importsGraphics = false
-        view.allowsUndo = true
-        view.isAutomaticQuoteSubstitutionEnabled = false
-        view.isAutomaticDashSubstitutionEnabled = false
-        view.isAutomaticTextReplacementEnabled = false
-        view.isAutomaticSpellingCorrectionEnabled = false
-        view.isAutomaticLinkDetectionEnabled = false
-        view.isAutomaticDataDetectionEnabled = false
-        view.smartInsertDeleteEnabled = false
-    }
-
-    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
-        var text: Binding<String>
-
-        init(text: Binding<String>) { self.text = text }
-
-        func textDidChange(_ notification: Notification) {
-            guard let view = notification.object as? NSTextView else { return }
-            text.wrappedValue = view.string
-        }
     }
 }
 
@@ -529,46 +444,5 @@ struct CommandIconPicker: View {
         guard let last = typed.last.map(String.init), IconToken.isEmoji(last) else { return }
         if emoji != last { emoji = last }
         icon = last
-    }
-}
-
-struct CommandColorPicker: View {
-    @Binding var color: String?
-    let type: CustomCommand.CommandType
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button { color = nil } label: {
-                Text(tr("默认", "Default"))
-                    .font(.caption)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .overlay(Capsule().strokeBorder(color == nil ? Color.settingsSwitch : Color.secondary.opacity(0.4), lineWidth: color == nil ? 2 : 1))
-            }
-            .buttonStyle(.plain)
-            .help(tr("默认", "Default"))
-            ForEach(names, id: \.self) { name in
-                Button { color = name } label: { swatch(name) }
-                    .buttonStyle(.plain)
-                    .help(IconToken.Color.named(name).map(UIText.name) ?? name)
-                    .accessibilityLabel(IconToken.Color.named(name).map(UIText.name) ?? name)
-            }
-        }
-    }
-
-    private var names: [String] {
-        guard let color, !IconToken.Color.names.contains(color.lowercased()), IconToken.Color.named(color) != nil else {
-            return IconToken.Color.names
-        }
-        return IconToken.Color.names + [color]
-    }
-
-    private func swatch(_ name: String) -> some View {
-        let chosen = color?.lowercased() == name.lowercased()
-        return Circle()
-            .fill(Color(nsColor: IconToken.Color.named(name).map(NSColor.icon) ?? .clear))
-            .frame(width: 16, height: 16)
-            .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            .padding(2)
-            .overlay(Circle().strokeBorder(chosen ? Color.settingsSwitch : .clear, lineWidth: 2))
     }
 }

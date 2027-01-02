@@ -59,7 +59,9 @@ public enum SourceCompiler {
         guard let panel = sources.first(where: { $0.hasSuffix("/Sources/AllInOneIME/CandidatePanel.swift") }) else { return sources }
         let folder = URL(fileURLWithPath: panel).deletingLastPathComponent()
         let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+Icons.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift", "CandidatePanel+Pills.swift",
-                          "CandidatePanel+SettingsButton.swift", "CandidatePanel+SettingsRing.swift", "CandidatePanel+Ground.swift", "CandidatePanel+Light.swift", "CandidatePanel+Beside.swift"]
+                          "CandidatePanel+SettingsButton.swift", "CandidatePanel+SettingsRing.swift", "CandidatePanel+Ground.swift", "CandidatePanel+Light.swift", "CandidatePanel+Beside.swift",
+                          "CandidatePanel+Showing.swift", "CandidatePanel+Presence.swift", "CandidatePanel+Placement.swift", "CandidateChatLook.swift",
+                          "CandidateView+Look.swift", "CandidateView+Layout.swift", "CandidateView+Measuring.swift", "CandidateView+Motion.swift", "CandidateView+Pointer.swift"]
             .map { folder.appendingPathComponent($0).path }
             .filter { FileManager.default.fileExists(atPath: $0) && !sources.contains($0) }
         return sources + companions

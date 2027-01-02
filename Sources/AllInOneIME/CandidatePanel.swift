@@ -24,9 +24,9 @@ final class CandidatePanel: NSPanel {
         set { view.pointer.take(by: newValue, .none) }
     }
     let view: CandidateView
-    private var pendingHide: DispatchWorkItem?
-    private var hiddenPresentation: (alpha: CGFloat, ignoresMouseEvents: Bool)?
-    private(set) var placed: (side: Side, anchor: NSRect, picksWords: Bool)?
+    var pendingHide: DispatchWorkItem?
+    var hiddenPresentation: (alpha: CGFloat, ignoresMouseEvents: Bool)?
+    var placed: (side: Side, anchor: NSRect, picksWords: Bool)?
 
     var isShowing: Bool { isVisible && pendingHide == nil }
 
@@ -39,10 +39,10 @@ final class CandidatePanel: NSPanel {
     var onPresent: (() -> Void)?
     var onReplace: ((CandidatePanel) -> Void)?
 
-    private var checkingPresence = false
-    private static var presenceIgnoredUntil = Date.distantPast
-    private static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
-    private var screenEvents: ScreenEvents?
+    var checkingPresence = false
+    static var presenceIgnoredUntil = Date.distantPast
+    static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
+    var screenEvents: ScreenEvents?
 
     init(view: CandidateView = CandidateView()) {
         self.view = view
@@ -66,417 +66,14 @@ final class CandidatePanel: NSPanel {
         screenEvents = ScreenEvents({ [weak self] in self?.resurface() }, returned: { Self.displayReturned($0) })
     }
 
-    static func glass(around view: NSView) -> NSView {
-        view.autoresizingMask = [.width, .height]
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView()
-            glass.cornerRadius = CandidateView.Metrics.cornerRadius
-            glass.contentView = view
-            return glass
-        }
-        let effect = NSVisualEffectView()
-        effect.material = .menu
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        let radius = CandidateView.Metrics.cornerRadius
-        let mask = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2 + 1), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        mask.resizingMode = .stretch
-        effect.maskImage = mask
-        effect.addSubview(view)
-        return effect
-    }
-
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func show(_ model: PanelModel, anchor: NSRect) {
-        let appearing = !isShowing
-        if appearing { Self.publishKeys?(true) }
-        pendingHide?.cancel()
-        pendingHide = nil
-        view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        let opensBeside = keepCommandPanel(model, anchor: anchor, appearing: appearing)
-        view.minimumWidth = keptWidth(for: model, appearing: appearing)
-        fill(with: model, at: anchor)
-        view.motionShown(true)
-        let (nextFrame, side) = placement(at: anchor)
-        view.side = side
-        placed = (side, anchor, view.model.picksWords)
-        if frame != nextFrame {
-            setFrame(nextFrame, display: true)
-            invalidateShadow()
-        }
-        if appearing { Self.unhideAppIfHidden() }
-        if !isVisible { orderFrontRegardless() }
-        if let presentation = hiddenPresentation {
-            alphaValue = presentation.alpha
-            ignoresMouseEvents = presentation.ignoresMouseEvents
-            hiddenPresentation = nil
-        }
-        if appearing, restoreLostAlpha() { Self.log.fault("candidate box not on screen: alpha 0; made visible again") }
-        if appearing, alphaValue > 0 { animateAppearance(from: side) }
-        settleCommandPanel(opened: opensBeside)
-        Self.publishKeys?(false)
-        onPresent?()
-        if appearing { checkPresence() }
-    }
-
-    private func animateAppearance(from side: Side) {
-        guard !CandidateView.reducesMotion, let layer = contentView?.layer else { return }
-        let size = layer.bounds.size
-        let top = layer.contentsAreFlipped() ? 0 : size.height
-        let pivot = CGPoint(x: min(view.textInset, size.width), y: side == .below ? top : size.height - top)
-        let d = CGPoint(x: pivot.x - layer.anchorPoint.x * size.width, y: pivot.y - layer.anchorPoint.y * size.height)
-        let grown = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(d.x, d.y, 0), 0.98, 0.98, 1), -d.x, -d.y, 0)
-        let scale = CABasicAnimation(keyPath: "transform")
-        scale.fromValue = NSValue(caTransform3D: grown)
-        scale.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 0
-        fade.toValue = 1
-        let group = CAAnimationGroup()
-        group.animations = [scale, fade]
-        group.duration = 0.12
-        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        layer.add(group, forKey: "appear")
-    }
-
-    func prewarm() {
-        guard !isVisible, hiddenPresentation == nil else { return }
-        view.model = PanelModel(rows: [PanelModel.Row(label: "1", text: "你好 AllInOneIME", kind: .candidate)])
-        setFrame(NSRect(origin: frame.origin, size: view.contentSize), display: false)
-        scheduleHide()
-        orderFrontRegardless()
-        display()
-        view.model = PanelModel()
-    }
-
-    func shows(_ model: PanelModel, anchor: NSRect) -> Bool {
-        guard isShowing, view.model == model else { return false }
-        let (nextFrame, side) = placement(at: anchor)
-        return frame == nextFrame && view.side == side && commandPanelStays(at: anchor)
-    }
-
-    func hide() {
-        guard isShowing else { return }
-        placed = nil
-        dropCommandPanel()
-        view.minimumWidth = 0
-        view.panelHidden()
-        _ = CandidateView.chatLook?.mouse(view, nil)
-        view.motionShown(false)
-        contentView?.layer?.removeAnimation(forKey: "appear")
-        scheduleHide()
-        Self.publishKeys?(false)
-        onPresent?()
-    }
-
-    private func scheduleHide() {
-        hiddenPresentation = (alphaValue, ignoresMouseEvents)
-        alphaValue = 0
-        ignoresMouseEvents = true
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.isShowing else { return }
-            self.orderOut(nil)
-            self.pendingHide = nil
-        }
-        pendingHide = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-    }
-
-    static func unhideAppIfHidden() {
-        if surroundings.appHidden() { surroundings.unhideApp() }
-    }
-
-    @discardableResult
-    private func restoreLostAlpha() -> Bool {
-        guard alphaValue == 0, hiddenPresentation == nil, !Self.invisible else { return false }
-        alphaValue = 1
-        ignoresMouseEvents = false
-        return true
-    }
-
     static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-
-    private func putBack(reorder: Bool) {
-        Self.unhideAppIfHidden()
-        restoreLostAlpha()
-        collectionBehavior = []
-        collectionBehavior = Self.behavior
-        moveOntoScreen()
-        if reorder { orderOut(nil) }
-        orderFrontRegardless()
-    }
-
-    private func moveOntoScreen() {
-        guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !staysOnScreen else { return }
-        Self.log.notice("candidate box on no screen, or beside a command: placed again for its caret")
-        placeBothPanels(at: anchor)
-    }
-
-    private func resurface() {
-        guard isShowing else { return }
-        putBack(reorder: false)
-        checkPresence()
-    }
-
-    func checkPresence() {
-        guard !checkingPresence else { return }
-        checkingPresence = true
-        DispatchQueue.main.async { [weak self] in self?.presence(.first) }
-    }
-
-    private enum PresenceStep { case first, again, reordered, fresh }
-
-    private func presence(_ step: PresenceStep) {
-        guard isShowing, !Self.invisible, Date() >= Self.presenceIgnoredUntil else {
-            if isShowing, !Self.invisible { Self.log.notice("candidate box presence check skipped: given up on it a moment ago") }
-            checkingPresence = false
-            return
-        }
-        let surroundings = Self.surroundings
-        let server = surroundings.windowServer(windowNumber)
-        let absence = Self.absence(appHidden: surroundings.appHidden(), server: server, alpha: alphaValue, frame: frame)
-        if absence == nil, server == .unknown, step == .first {
-            return DispatchQueue.main.asyncAfter(deadline: .now() + Self.recheckDelay) { [weak self] in self?.presence(.again) }
-        }
-        guard let absence else {
-            if step == .reordered || step == .fresh {
-                Self.log.notice("candidate box back on screen (\(step == .fresh ? "a fresh window" : "ordered in again", privacy: .public))")
-            }
-            checkingPresence = false
-            return
-        }
-        switch step {
-        case .first:
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.recheckDelay) { [weak self] in self?.presence(.again) }
-        case .again:
-            Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), on the active Space: \(self.isOnActiveSpace, privacy: .public), on all Spaces: \(self.collectionBehavior.contains(.canJoinAllSpaces), privacy: .public); ordered in again")
-            putBack(reorder: true)
-            DispatchQueue.main.async { [weak self] in self?.presence(.reordered) }
-        case .reordered:
-            checkingPresence = false
-            guard self === Self.shared else {
-                return Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again")
-            }
-            Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again; a fresh window")
-            let fresh = replace()
-            fresh.checkingPresence = true
-            DispatchQueue.main.async { [weak fresh] in fresh?.presence(.fresh) }
-        case .fresh:
-            checkingPresence = false
-            Self.presenceIgnoredUntil = Date().addingTimeInterval(600)
-            Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), even in a fresh window")
-        }
-    }
-
-    static func displayReturned(_ event: Notification.Name) {
-        guard presenceIgnoredUntil > Date() else { return }
-        presenceIgnoredUntil = .distantPast
-        log.notice("candidate box: \(event.rawValue, privacy: .public), its presence checked again")
-    }
-
-    @discardableResult
-    func replace() -> CandidatePanel {
-        let fresh = CandidatePanel(view: view)
-        fresh.appearance = appearance
-        (fresh.alphaValue, fresh.ignoresMouseEvents) = (alphaValue, ignoresMouseEvents)
-        (fresh.hiddenPresentation, fresh.placed) = (hiddenPresentation, placed)
-        (fresh.onPresent, fresh.onReplace) = (onPresent, onReplace)
-        fresh.setFrame(frame, display: true)
-        if isVisible { fresh.orderFrontRegardless() }
-        pendingHide?.cancel()
-        pendingHide = nil
-        (onPresent, onReplace, screenEvents) = (nil, nil, nil)
-        orderOut(nil)
-        if Self.shared === self { Self.shared = fresh }
-        fresh.onReplace?(fresh)
-        fresh.onPresent?()
-        return fresh
-    }
-
-    static func absence(appHidden: Bool, server: WindowServerView, alpha: CGFloat, frame: NSRect,
-                        screens: [NSRect] = NSScreen.screens.map(\.frame)) -> Absence? {
-        if appHidden { return .hiddenApp }
-        if alpha == 0 { return .transparent }
-        switch server {
-        case .missing: return .windowServerOff
-        case .unknown: return nil
-        case let .window(onScreen, serverAlpha, serverFrame):
-            if !onScreen { return .windowServerOff }
-            if serverAlpha < 0.01 { return .transparent }
-            if !screens.isEmpty, !screens.contains(where: { $0.intersects(serverFrame) }) { return .frame }
-            return serverFrame.intersects(frame) ? nil : .frame
-        }
-    }
-
-    enum Absence: String {
-        case hiddenApp = "hidden app"
-        case windowServerOff = "window server off"
-        case transparent = "alpha 0"
-        case frame = "frame"
-    }
-
-    enum WindowServerView: Equatable {
-        case missing
-        case unknown
-        case window(onScreen: Bool, alpha: CGFloat, frame: NSRect)
-    }
-
-    struct Surroundings {
-        var appHidden: () -> Bool = { NSApp.isHidden }
-        var unhideApp: () -> Void = { NSApp.unhideWithoutActivation() }
-        var windowServer: (Int) -> WindowServerView = { CandidatePanel.windowServerView(of: $0) }
-    }
-
-    static func windowServerView(of number: Int) -> WindowServerView {
-        guard number > 0 else { return .missing }
-        var ids: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(number))]
-        guard let list = CFArrayCreate(nil, &ids, 1, nil),
-              let windows = CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]] else { return .unknown }
-        guard let window = windows.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }) else {
-            return .missing
-        }
-        guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), !rect.isEmpty else { return .unknown }
-        let onScreen = (window[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
-        let alpha = (window[kCGWindowAlpha as String] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1
-        let top = NSScreen.screens.first?.frame.maxY ?? rect.maxY
-        return .window(onScreen: onScreen, alpha: alpha, frame: NSRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height))
-    }
-
-    static func placement(for size: NSSize, anchor rawAnchor: NSRect, textInset: CGFloat = CandidateView.Metrics.textInsetX,
-                          keeping kept: Side? = nil) -> (origin: NSPoint, side: Side) {
-        let anchor = usable(rawAnchor)
-        let screen = screen(for: anchor)
-        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let gap: CGFloat = 4
-        let below = anchor.minY - gap - size.height, above = anchor.maxY + gap
-        let roomBelow = below >= visible.minY, roomAbove = above + size.height <= visible.maxY
-        let side: Side = kept == .above && roomAbove ? .above
-            : roomBelow ? .below
-            : roomAbove ? .above
-            : anchor.minY - visible.minY >= visible.maxY - anchor.maxY ? .below : .above
-        let x = min(max(anchor.minX - textInset, visible.minX), visible.maxX - size.width)
-        let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
-        return (NSPoint(x: x, y: y), side)
-    }
 }
 
 final class CandidateView: NSView {
-    struct Icon: Equatable {
-        var symbol: String
-        var color: NSColor
-        var emoji: String? = nil
-        var image: String? = nil
-        var item: String? = nil, tone: IconToken.Color? = nil
-    }
-
-    typealias Chip = PanelModel.Chip
-    typealias ChipPart = PanelModel.ChipPart
-
-    enum Metrics {
-        static let padding: CGFloat = 6
-        static let rowInsetX: CGFloat = 8
-        static let rowInsetY: CGFloat = 5
-        static let labelGap: CGFloat = 10
-        static let maxTextWidth: CGFloat = 520
-        static let minWidth: CGFloat = 280
-        static let cornerRadius: CGFloat = 18
-        static let rowRadius: CGFloat = 12
-        static let footerGap: CGFloat = 7
-        static let screenMargin: CGFloat = 8
-        static let keycapSize: CGFloat = 20
-        static let keycapRadius: CGFloat = 6
-        static let labelWidth: CGFloat = keycapSize
-        static let iconSize: CGFloat = 20
-        static let iconGap: CGFloat = 8
-        static let textInsetX: CGFloat = padding + rowInsetX + labelWidth + labelGap
-        static let cellLabelGap: CGFloat = 6
-        static let cellSpacing: CGFloat = 4
-        static let cellLineSpacing: CGFloat = 2
-        static let ruleClearance: CGFloat = 5
-        static let descriptionGap: CGFloat = 6
-        static let maxRowWidth: CGFloat = 600
-        static let maxCellTextWidth: CGFloat = 280
-        static let chipInsetX: CGFloat = 8
-        static let chipInsetY: CGFloat = 3
-        static let chipGap: CGFloat = 4
-        static let trailingGap: CGFloat = 14
-        static let tagInsetX: CGFloat = 7
-        static let tagHeight: CGFloat = 19
-        static let smallKeycapHeight: CGFloat = 17
-        static let hintGap: CGFloat = 14
-        static let headerRowGap: CGFloat = 5
-        static let handoffInsetX: CGFloat = 4
-        static let handoffInsetY: CGFloat = 3
-        static let handoffGap: CGFloat = 6
-        static let handoffTitleGap: CGFloat = 2
-        static let pillHeight: CGFloat = 24
-        static let pillInsetX: CGFloat = 8
-        static let pillGap: CGFloat = 6
-        static let stripGap: CGFloat = 3
-        static let skeletonBars: [CGFloat] = [0.82, 0.64, 0.74]
-        static let skeletonBarHeight: CGFloat = 10
-    }
-
-    enum Fonts {
-        static let candidate = NSFont.systemFont(ofSize: 16)
-        static let english = NSFont.systemFont(ofSize: 15)
-        static let chinese = NSFont.systemFont(ofSize: 14)
-        static let selectedCandidate = NSFont.systemFont(ofSize: 16, weight: .medium)
-        static let selectedEnglish = NSFont.systemFont(ofSize: 15, weight: .medium)
-        static let selectedChinese = NSFont.systemFont(ofSize: 14, weight: .medium)
-        static let comment = NSFont.systemFont(ofSize: 12)
-        static let secondLine = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-        static let label = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        static let status = NSFont.systemFont(ofSize: 13)
-        static let footer = NSFont.systemFont(ofSize: 12)
-        static let detail = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        static let key = NSFont.systemFont(ofSize: 11, weight: .medium)
-        static let chip = NSFont.systemFont(ofSize: 13, weight: .medium)
-        static let tag = NSFont.systemFont(ofSize: 12, weight: .medium)
-        static let action = NSFont.systemFont(ofSize: 12, weight: .medium)
-        static let value = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .semibold)
-        static let lead = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-        static let pill = NSFont.systemFont(ofSize: 14)
-        static let pillLabel = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        static let handoff = NSFont.systemFont(ofSize: 13)
-
-        static func text(for kind: PanelModel.Row.Kind, selected: Bool = false) -> NSFont {
-            switch kind {
-            case .candidate: return selected ? selectedCandidate : candidate
-            case .original: return selected ? selectedChinese : chinese
-            case .translation: return selected ? selectedEnglish : english
-            }
-        }
-    }
-
-    static let background = NSColor(name: "AllInOneIMEPanelBackground") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 17 / 255, green: 19 / 255, blue: 27 / 255, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)
-    }
-
-    static var increasesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
-
-    struct RowLayout {
-        var frame: NSRect
-        var textFrame: NSRect
-        var labelFrame: NSRect
-        var iconFrame: NSRect?
-        var cut: CGFloat?
-        var lineMidY: CGFloat
-        var header = false
-        var drawn: PanelModel.Row?
-        var parts: RowParts?
-    }
-
-    private lazy var accessibility = PanelAccessibility(view: self)
+    lazy var accessibility = PanelAccessibility(view: self)
     var announceAccessibility: (String) -> Void = { PanelAccessibility.announce($0) }
 
     var drawsBackground = true
@@ -517,7 +114,7 @@ final class CandidateView: NSView {
     var scrolled: CGFloat?
 
     let pointer = PanelPointer<ChipPart>()
-    private(set) var hovered: Int? {
+    var hovered: Int? {
         didSet {
             guard hovered != oldValue else { return }
             needsDisplay = true
@@ -525,10 +122,10 @@ final class CandidateView: NSView {
         }
     }
     var onHover: ((Int?) -> Void)?
-    private(set) var hoveredChip: ChipPart? {
+    var hoveredChip: ChipPart? {
         didSet { if hoveredChip != oldValue { needsDisplay = true } }
     }
-    private(set) var hoveredHandoff: Int? { didSet { if hoveredHandoff != oldValue { needsDisplay = true } } }
+    var hoveredHandoff: Int? { didSet { if hoveredHandoff != oldValue { needsDisplay = true } } }
     var hoveredSettings = false { didSet { if hoveredSettings != oldValue { settingsHoverChanged() } } }
     var settingsToolTip: (tag: NSView.ToolTipTag, frame: NSRect)?
     private(set) var chipFrames: (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect)?
@@ -549,12 +146,12 @@ final class CandidateView: NSView {
         var keycapFrame: NSRect
         var targetFrame: NSRect
     }
-    private(set) var handoffTitleFrame: NSRect?
-    private(set) var handoffTargets: [HandoffTarget] = []
+    var handoffTitleFrame: NSRect?
+    var handoffTargets: [HandoffTarget] = []
     var inputFrame: NSRect?
     var topRuleY: CGFloat?
     var skeletons: [(frame: NSRect, keycap: NSRect?, bar: NSRect)] = []
-    private var shimmer: ShimmerView?
+    var shimmer: ShimmerView?
     var footerY: CGFloat = 0
     var rowMotion = MagnifyFocus()
     var pillMotion = MagnifyFocus()
@@ -585,10 +182,6 @@ final class CandidateView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     var isDark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
-
-    func isHeader(_ index: Int) -> Bool {
-        index == 0 && !model.horizontal && !model.transcript && model.rows.first.map { $0.kind == .original && $0.label == "0" } == true
-    }
 
     private func relayout() {
         let p = Metrics.padding
@@ -712,120 +305,13 @@ final class CandidateView: NSView {
         return (sourceFrame, arrowFrame, targetFrame, sourceFrame.union(targetFrame))
     }
 
-    private func layoutHandoff(_ handoff: PanelModel.Handoff, top: CGFloat) -> (bottom: CGFloat, width: CGFloat) {
-        let left = Metrics.padding + Metrics.rowInsetX
-        let title = Self.measure(handoffTitle(handoff), minHeight: 0)
-        handoffTitleFrame = NSRect(x: left, y: top + Metrics.rowInsetY, width: Metrics.maxTextWidth, height: title.height)
-        var width = title.width
-        var y = top + Metrics.rowInsetY + title.height + (handoff.choices.isEmpty ? 0 : Metrics.handoffTitleGap)
-        let font = Fonts.handoff
-        let lineHeight = max(Metrics.smallKeycapHeight, ceil(font.ascender - font.descender + font.leading)) + 2 * Metrics.handoffInsetY
-        let perLine = handoff.choices.count <= 4 ? 4 : 3
-        var x = left - Metrics.handoffInsetX
-        for (index, choice) in handoff.choices.enumerated() {
-            if index > 0, index % perLine == 0 {
-                x = left - Metrics.handoffInsetX
-                y += lineHeight
-            } else if index > 0 {
-                x += Metrics.handoffGap
-            }
-            let key = choice.shortcut.isEmpty ? -5 : Self.smallKeycapWidth(choice.shortcut)
-            let target = NSRect(x: x, y: y, width: Metrics.handoffInsetX * 2 + key + 5 + ceil(Self.width(choice.name, font)), height: lineHeight)
-            let keycap = NSRect(x: target.minX + Metrics.handoffInsetX, y: (target.midY - Metrics.smallKeycapHeight / 2).rounded(),
-                                width: key, height: Metrics.smallKeycapHeight)
-            handoffTargets.append(HandoffTarget(shortcut: choice.shortcut, name: choice.name, keycapFrame: keycap, targetFrame: target))
-            x = target.maxX
-            width = max(width, target.maxX - Metrics.handoffInsetX - left)
-        }
-        if !handoff.choices.isEmpty { y += lineHeight - Metrics.handoffInsetY }
-        return (y + Metrics.rowInsetY, width)
-    }
-
     var overflow: CGFloat = 0
-
-    static func measure(_ text: NSAttributedString, minHeight: CGFloat) -> NSSize {
-        let rect = text.boundingRect(
-            with: NSSize(width: Metrics.maxTextWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading])
-        return NSSize(width: ceil(rect.width), height: max(ceil(rect.height), minHeight))
-    }
-
-    static func width(_ text: String, _ font: NSFont) -> CGFloat {
-        let key = MeasuredText(text: text, font: ObjectIdentifier(font))
-        if let width = measured[key] { return width }
-        if measured.count > 400 { measured.removeAll(keepingCapacity: true) }
-        let width = (text as NSString).size(withAttributes: [.font: font]).width
-        measured[key] = width
-        return width
-    }
-
-    private struct MeasuredText: Hashable {
-        var text: String
-        var font: ObjectIdentifier
-    }
-    private static var measured: [MeasuredText: CGFloat] = [:]
-
-    static func pillWidth(label: String, text: String) -> CGFloat {
-        let key = MeasuredText(text: label + "\u{1}" + text, font: ObjectIdentifier(Fonts.pill))
-        if let width = measured[key] { return width }
-        let width = pillText(label: label, text: text, labelColor: .labelColor).size().width
-        measured[key] = width
-        return width
-    }
-
-    static func keycapWidth(_ label: String) -> CGFloat {
-        let text = ceil(width(label, Fonts.label))
-        return isKey(label) ? max(Metrics.keycapSize, text + 10) : max(Metrics.keycapSize, text)
-    }
 
     static func smallKeycapWidth(_ key: String) -> CGFloat {
         max(Metrics.smallKeycapHeight, ceil(ChordInlineText.attributed(key, font: Fonts.key, color: .black).size().width) + 10)
     }
 
-    static func hintWidth(_ hint: PanelModel.Hint) -> CGFloat {
-        (hint.key.isEmpty ? 0 : smallKeycapWidth(hint.key) + (hint.text.isEmpty ? 0 : 5)) + ceil(width(hint.text, Fonts.footer))
-    }
-
-    func trailingWidth(_ row: PanelModel.Row, header: Bool) -> CGFloat {
-        if header {
-            return row.action.map { Self.smallKeycapWidth(row.label) + 5 + ceil(Self.width($0, Fonts.comment)) } ?? 0
-        }
-        if let tag = row.tag { return ceil(Self.width(tag.text, Fonts.tag)) + 2 * Metrics.tagInsetX }
-        if let action = row.action { return ceil(Self.width(action, Fonts.action)) + 5 + Self.smallKeycapWidth("⏎") }
-        return 0
-    }
-
-    func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
-        let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.chip, .foregroundColor: NSColor.labelColor]
-        return (NSAttributedString(string: chip.source, attributes: attributes),
-                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: Self.quietNow]),
-                NSAttributedString(string: chip.target, attributes: attributes))
-    }
-
-
-    func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
-        NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
-    }
-
-    func headerString() -> NSAttributedString? {
-        if let chat = model.chat, let chatLook { return chatLook.header(self, chat) }
-        return model.headerText.map {
-            NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
-        }
-    }
-
     var footerParts: (note: String?, hints: [PanelModel.Hint], plain: String?) = (nil, [], nil)
-
-    func footerWidth() -> CGFloat {
-        let (note, hints) = model.footerHints
-        footerParts = hints.isEmpty && note == nil ? (nil, [], model.footer.isEmpty ? nil : model.footer) : (note, hints, nil)
-        let parts = footerParts
-        var width = parts.plain.map { ceil(Self.width($0, Fonts.footer)) } ?? 0
-        width += parts.note.map { ceil(Self.width($0, Fonts.footer)) + Metrics.hintGap } ?? 0
-        width += parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap
-        width += (model.detailHint.map(Self.hintWidth) ?? model.detail.map { ceil(Self.width($0, Fonts.detail)) }).map { $0 + 16 } ?? 0
-        return width + settingsReserve
-    }
 
     lazy var palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
     var ink: NSColor { palette.selectedInk }
@@ -885,32 +371,6 @@ final class CandidateView: NSView {
         Self.drawEdge(in: bounds, dark: dark)
     }
 
-    static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-
-    private func updateMotion() {
-        updateShimmer()
-        placeLights()
-        placeVoiceBars(status: statusFrame)
-        updateSettingsToolTip()
-    }
-
-    private func updateShimmer() {
-        let bars = skeletons.map(\.bar).filter { $0.width > 0 && rowsClip?.contains($0) ?? true }
-        guard !bars.isEmpty, !Self.reducesMotion else {
-            shimmer?.removeFromSuperview()
-            shimmer = nil
-            return
-        }
-        let area = bars.reduce(bars[0]) { $0.union($1) }
-        let view = shimmer ?? ShimmerView()
-        if shimmer == nil {
-            addSubview(view)
-            shimmer = view
-        }
-        view.frame = area
-        view.update(bars: bars.map { $0.offsetBy(dx: -area.minX, dy: -area.minY) }, dark: isDark)
-    }
-
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         placeLights()
@@ -930,30 +390,11 @@ final class CandidateView: NSView {
         pointer.scrolled(rows)
     }
 
-    func rowFrame(_ index: Int) -> NSRect? {
-        rowLayouts.indices.contains(index) ? rowLayouts[index].frame : nil
-    }
-
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self))
-    }
-
-    func chipPart(at point: NSPoint) -> ChipPart? {
-        guard let frames = chipFrames else { return nil }
-        return frames.source.contains(point) ? .source : frames.target.contains(point) ? .target : nil
-    }
-
-    func handoffTarget(at point: NSPoint) -> Int? {
-        handoffTargets.firstIndex { $0.targetFrame.contains(point) }
-    }
-
-    private func hover(_ event: NSEvent) {
-        guard keptFooter == nil else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (row(at: point), chipPart(at: point), handoffTarget(at: point), isOnSettings(point))
     }
 
     override func mouseMoved(with event: NSEvent) { hover(event) }
@@ -982,71 +423,8 @@ final class CandidateView: NSView {
 }
 
 extension CandidateView {
-    func panelHidden() { accessibility.cancel() }
-
     func scrollRows(by points: CGFloat) {
         scrolled = min(max((scrolled ?? rowsShift) + points, 0), overflow)
         relayout()
     }
-
-    override func isAccessibilityElement() -> Bool { true }
-    override func accessibilityRole() -> NSAccessibility.Role? { .list }
-    override func accessibilityLabel() -> String? { PanelAccessibility.listLabel }
-    override func accessibilityChildren() -> [Any]? {
-        let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
-        return accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) },
-                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer, settings: settingsButton)
-    }
-
-    private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
-        if let chatLook { return chatLook.fit(self, height: height, rowsTop: rowsTop, rowsBottom: rowsBottom, width: width) }
-        let previous = rowsShift
-        rowsShift = 0
-        rowsClip = nil
-        overflow = 0
-        guard !model.horizontal, let maxHeight, height > maxHeight, rowsBottom > rowsTop else { return }
-        overflow = min(height - maxHeight, rowsBottom - rowsTop - 40)
-        guard overflow > 0 else { overflow = 0; return }
-        let room = rowsBottom - rowsTop - overflow
-        let highlighted = model.highlighted.flatMap { rowLayouts.indices.contains($0) ? rowLayouts[$0].frame : nil }
-        var shift = overflow
-        if !model.transcript {
-            shift = CandidateLayout.scrollOffset(from: previous, showing: highlighted, top: rowsTop, visible: room, overflow: overflow)
-        } else if let highlighted, model.highlighted != rowLayouts.count - 1 {
-            shift = min(shift, max(highlighted.minY - rowsTop, 0))
-        }
-        if let scrolled { shift = min(max(scrolled, 0), overflow) }
-        rowsShift = shift
-        rowsClip = NSRect(x: 0, y: rowsTop, width: width, height: room)
-        for i in rowLayouts.indices {
-            rowLayouts[i].frame.origin.y -= shift
-            rowLayouts[i].textFrame.origin.y -= shift
-            rowLayouts[i].labelFrame.origin.y -= shift
-            rowLayouts[i].iconFrame?.origin.y -= shift
-            rowLayouts[i].lineMidY -= shift
-        }
-        skeletons = skeletons.map { ($0.frame.offsetBy(dx: 0, dy: -shift), $0.keycap?.offsetBy(dx: 0, dy: -shift), $0.bar.offsetBy(dx: 0, dy: -shift)) }
-        statusFrame?.origin.y -= overflow
-        footerY -= overflow
-    }
-}
-
-extension CandidateView {
-    static var chatLook: CandidateChatLook?
-    var chatLook: CandidateChatLook? { model.chat == nil ? nil : Self.chatLook }
-}
-
-@MainActor
-protocol CandidateChatLook {
-    var labelColumn: CGFloat { get }
-    func header(_ view: CandidateView, _ chat: PanelModel.Chat) -> NSAttributedString
-    func layoutRow(_ view: CandidateView, _ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: CandidateView.RowLayout, width: CGFloat)
-    func layoutInput(_ view: CandidateView, top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)?
-    func fit(_ view: CandidateView, height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat)
-    func drawRow(_ view: CandidateView, _ row: PanelModel.Row, index: Int, layout: CandidateView.RowLayout, dark: Bool)
-    func drawField(_ view: CandidateView, dark: Bool)
-    func beginFade(_ view: CandidateView) -> Bool
-    func endFade(_ view: CandidateView, _ begun: Bool)
-    func drawMarks(_ view: CandidateView, dark: Bool)
-    func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool
 }
