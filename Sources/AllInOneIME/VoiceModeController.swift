@@ -89,6 +89,7 @@ final class VoiceModeController: ObservableObject {
         guard !isPlacing else { return }
         let id = mode.id
         isPlacing = true
+        keepPageAwake()
         findField { [self] name in
             guard isPlacing, mode.id == id else { return }
             isPlacing = false
@@ -100,7 +101,9 @@ final class VoiceModeController: ObservableObject {
     private func perform(_ actions: [VoiceMode.Action]) {
         for action in actions {
             switch action {
-            case let .start(id): listen(id)
+            case let .start(id):
+                keepPageAwake()
+                listen(id)
             case let .stop(id):
                 stoppedAt = now
                 keepPageAwake()
@@ -119,7 +122,12 @@ final class VoiceModeController: ObservableObject {
 
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
-        Task { await SelectedText.keepPageAwake(app) { self.mode.phase == .finishing || self.isPlacing } }
+        let keep = PageReaders.shared.keepAwake
+        Task { await keep(app) { self.isPlacing || self.mode.phase == .finishing || self.mode.phase == .listening && self.isIn(app) } }
+    }
+
+    private func isIn(_ app: String?) -> Bool {
+        AllInOneIMEInputController.activeController != nil && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app
     }
 
     private func runClock() {
@@ -160,10 +168,10 @@ extension VoiceModeController {
     private func askWhereTextGoes(_ field: Field, _ told: @escaping @MainActor (PageField) -> Void) {
         let harness = field.controller.passwordField?()
         guard harness != true else { return told(.password) }
-        let (readers, app) = (AllInOneIMEInputController.focusedFieldReaders, field.client.bundleIdentifier())
+        let (isSecure, page, app) = (AllInOneIMEInputController.focusedFieldReaders.isSecure, PageReaders.shared.field, field.client.bundleIdentifier())
         DispatchQueue.global(qos: .userInitiated).async {
-            let isPassword = harness ?? (readers.isSecure(app) == true)
-            let place = readers.pageField(app) ?? (isPassword ? .password : .text)
+            let isPassword = harness ?? (isSecure(app) == true)
+            let place = page(app) ?? (isPassword ? .password : .text)
             DispatchQueue.main.async { MainActor.assumeIsolated { told(place) } }
         }
     }

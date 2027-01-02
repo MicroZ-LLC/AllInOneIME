@@ -24,7 +24,7 @@ extension VoiceModeController {
         }
 
         private func pageHolds() async -> Bool? {
-            let (holds, text, app) = (AllInOneIMEInputController.focusedFieldReaders.pageHolds, text, client.bundleIdentifier())
+            let (holds, text, app) = (PageReaders.shared.holds, text, client.bundleIdentifier())
             return await withCheckedContinuation { told in
                 DispatchQueue.global(qos: .userInitiated).async { told.resume(returning: holds(text, app)) }
             }
