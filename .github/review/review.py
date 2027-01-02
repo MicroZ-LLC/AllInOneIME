@@ -6,8 +6,9 @@
 # the PR's head: failure only for a high-confidence correctness or privacy finding
 # of high or medium severity, success otherwise, error when no reviewer could run. The reviewer is Codex CLI (its
 # ChatGPT sign-in on the runner, no API key), else Claude Code (the Max plan's sign-in); it runs read-only, with no
-# GitHub token, and reads the checkout only: a search of the home folder brings up macOS's prompts for network volumes
-# and iCloud Drive on the runner's screen, and passes private files. Never for a PR from a fork.
+# GitHub token, and reads the checkout only, where other_repository() puts the other repository's source: a search of
+# the home folder brings up macOS's prompts for network volumes and iCloud Drive on the runner's screen, and passes
+# private files. Never for a PR from a fork.
 #
 #   python3 .github/review/review.py PR                  review PR (GITHUB_REPOSITORY, GH_TOKEN set)
 #   python3 .github/review/review.py --dry-run BASE HEAD  review `git diff BASE...HEAD` here, print, post nothing
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +30,13 @@ MARKER = "<!-- allinoneime-review -->"
 MAX_DIFF = 150_000  # characters of diff given inline; the reviewer reads the rest in a file in .git
 MAX_LOG = 20_000
 MINUTES = 25
+GITHUB = "https://github.com"
+APP, CORE = "MicroZ-LLC/AllInOneIME", "MicroZ-LLC/AllInOneIME-Core"
+# The other repository's part that a review may need, in this folder of the checkout: the sandbox stays the checkout.
+OTHER = "other-repository"
+OTHER_FILES = ("/Sources/", "/Package.swift", "/README.md", "/docs/privacy.md")
+OTHER_SECONDS = 180
+PIN = re.compile(r'^let coreRevision = "([0-9a-f]{40})"$', re.MULTILINE)
 CATEGORIES = ["correctness", "privacy", "main-thread", "rules", "tests", "other"]
 LEVELS = ["high", "medium", "low"]
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["summary", "findings"], "properties": {
@@ -84,7 +93,58 @@ def fixed_prompt(base: str) -> str:
     return fixed
 
 
-def prompt_for(base: str, head: str, title: str, description: str, repo: str) -> str:
+def other_version(repo: str, base_ref: str, head: str) -> tuple[str, str, str] | None:
+    """(repository, what to fetch, how to say it): the core that an app PR pins, the app's branch that a core PR is for."""
+    if repo == APP:
+        pin = PIN.search(sh("git", "show", f"{head}:Package.swift", check=False))
+        return (CORE, pin[1], "the commit that this pull request's `Package.swift` pins") if pin else None
+    if repo == CORE:
+        return APP, f"refs/heads/{base_ref}", f"the tip of its `{base_ref}`"
+    return None
+
+
+def other_repository(repo: str, base_ref: str, head: str) -> str:
+    """Puts the other repository's source in the checkout, which is at the PR's head, and says where it is. Without it
+    the review goes on, and the reviewer is told. Fetched without a token: both repositories are public."""
+    missing = "Its source isn't here."
+    folder = ROOT / OTHER
+    try:
+        version = other_version(repo, base_ref, head)
+    except UnicodeDecodeError:  # Package.swift isn't text
+        version = None
+    if version is None:
+        return missing
+    name, ref, described = version
+    if os.path.lexists(folder):  # each run starts from a clean checkout, so this is the PR's own: it stays what it is
+        print(f"{OTHER} is in the pull request: {name} isn't put there", file=sys.stderr)
+        return missing
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")} | {
+        "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+
+    def git(*args: str) -> str:
+        # Links become plain files: one can't lead the reviewer out of the checkout.
+        return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-C", str(folder),
+                               *args], text=True, capture_output=True, env=env, timeout=OTHER_SECONDS, check=True).stdout
+
+    try:
+        folder.mkdir()
+        git("init", "-q")
+        git("remote", "add", "origin", f"{GITHUB}/{name}")
+        git("sparse-checkout", "set", "--no-cone", *OTHER_FILES)
+        git("fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", "origin", ref)
+        commit = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
+        git("checkout", "-q", "--detach", commit)
+        shutil.rmtree(folder / ".git")
+    except (OSError, subprocess.SubprocessError) as error:
+        detail = str(getattr(error, "stderr", "") or "").strip()[-500:]
+        print(f"{name} could not be fetched for the review: {error} {detail}", file=sys.stderr)
+        shutil.rmtree(folder, ignore_errors=True)
+        return missing
+    return f"The source of {name} at {commit}, {described}, is in the folder `{OTHER}/`."
+
+
+def prompt_for(base: str, head: str, title: str, description: str, repo: str,
+               other: str = "Its source isn't here.") -> str:
     fixed = fixed_prompt(base)
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
@@ -97,7 +157,8 @@ def prompt_for(base: str, head: str, title: str, description: str, repo: str) ->
     if len(log) > MAX_LOG:
         log = log[:MAX_LOG] + "\n[... cut]"
     # The repository by name: the reviewer runs without the workflow's environment (clean_env), GITHUB_REPOSITORY too.
-    return (f"{fixed}\n\n## The pull request\n\nRepository: {repo}\n\n### Title\n\n{title}\n\n### Description\n\n{description or '(none)'}"
+    return (f"{fixed}\n\n## The other repository\n\n{other}"
+            f"\n\n## The pull request\n\nRepository: {repo}\n\n### Title\n\n{title}\n\n### Description\n\n{description or '(none)'}"
             f"\n\n### Commits, newest first\n\n```\n{log}\n```"
             f"\n\n### Files\n\n```\n{files}```\n\n### Diff (`git diff {base}...{head}`)\n\n```diff\n{diff}```\n")
 
@@ -238,8 +299,9 @@ def main(argv: list[str]) -> int:
 
     status("pending", "Reviewing the change")
     try:
-        prompt = prompt_for(base, head, pr["title"], pr.get("body") or "", repo)
         sh("git", "checkout", "-q", "--detach", head)  # the reviewer reads the files as the PR has them
+        other = other_repository(repo, pr["base"]["ref"], head)
+        prompt = prompt_for(base, head, pr["title"], pr.get("body") or "", repo, other)
         who, answer = review(prompt)
     except Exception as error:
         print(error, file=sys.stderr)
