@@ -46,6 +46,8 @@ struct AgentMailReturnTests {
 
 enum AgentMailHarness {
     static let swift = #"""
+
+
     final class FakeMails: @unchecked Sendable {
         struct Mail { var text: String, caret: Range<Int> }
         private let lock = NSLock()
