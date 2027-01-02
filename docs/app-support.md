@@ -244,7 +244,7 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
   you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box or Outlook email
   by itself or still waits for it. When the input method could tell the Slack chat you asked in, it shows only there. In Outlook it
-  shows only in the email you asked in, while that is still open; otherwise `@tasks` has the result (`⌘C` copies it). Elsewhere, as
+  shows only in the email you asked in, while that is still open and the input method hasn't restarted; otherwise `@tasks` has the result (`⌘C` copies it). Elsewhere, as
   when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
   goes in before you press a key.
   `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
