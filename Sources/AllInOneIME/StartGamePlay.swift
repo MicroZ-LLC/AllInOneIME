@@ -62,6 +62,7 @@ enum StartGameStage {
 
     static func keyComes(to controller: AllInOneIMEInputController) {
         guard let playing else { return }
+        controller.session.practiceFieldIsNoPasswordField()
         playing.gameKeys.before = seen(controller)
     }
 
@@ -97,12 +98,27 @@ enum StartGameHand {
 
     static func strokes(_ key: StartGame.Key, prefix: String, chord: KeyShortcut?) -> [StartModel.Stroke] {
         switch key {
-        case .magicKey: StartModel.strokes(for: prefix, cancelFirst: false, chord: chord)
-        case let .text(text): StartModel.strokes(for: text, cancelFirst: false)
+        case .magicKey: StartModel.strokes(for: prefix, cancelFirst: false, chord: chord).map(asKey)
+        case let .text(text): StartModel.strokes(for: text, cancelFirst: false).map(asKey)
         case .history: [.init(keyCode: 0x09, shift: false, characters: "", held: .control)]
         case .selectAll: [.init(keyCode: 0x00, shift: false, characters: "", held: .command)]
         case .down: [.init(keyCode: VirtualKey.down, shift: false, characters: "")]
         case .enter: [.init(keyCode: VirtualKey.returnKey, shift: false, characters: "")]
         }
+    }
+
+    private static func asKey(_ stroke: StartModel.Stroke) -> StartModel.Stroke {
+        guard !stroke.characters.isEmpty, let layout = KeyboardLayout.current() else { return stroke }
+        for shift in [false, true] {
+            for code in [stroke.keyCode] + Array(0..<VirtualKey.space + 2) where types(stroke.characters, code, shift, on: layout) {
+                return .init(keyCode: code, shift: shift, characters: "")
+            }
+        }
+        return stroke
+    }
+
+    static func types(_ characters: String, _ code: UInt16, _ shift: Bool, on layout: KeyboardLayout) -> Bool {
+        var state: UInt32 = 0
+        return layout.translate(code, shift ? .shift : [], state: &state, deadKeys: true) == characters
     }
 }

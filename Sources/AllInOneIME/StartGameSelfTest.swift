@@ -6,9 +6,8 @@ extension SelfTest {
     static var startGameOnly: Bool { CommandLine.arguments.contains("--start-game-only") }
 
     static func startGame(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, userConfig: Data?) -> Int32 {
-        let front = StartGameStage.isFront, history = controller.services.clipboardHistory, password = controller.passwordField
-        defer { (StartGameStage.isFront, controller.services.clipboardHistory, controller.passwordField) = (front, history, password) }
-        controller.passwordField = { false }
+        let front = StartGameStage.isFront, history = controller.services.clipboardHistory
+        defer { (StartGameStage.isFront, controller.services.clipboardHistory) = (front, history) }
         (settings.typeOut, settings.typeOutMistakes) = (false, false)
         controller.services.loadSettings = { SelfTest.settings }
         controller.services.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: { StartGameStage.practice ?? [] })
@@ -21,9 +20,21 @@ extension SelfTest {
         settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
         controller.applySettings()
         startGameLevels(model, controller, client) { _ = optionSpace(controller, client) }
+        startGameShowsByKeys()
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
+    }
+
+    private static func startGameShowsByKeys() {
+        section("the start as a game: shown by plain keys, which macOS hands to the input method")
+        guard let layout = KeyboardLayout.current() else { return check(false, "a keyboard layout") }
+        for (prefix, key) in ["@", "~"].flatMap({ prefix in [(prefix, StartGame.Key.magicKey), (prefix, .text(StartGame.sum))] }) {
+            let strokes = StartGameHand.strokes(key, prefix: prefix, chord: nil)
+            let typed = if case let .text(text) = key { text } else { prefix }
+            let right = zip(strokes, typed).allSatisfy { StartGameHand.types(String($1), $0.keyCode, $0.shift, on: layout) }
+            check(strokes.count == typed.count && right && strokes.allSatisfy(\.characters.isEmpty), "\(typed) by its own keys (\(strokes.map(\.keyCode)))")
+        }
     }
 
     private static func startGameOffDoesNothing(_ model: StartModel, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
@@ -35,6 +46,10 @@ extension SelfTest {
         check(!model.playsGame && model.shownStep == 3 && model.gameSteps == 0, "three of four steps")
         press(controller, client, "@", code: 0x13, flags: .shift)
         check(model.gameKeys == StartGameKeys() && StartGameStage.practice == nil, "no key is looked at and the clipboard history is the user's")
+        controller.cancelComposition()
+        (client.document, client.selection, client.insertionPoint, client.marked) = (StartGame.sampleSentence, NSRange(location: 0, length: 4), nil, "")
+        press(controller, client, "@", code: 0x13, flags: .shift)
+        check(!pump(timeout: 0.5) { controller.composer.selection != nil }, "what is selected in a window of our own isn't read")
         controller.cancelComposition()
     }
 
