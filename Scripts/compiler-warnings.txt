@@ -7,7 +7,6 @@
 1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'insertsOnReturn' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Bool'; this is an error in the Swift 6 language mode
 1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'now' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Date'; this is an error in the Swift 6 language mode
 1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'secureInput' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Bool'; this is an error in the Swift 6 language mode
-1	Sources/AllInOneIME/AgentMonitor.swift	main actor-isolated static property 'resultKey' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
 1	Sources/AllInOneIME/AssistantSelfTest.swift	use '#selector' instead of explicitly constructing a 'Selector'
 1	Sources/AllInOneIME/ElectronSelfTest.swift	immutable value 'returnKey' was never used; consider replacing with '_' or removing it
 1	Sources/AllInOneIME/LanguagePacks.swift	main actor-isolated static property 'shared' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
