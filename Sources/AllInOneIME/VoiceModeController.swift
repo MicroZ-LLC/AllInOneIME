@@ -171,7 +171,7 @@ extension VoiceModeController {
         let (isSecure, page, app) = (AllInOneIMEInputController.focusedFieldReaders.isSecure, PageReaders.shared.field, field.client.bundleIdentifier())
         DispatchQueue.global(qos: .userInitiated).async {
             let isPassword = harness ?? (isSecure(app) == true)
-            let place = page(app) ?? (isPassword ? .password : .text)
+            let place = page(app, 5) ?? (isPassword ? .password : .text)
             DispatchQueue.main.async { MainActor.assumeIsolated { told(place) } }
         }
     }
