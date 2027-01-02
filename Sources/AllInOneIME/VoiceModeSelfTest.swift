@@ -65,7 +65,7 @@ extension SelfTest {
         testPassword(mode, controller, client, in: directory)
         testKeeping(mode, controller, client, in: directory)
         testLosing(mode, controller, client, in: directory)
-        testPage(mode, client, in: directory)
+        testPage(mode, controller, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -196,16 +196,25 @@ extension SelfTest {
         AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in holds }
     }
 
-    private static func testPage(_ mode: VoiceModeController, _ client: FakeTextClient, in directory: URL) {
+    private struct PageCase {
+        let why: String
+        let field: PageField
+        var shown = false
+        var puts: Int { field == .text ? 1 : 0 }
+    }
+
+    private static func testPage(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
+        controller.activateServer(client)
         defer { readPage(field: nil, holds: nil) }
-        let cases: [(field: PageField, holds: Bool, puts: Int, placed: Bool, why: String)] = [
-            (.text, true, 1, true, "the page shows it"),
-            (.text, false, 1, false, "the browser tells it's in, the page doesn't show it"),
-            (.untold, false, 0, false, "the page has no field with the caret"),
-            (.password, false, 0, false, "a password field in the page"),
+        let cases = [
+            PageCase(why: "the page shows it", field: .text, shown: true),
+            PageCase(why: "the browser tells it's in, the page doesn't show it", field: .text),
+            PageCase(why: "the page has no field with the caret", field: .untold),
+            PageCase(why: "a password field in the page", field: .password),
         ]
-        for (field, holds, puts, placed, why) in cases {
-            readPage(field: field, holds: holds)
+        for page in cases {
+            let (why, placed, puts) = (page.why, page.shown, page.puts)
+            readPage(field: page.field, holds: page.shown)
             let before = client.inserted.count
             record(mode, nil, in: directory)
             mode.press()
