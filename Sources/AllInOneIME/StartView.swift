@@ -15,11 +15,10 @@ struct StartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
-            switch model.step {
-            case 1: switchStep
-            case 2: permissionsStep
-            case 3: connectStep
-            default: tryStep
+            if model.playsGame {
+                StartGameView(model: model, settings: settings)
+            } else {
+                step
             }
             Spacer(minLength: 0)
         }
@@ -28,18 +27,27 @@ struct StartView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
+    @ViewBuilder private var step: some View {
+        switch model.step {
+        case 1: switchStep
+        case 2: permissionsStep
+        case 3: connectStep
+        default: tryStep
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
             Text("AllInOneIME").font(.system(size: 15, weight: .semibold))
             Spacer()
             HStack(spacing: 6) {
-                ForEach(1...StartModel.stepCount, id: \.self) { index in
-                    Circle().fill(index == model.step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
+                ForEach(1...StartModel.stepCount + model.gameSteps, id: \.self) { index in
+                    Circle().fill(index == model.shownStep ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
                 }
             }
             .accessibilityHidden(true)
-            Text("\(model.step) / \(StartModel.stepCount)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(model.shownStep) / \(StartModel.stepCount + model.gameSteps)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
         }
     }
 
@@ -222,7 +230,7 @@ struct StartView: View {
     }
 
     @MainActor
-    private static func draftOpen() -> Bool {
+    static func draftOpen() -> Bool {
         let controller = AllInOneIMEInputController.activeController
         return CandidatePanel.shared.isShowing || controller?.composer.isComposing == true || controller?.isTypingOut == true
     }
@@ -238,7 +246,7 @@ struct StartView: View {
         (.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand),
     ]
 
-    private static func post(_ strokes: [StartModel.Stroke]) {
+    static func post(_ strokes: [StartModel.Stroke]) {
         let source = CGEventSource(stateID: .privateState)
         for stroke in strokes {
             let units = Array(stroke.characters.utf16)

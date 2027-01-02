@@ -29,6 +29,9 @@ struct TrialsSection: View {
                     BlockToggle(isOn: Binding(get: { model.config.tries(trial) }, set: { model.setTrial(trial, on: $0) })) {
                         explained(trial.title, trial.note)
                     }
+                    if trial == .startGame, model.config.tries(.startGame) {
+                        Button(tr("玩一次", "Play It")) { StartWindow.open() }
+                    }
                     if trial == .voiceModel, model.config.tries(.voiceModel) { SpeechModelRow() }
                 }
             } header: {
@@ -55,6 +58,7 @@ extension Trial {
         case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
         case .voiceModel: tr("说话中英混着也听得准", "Better at mixed Chinese and English")
         case .voiceMode: tr("语音模式", "Voice Mode")
+        case .startGame: tr("新手引导小游戏", "Getting started as a game")
         }
     }
 
@@ -75,6 +79,8 @@ extension Trial {
         case .voiceMode:
             tr("屏幕底部常驻一个入口。点一下开始说，再点一下，字进光标所在的输入框。",
                "Stays at the bottom of the screen. Click to talk and click again: the text goes where the cursor is.")
+        case .startGame:
+            tr("把“开始使用”变成几个小关，动手试一试。", "Turns Get Started into a few small levels to try by hand.")
         }
     }
 }

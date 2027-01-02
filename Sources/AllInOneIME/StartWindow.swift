@@ -12,6 +12,8 @@ final class StartModel: ObservableObject {
     @Published private(set) var step = 1
     @Published private(set) var sourceName = ""
     @Published private(set) var sourceAdded = true
+    @Published var game: StartGame?
+    @Published var gameKeys = StartGameKeys()
 
     private let defaults: UserDefaults
     private let ourSourceID: String
@@ -41,7 +43,10 @@ final class StartModel: ObservableObject {
 
     func signedIn() { if step == 3 { step = 4 } }
 
-    func aiReady(_ ready: Bool) { if ready, step == 3 { step = 4 } }
+    func aiReady(_ ready: Bool) {
+        if ready { offerImproving() }
+        if ready, step == 3 { step = 4 }
+    }
 
     func later() { if step == 3 { step = 4 } }
 
@@ -172,6 +177,10 @@ enum StartWindow {
             SettingsWindow.shared.show()
             return
         }
+        open()
+    }
+
+    static func open() {
         shownAt = Date()
         EditMenu.install()
         if let window {
@@ -181,6 +190,7 @@ enum StartWindow {
         }
         let model = OffMainPublishLog.watched(StartModel(defaults: .standard, ourSourceID: InputSourceRegistrar.sourceID))
         let settings = SettingsWindow.shared.settings
+        if settings.config.tries(.startGame) { model.beginGame(settings.config) }
         model.start(currentSourceID: InputSourceRegistrar.currentSourceID())
         model.showSourceName(currentSourceName())
         model.inputSourceAdded(sourceAdded())
