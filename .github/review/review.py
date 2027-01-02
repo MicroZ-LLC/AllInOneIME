@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -22,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 # The checkout: the workflow runs the base branch's copy of this script from elsewhere.
@@ -32,8 +34,7 @@ MAX_LOG = 20_000
 MINUTES = 25
 GITHUB = "https://github.com"
 APP, CORE = "MicroZ-LLC/AllInOneIME", "MicroZ-LLC/AllInOneIME-Core"
-# The other repository's part that a review may need, in this folder of the checkout: the sandbox stays the checkout.
-OTHER = "other-repository"
+MISSING = "Its source isn't here."
 OTHER_FILES = ("/Sources/", "/Package.swift", "/README.md", "/docs/privacy.md")
 OTHER_SECONDS = 60
 CATEGORIES = ["correctness", "privacy", "main-thread", "rules", "tests", "other"]
@@ -112,29 +113,8 @@ def other_version(repo: str, base_ref: str, head: str) -> tuple[str, str, str] |
     return None
 
 
-def other_repository(repo: str, base_ref: str, head: str) -> str:
-    """Puts the other repository's source in the checkout, which is at the PR's head, and says where it is. Without it
-    the review goes on, and the reviewer is told. Fetched without a token: both repositories are public."""
-    missing, folder = "Its source isn't here.", ROOT / OTHER
-    try:
-        # By name whatever the letter case: the Mac's volume ignores it.
-        if OTHER in sh("git", "-c", "core.quotePath=true", "ls-tree", "--name-only", head).lower().splitlines():
-            print(f"{OTHER} is in the pull request: nothing is put there", file=sys.stderr)
-            return missing
-        if os.path.lexists(folder) and os.environ.get("GITHUB_ACTIONS") != "true":  # someone's own checkout
-            print(f"{OTHER} is there already: nothing is put there", file=sys.stderr)
-            return missing
-        if folder.is_symlink() or folder.is_file():  # left by an earlier run: the workflows' cleaning keeps any .build/
-            folder.unlink()
-        elif folder.exists():
-            shutil.rmtree(folder)
-    except (OSError, RuntimeError, ValueError) as error:
-        print(f"{OTHER} could not be made ready: {error}", file=sys.stderr)
-        return missing
-    version = other_version(repo, base_ref, head)
-    if version is None:
-        return missing
-    name, ref, described = version
+def fetch_other(folder: Path, name: str, ref: str) -> str:
+    """The commit whose OTHER_FILES are now in the folder. Without a token: both repositories are public."""
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")} | {
         "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
@@ -144,25 +124,42 @@ def other_repository(repo: str, base_ref: str, head: str) -> str:
                                *args], text=True, errors="replace", capture_output=True, env=env,
                               timeout=OTHER_SECONDS, check=True).stdout
 
+    git("init", "-q")
+    git("remote", "add", "origin", f"{GITHUB}/{name}")
+    git("sparse-checkout", "set", "--no-cone", *OTHER_FILES)
+    git("fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", "origin", ref)
+    commit = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
+    git("checkout", "-q", "--detach", commit)
+    shutil.rmtree(folder / ".git")
+    return commit
+
+
+@contextlib.contextmanager
+def other_repository(repo: str, base_ref: str, head: str) -> Iterator[str]:
+    """The other repository's source in a new folder of the checkout while the review runs, and what to tell the
+    reviewer about it. When it can't be had the review goes on, and the reviewer is told so."""
+    said, folder, version = MISSING, None, other_version(repo, base_ref, head)
+    if version is not None:
+        name, ref, described = version
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="other-repository-", dir=ROOT))
+            commit = fetch_other(folder, name, ref)
+            said = f"The source of {name} at {commit}, {described}, is in the folder `{folder.name}/`. Name its files " \
+                   "by the repository, not by that folder."
+        except (OSError, subprocess.SubprocessError) as error:
+            detail = str(getattr(error, "stderr", "") or "").strip()[-500:]
+            print(f"{name} could not be fetched for the review: {error} {detail}", file=sys.stderr)
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
     try:
-        folder.mkdir()
-        git("init", "-q")
-        git("remote", "add", "origin", f"{GITHUB}/{name}")
-        git("sparse-checkout", "set", "--no-cone", *OTHER_FILES)
-        git("fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", "origin", ref)
-        commit = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
-        git("checkout", "-q", "--detach", commit)
-        shutil.rmtree(folder / ".git")
-    except (OSError, subprocess.SubprocessError) as error:
-        detail = str(getattr(error, "stderr", "") or "").strip()[-500:]
-        print(f"{name} could not be fetched for the review: {error} {detail}", file=sys.stderr)
-        shutil.rmtree(folder, ignore_errors=True)
-        return missing
-    return f"The source of {name} at {commit}, {described}, is in the folder `{OTHER}/`."
+        yield said
+    finally:
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def prompt_for(base: str, head: str, title: str, description: str, repo: str,
-               other: str = "Its source isn't here.") -> str:
+               other: str = MISSING) -> str:
     fixed = fixed_prompt(base)
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
@@ -318,9 +315,8 @@ def main(argv: list[str]) -> int:
     status("pending", "Reviewing the change")
     try:
         sh("git", "checkout", "-q", "--detach", head)  # the reviewer reads the files as the PR has them
-        other = other_repository(repo, pr["base"]["ref"], head)
-        prompt = prompt_for(base, head, pr["title"], pr.get("body") or "", repo, other)
-        who, answer = review(prompt)
+        with other_repository(repo, pr["base"]["ref"], head) as other:
+            who, answer = review(prompt_for(base, head, pr["title"], pr.get("body") or "", repo, other))
     except Exception as error:
         print(error, file=sys.stderr)
         status("error", "The reviewer couldn't run: run the Review workflow again")
