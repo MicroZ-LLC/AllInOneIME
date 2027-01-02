@@ -40,7 +40,7 @@ final class ScriptTasks {
     private var handlers: [Int: (Event) -> Void] = [:]
     private var counter = 0
     static let keptFinished = 8
-    static let resultKey = "scriptResult"
+    nonisolated static let resultKey = "scriptResult"
     static let resultsKept: TimeInterval = 7 * 24 * 3600
 
     var askToNotify: () -> Void = {
