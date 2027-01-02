@@ -1,0 +1,53 @@
+# Temporary: this change's own checks on GitHub's Mac. Removed before the pull request is ready.
+name: Typing speed tests
+on:
+  push:
+    branches: [claude/project-thread-k9gzhr]
+concurrency:
+  group: typing-speed-3
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  in-turn:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
+    env:
+      AWS_CONFIG_FILE: /nonexistent/aws-config
+      AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+      SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
+      ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+      ALLINONEIME_REQUIRE_RIME_DATA: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: make deps
+      - name: Both versions built, then run in turn
+        run: |
+          export ALLINONEIME_THIRDPARTY="$PWD/ThirdParty"
+          new=$(git rev-parse HEAD)
+          for side in after before; do
+            git worktree add -q --detach "$RUNNER_TEMP/$side" "$new"
+            cd "$RUNNER_TEMP/$side"
+            [ $side = after ] || git checkout -q origin/release-0.8.1 -- Sources/AllInOneIMEMac/FieldAnchor.swift
+            swift build --build-tests > build.log 2>&1 || { tail -20 build.log; exit 1; }
+          done
+          one() {
+            cd "$RUNNER_TEMP/$1"
+            ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)" Scripts/test-tmpdir.sh swift test --skip-build --no-parallel \
+              --filter '/aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder\(' > run.log 2>&1 || true
+            ok=$(grep -c '✔ Test run with' run.log || true)
+            order=$(grep 'recorded an issue' run.log | grep -c 'report\[key\] == text' || true)
+            tries=$(grep 'recorded an issue' run.log | grep -c 'tries' || true)
+            echo "RESULT $1 pair $2: passed=$ok order=$order tries=$tries load=$(sysctl -n vm.loadavg)"
+            [ "$ok" = 1 ] || grep -oE 'has the keys: .*|moment meant: .*' run.log | head -1 | cut -c1-500
+          }
+          for pair in $(seq 1 14); do
+            if [ $((pair % 2)) = 1 ]; then one after $pair; one before $pair; else one before $pair; one after $pair; fi
+          done
