@@ -26,12 +26,17 @@ final class NewFeatures: ObservableObject {
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
          settingUp: @escaping @MainActor () -> Bool = { StartWindow.isSettingUp(.standard, shownAt: StartWindow.shownAt) },
-         tell: @escaping @MainActor (Bool) -> Void = { MenuBarIcon.shared.setHasNews($0) }) {
+         tell: @escaping @MainActor (Bool) -> Void = NewFeatures.showOutsideSettings) {
         (self.defaults, self.now, self.settingUp, self.tell) = (defaults, now, settingUp, tell)
     }
 
     nonisolated static func configParsed() {
         DispatchQueue.main.async { MainActor.assumeIsolated { shared.follow(LiveConfig.current) } }
+    }
+
+    private static func showOutsideSettings(_ hasNews: Bool) {
+        MenuBarIcon.shared.setHasNews(hasNews)
+        CandidateView.settingsPlaced = { $0.placeNewDot() }
     }
 
     func follow(_ config: Config) {
@@ -129,7 +134,7 @@ final class MenuBarNewDot: NSView {
     }
 
     static func place(in mark: NSRect, flipped: Bool) -> NSRect {
-        let side = mark.width * 0.36, right = side * 0.1, up = side * 0.3
+        let side = mark.width * 0.36, right = -side * 0.15, up = side * 0.3
         return NSRect(x: mark.maxX - side + right, y: flipped ? mark.minY - up : mark.maxY - side + up, width: side, height: side)
     }
 

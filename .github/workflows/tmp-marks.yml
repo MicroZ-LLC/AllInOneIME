@@ -26,6 +26,6 @@ jobs:
           go NEWS "--no-parallel --filter NewMarks"
           unset NEW_MARKS_PICTURES
           go NEAR "--no-parallel --filter (SettingsRing|CandidatePanelAccessibility|DesignFixesPanel|PanelNoClock|StartWindow|SettingsOffMain|DockMagnify)"
-          make lint > /tmp/lint.txt 2>&1; echo "LINT $?"; tail -25 /tmp/lint.txt
+          make lint-local > /tmp/lint.txt 2>&1; echo "LINT $?"; tail -25 /tmp/lint.txt
           for n in icon-off icon-on icon-dark panel-off panel-on panel-dark gear-on gear-dark; do echo "PICTURE $n.png"; base64 -b 4000 -i /tmp/marks/$n.png; done; echo "PICTURE end"
           exit $worst
