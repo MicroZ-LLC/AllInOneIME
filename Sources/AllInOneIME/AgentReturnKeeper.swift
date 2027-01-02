@@ -21,6 +21,7 @@ final class AgentReturnKeeper {
     }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
+    private var mails = AgentMailBoxes()
     private var asked: [String: Asked] = [:]
     private var repliesAsTold: [String: String] = [:]
     private var caretsToPlace: [PutIn] = []
@@ -40,17 +41,19 @@ final class AgentReturnKeeper {
     }
 
     func keep(_ place: AgentPlace, typedIn box: TypedIn?) -> (@Sendable (String) -> Void)? {
-        guard let box, let field = box.identity, box.pane != .unknown else { return nil }
+        guard let box, let field = box.identity else { return nil }
+        let pane = place.isMail ? mails.pane(of: field, in: place.app) : box.pane
+        guard pane != .unknown else { return nil }
         let token = UUID().uuidString
         var (typed, unseen) = (place, place)
-        (typed.pane, unseen.pane) = (box.pane, .unknown)
+        (typed.pane, unseen.pane) = (pane, .unknown)
         returns.asked(token, at: unseen, now: readers.now())
-        asked[token] = Asked(field: field, pane: box.pane)
+        asked[token] = Asked(field: field, pane: pane)
         fields[token] = field
         boxes.wasTypedIn(field, at: typed)
         lastReturn = ProcessInfo.processInfo.systemUptime
         watch()
-        Task { await look() }
+        Task { place.isMail ? await lookAtMail(field, at: typed) : await look() }
         return { id in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.began(id, asked: token, at: place, in: field) }
@@ -66,6 +69,29 @@ final class AgentReturnKeeper {
         log.notice("task \(id, privacy: .public): its result goes back to the box it was asked in (box seen empty: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         watch()
         Task { await look() }
+    }
+
+    private func lookAtMail(_ field: FieldIdentity, at place: AgentPlace) async {
+        guard let text = await readers.settledText(of: field, in: place.app) else {
+            log.notice("a task was asked in a field of a mail app that isn't told well enough: its result is only told")
+            for (token, task) in asked where task.field == field {
+                asked[token]?.isElsewhere = true
+                if let id = task.id { shown[id] = nil }
+            }
+            return
+        }
+        mails.wasAsked(in: field, with: text)
+        await look()
+        returns.sawInFront(AgentField(app: place.app, place: place.place, pane: place.pane, text: "", inFront: true))
+    }
+
+    private func giveUpMails(in app: String, seen: [Seen]) {
+        for seen in seen { returns.giveUpIfChanged(seen.told) }
+        let gone = mails.gone(from: app, seen: seen.map(\.field))
+        for (id, field) in fields where gone.contains(field) { returns.giveUp(id) }
+        if returns.isWaiting(in: app), fields.values.contains(where: { field in mails.holds(field) && !seen.contains { $0.field == field } }) {
+            lookAgainSoon()
+        }
     }
 
     private struct Asked {
@@ -179,7 +205,8 @@ final class AgentReturnKeeper {
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
             let (composing, afterKey, before) = (inFront && readers.composing(), inFront && justTyped, keysTyped)
-            for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
+            let all = await read(Array(fields.values), in: app, inFront: inFront)
+            for var seen in all {
                 seen.told.composing = composing || inFront && keysTyped != before
                 seen.told.justTyped = afterKey
                 seen.told.justOpened = boxes.hasJustOpened(seen.field, as: seen.told, at: ProcessInfo.processInfo.systemUptime)
@@ -187,12 +214,13 @@ final class AgentReturnKeeper {
                 await placeCaretLeftBehind(in: seen)
                 await settle(seen)
             }
+            giveUpMails(in: app, seen: all)
         }
         forgetOthers()
     }
 
     private func read(_ held: [FieldIdentity], in app: String, inFront: Bool) async -> [Seen] {
-        let readers = readers
+        let readers = readers.with(mails)
         return await Task.detached(priority: .userInitiated) { () -> [Seen] in
             let focused = inFront ? readers.focused(app) : nil
             return Self.distinct([focused].compactMap { $0 } + held).compactMap { field in
@@ -230,7 +258,7 @@ final class AgentReturnKeeper {
     }
 
     private func moveCaretIfFocused(in box: Seen, to end: Int, unlessPressedSince start: TimeInterval) async {
-        let readers = readers
+        let readers = readers.with(mails)
         await Task.detached(priority: .userInitiated) {
             let offset = readers.end(box.field, end)
             guard readers.hasFocus(box.field, in: box.told.app), !readers.wasPressed(since: start) else { return }
@@ -277,7 +305,7 @@ final class AgentReturnKeeper {
     }
 
     private func write(_ draft: AgentReturns.Draft, in seen: Seen, at start: TimeInterval) async -> (AgentFieldReaders.Writing, hasFocus: Bool) {
-        let (access, isTheLastWord) = (readers, asksIfTheLastWord(draft.id))
+        let (access, isTheLastWord) = (readers.with(mails), asksIfTheLastWord(draft.id))
         let writing = Task.detached(priority: .userInitiated) {
             (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start, asking: isTheLastWord),
              hasFocus: access.hasFocus(seen.field, in: seen.told.app))
@@ -302,7 +330,7 @@ final class AgentReturnKeeper {
     private static let looksAfterwards: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
 
     private func follow(_ text: String, in box: Seen, since start: TimeInterval) async {
-        let readers = readers
+        let readers = readers.with(mails)
         var inFront = InFront(since: box.told.inFront ? start : nil)
         for pause in Self.looksAfterwards {
             try? await Task.sleep(for: pause)
@@ -336,6 +364,7 @@ final class AgentReturnKeeper {
             if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }
+        mails.keep(only: Array(fields.values))
         asked = asked.filter { returns.ids.contains($0.value.id ?? $0.key) }
         repliesAsTold = repliesAsTold.filter { returns.ids.contains($0.key) }
         caretsToPlace.removeAll { !fields.values.contains($0.field) }

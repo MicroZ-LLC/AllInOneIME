@@ -10547,6 +10547,53 @@
         }
       }
     },
+    "Click to go to the email you asked in; the result goes in by itself" : {
+      "comment" : "点这里回到交代它的那封邮件，结果会自己放进去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicken, um zu der E-Mail zu gehen, in der du gefragt hast; das Ergebnis kommt von selbst hinein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para ir al correo en el que preguntaste; el resultado entra solo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour revenir à l’e-mail où vous avez posé la question ; le résultat s’y met tout seul"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックすると質問したメールに戻り、結果は自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클릭하면 질문한 메일로 이동하며, 결과는 저절로 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique para ir ao e-mail em que você perguntou; o resultado entra sozinho"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點這裡回到交代它的那封郵件，結果會自己放進去"
+          }
+        }
+      }
+    },
     "Click to record another key" : {
       "comment" : "点一下录制新的键",
       "localizations" : {
