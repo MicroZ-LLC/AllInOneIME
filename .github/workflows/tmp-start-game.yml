@@ -17,7 +17,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: make app deps SIGN_IDENTITY= > build.txt 2>&1 || { grep -A4 error: build.txt | head -80; exit 1; }
+      - run: |
+          make app deps SIGN_IDENTITY= > build.txt 2>&1 || { grep -A4 error: build.txt | head -80; exit 1; }
       - if: success() || failure()
         run: |
           build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --start-game-only > said.txt 2>&1 & run=$!
@@ -36,6 +37,10 @@ jobs:
         run: make core-resolved lint-local LINT_BASE=406f562d2ee71ec50f0f5b3e9035701bb944c223 > /tmp/lint.txt 2>&1 || { echo LINT FAILED; grep -vE '^\.|not published' /tmp/lint.txt | tail -50; exit 1; }
   tests:
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        filter: ['Start|Issue198|MagicKeyNamed|Trial|ScriptMakerPage', 'ReviewUI076|Review076P2|HangSuspects|Clipboard|StringCatalog|KeyCopies|KeyEcho']
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
@@ -45,7 +50,7 @@ jobs:
       - run: make deps
       - run: |
           export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
-          Scripts/test-tmpdir.sh swift test --filter 'Start|Issue198|ReviewUI076|Review076P2|MagicKeyNamed|HangSuspects|Clipboard|Trial|ScriptMakerPage|StringCatalog|KeyCopies|KeyEcho' > /tmp/some.txt 2>&1 & run=$!
+          Scripts/test-tmpdir.sh swift test --filter '${{ matrix.filter }}' > /tmp/some.txt 2>&1 & run=$!
           for second in $(seq 6000); do kill -0 $run 2>/dev/null || break; sleep 1; done
           kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
           grep -E '^✘|error:|Test run with' /tmp/some.txt | cut -c1-400 | head -80; echo "TESTS LEFT WITH $status"; exit $status
