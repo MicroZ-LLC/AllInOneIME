@@ -25,7 +25,7 @@ final class NewFeatures: ObservableObject {
     private var ending: DispatchWorkItem?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
-         settingUp: @escaping @MainActor () -> Bool = { StartWindow.shownAt != nil && StartWindow.shouldShow(.standard) },
+         settingUp: @escaping @MainActor () -> Bool = { StartWindow.isSettingUp(.standard, shownAt: StartWindow.shownAt) },
          tell: @escaping @MainActor (Bool) -> Void = { MenuBarIcon.shared.setHasNews($0) }) {
         (self.defaults, self.now, self.settingUp, self.tell) = (defaults, now, settingUp, tell)
     }
@@ -94,7 +94,7 @@ enum NewMark {
 
     static let deep = blue(0x0A6CFF)
 
-    private static func blue(_ hex: UInt32) -> NSColor {
+    private static func blue(_ hex: Int) -> NSColor {
         let rgb = PanelLight.RGB(hex: hex)
         return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }

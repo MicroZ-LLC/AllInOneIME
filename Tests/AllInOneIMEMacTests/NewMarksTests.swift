@@ -33,9 +33,11 @@ struct NewMarksTests {
         try expect("RESTARTED marked=0")
     }
 
-    @Test func aFreshInstallMarksNothing() throws { try expect("FRESH marked=0") }
-
-    @Test func aMacThatNeverClosedTheStartWindowIsNotAFreshInstall() throws { try expect("OLDER start=true marked=1") }
+    @Test(arguments: [
+        "fresh install: 0, restarted: 0", "fresh install, settings synced in: 0, restarted: 0", "upgraded, start window never closed: 1, restarted: 1",
+        "upgraded, start window closed: 1, restarted: 1", "upgraded, settings synced in: 1, restarted: 1"
+    ])
+    func onlyAFreshInstallMarksNothing(_ line: String) throws { try expect(line) }
 
     @Test func aMarkGoesByItselfAfterTwoWeeks() throws {
         try expect("DAYS 13=1 14=0")
@@ -109,12 +111,11 @@ struct NewMarksTests {
                 news.follow(.default)
                 say("OFFAGAIN marked=\(news.marked.count) told=\(told.all)")
 
-                let fresh = NewFeatures(defaults: store(), settingUp: { true }, tell: { _ in })
-                fresh.follow(tries)
-                let older = NewFeatures(defaults: store(), tell: { _ in })
-                older.follow(tries)
-                say("FRESH marked=\(fresh.marked.count)")
-                say("OLDER start=\(StartWindow.shouldShow(.standard)) marked=\(older.marked.count)")
+                install("fresh install", startShown: true)
+                install("fresh install, settings synced in", startShown: true, synced: true)
+                install("upgraded, start window never closed")
+                install("upgraded, start window closed", startClosed: true)
+                install("upgraded, settings synced in", synced: true)
 
                 var day = 0
                 let begins = Date(timeIntervalSince1970: 1_800_000_000)
@@ -135,6 +136,23 @@ struct NewMarksTests {
                 let before = last.marked.count
                 pump(3)
                 say("ENDING before=\(before) after=\(last.marked.count)")
+            }
+
+            static func install(_ name: String, startShown: Bool = false, startClosed: Bool = false, synced: Bool = false) {
+                let defaults = store()
+                if startClosed { StartWindow.markSeen(defaults) }
+                func launched(startShown: Bool) -> Int {
+                    let shownAt = startShown ? Date() : nil
+                    let news = NewFeatures(defaults: defaults, settingUp: { StartWindow.isSettingUp(defaults, shownAt: shownAt) }, tell: { _ in })
+                    news.follow(tries)
+                    if synced {
+                        var arrived = tries
+                        arrived.menuBarIcon.toggle()
+                        news.follow(arrived)
+                    }
+                    return news.marked.count
+                }
+                say("\(name): \(launched(startShown: startShown)), restarted: \(launched(startShown: false))")
             }
 
             static func looking() {
