@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/project-thread-9dnhhh]
 concurrency:
-  group: new-marks
+  group: new-marks-tests
   cancel-in-progress: true
 permissions:
   contents: read
@@ -21,56 +21,11 @@ jobs:
           mkdir -p /tmp/marks
           export NEW_MARKS_PICTURES=/tmp/marks AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4
           swift build --build-tests > /tmp/build.txt 2>&1 || { grep -A6 'error:' /tmp/build.txt | head -80; tail -5 /tmp/build.txt; exit 1; }
-          Scripts/test-tmpdir.sh swift test --skip-build --filter '(NewMarks|SettingsOffMain|ScriptMakerPage|PanelWidgetsState|StringCatalog|SwitchTap|StartWindow|SettingsSidebar|InputMenu|SettingsSearch|SettingsRing)' > /tmp/test.txt 2>&1
+          Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter 'NewMarks' > /tmp/test.txt 2>&1
           s=$?
-          grep -E 'error:|^✘|Test run with' /tmp/test.txt | cut -c1-1500 | head -60
+          grep -A3 -E 'error:|^✘|Test run with' /tmp/test.txt | cut -c1-6000 | head -60
+          for f in /tmp/marks/*-on.png /tmp/marks/*-dark.png /tmp/marks/icon-off.png /tmp/marks/gear-off.png; do echo "PICTURE $(basename $f)"; base64 -b 4000 -i $f; done; echo "PICTURE end"
+          again() { for n in 1 2 3; do Scripts/test-tmpdir.sh swift test $2 --no-parallel --filter '(theLightFlows|otherKeysAroundShift)' > /tmp/a.txt 2>&1; grep -E 'error:|^(✘|✔) Test .*(passed|failed) after' /tmp/a.txt | cut -c1-300 | sed "s/^/$1 $n /"; done; }
+          again HEAD --skip-build
+          git checkout -q --detach 406f562d2ee71ec50f0f5b3e9035701bb944c223; again BASE
           exit $s
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: marks, path: /tmp/marks}
-  same:
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-        with: {fetch-depth: 0, persist-credentials: false}
-      - run: |
-          set -e
-          draw() {
-            make app > /tmp/$1.txt 2>&1 || { grep -A6 'error:' /tmp/$1.txt | head -40; tail -20 /tmp/$1.txt; exit 1; }
-            A=$(ls -d build/AllInOneIME.app || find . -maxdepth 4 -name AllInOneIME.app | head -1)
-            B=$A/Contents/MacOS/AllInOneIME
-            for l in zh en; do for d in light dark; do for r in 1 2; do
-              o=/tmp/pics/$1-$r/$l-$d; mkdir -p $o
-              "$B" --settings-image $o $l $d > $o/log.txt 2>&1 || tail -5 $o/log.txt
-              "$B" --showcase $o $l $d >> $o/log.txt 2>&1 || tail -5 $o/log.txt
-            done; done; done
-          }
-          git checkout -q --detach 406f562d2ee71ec50f0f5b3e9035701bb944c223; draw base
-          git checkout -q --detach $GITHUB_SHA; draw head
-          cat > /tmp/cmp.py <<'P'
-          import glob, hashlib, os
-          h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
-          same = odd = bad = 0
-          for p in sorted(glob.glob('/tmp/pics/base-1/*/*.png')):
-              rest = p.split('base-1/')[1]
-              four = [f'/tmp/pics/{k}/{rest}' for k in ('base-1', 'base-2', 'head-1', 'head-2')]
-              have = [h(f) if os.path.exists(f) else None for f in four]
-              if None in have: bad += 1; print('MISSING', rest, have)
-              elif set(have[:2]) & set(have[2:]): same += 1
-              elif have[0] != have[1]: odd += 1; print('CHANGES BY ITSELF', rest)
-              else: bad += 1; print('DIFFERENT', rest)
-          extra = {p.split('head-1/')[1] for p in glob.glob('/tmp/pics/head-1/*/*.png')} - {p.split('base-1/')[1] for p in glob.glob('/tmp/pics/base-1/*/*.png')}
-          print('SAME', same, 'ODD', odd, 'DIFFERENT', bad, 'EXTRA', extra)
-          P
-          python3 /tmp/cmp.py
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: pictures, path: /tmp/pics}
-  lint:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-        with: {fetch-depth: 0, persist-credentials: false}
-      - run: make -k lint-local LINT_BASE=406f562d2ee71ec50f0f5b3e9035701bb944c223 2>&1 | grep -vE '^(Fetch|Build|Compil|\[)' | tail -60; exit ${PIPESTATUS[0]}
