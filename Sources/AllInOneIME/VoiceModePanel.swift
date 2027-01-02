@@ -75,7 +75,7 @@ final class VoiceModeContent: NSView {
         button.line.widthChanged = { [weak self] _ in self?.resized() }
         extras.sizingOptions = []
         extras.rootView = VoiceModeExtras(controller: controller) { [weak self] in self?.extrasSized($0) }
-        follows = controller.$mode.sink { [weak self] in self?.button.show($0) }
+        follows = controller.$mode.combineLatest(controller.$isPlacing).sink { [weak self] in self?.button.show($0, isPlacing: $1) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
 
@@ -131,8 +131,8 @@ final class VoiceModeButton: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ mode: VoiceMode) {
-        line.look = VoiceLook(stage: Self.stage(mode.phase), text: mode.text)
+    func show(_ mode: VoiceMode, isPlacing: Bool) {
+        line.look = VoiceLook(stage: isPlacing ? .settling : Self.stage(mode.phase), text: mode.text)
         setAccessibilityLabel(mode.phase == .listening ? tr("说完了", "Done talking") : tr("开始说话", "Start talking"))
         setAccessibilityValue(mode.text)
     }
@@ -143,7 +143,7 @@ final class VoiceModeButton: NSView {
         case .listening: .hearing
         case .finishing: .settling
         case .placed: .placed
-        case .kept: .kept
+        case .unsure, .kept: .kept
         }
     }
 
@@ -197,22 +197,24 @@ struct VoiceModeExtras: View {
 
     private var isShown: Bool {
         switch mode.phase {
-        case .kept, .failed: true
+        case _ where controller.isPlacing: false
+        case .unsure, .kept, .failed: true
         case .ready, .listening, .finishing, .placed: controller.isPointedAt
         }
     }
 
     @ViewBuilder private var buttons: some View {
         switch mode.phase {
+        case _ where controller.isPlacing: EmptyView()
         case .ready:
             if controller.isPointedAt { cross(tr("关闭语音模式", "Close Voice Mode")) { controller.setOpen(false) } }
         case .listening, .finishing:
             if controller.isPointedAt { cross(tr("不要这段", "Discard this")) { controller.discard() } }
         case .placed:
             if controller.isPointedAt { Button(tr("复制", "Copy")) { controller.copy() } }
-        case .kept, .failed:
+        case .unsure, .kept, .failed:
             if !mode.text.isEmpty {
-                if mode.phase == .kept { Button(tr("放进输入框", "Put in Field")) { controller.putKept() } }
+                if mode.phase == .kept || mode.phase == .unsure { Button(tr("放进输入框", "Put in Field")) { controller.putKept() } }
                 Button(tr("复制", "Copy")) { controller.copy() }
                 cross(tr("不要这段", "Discard this")) { controller.discard() }
             }

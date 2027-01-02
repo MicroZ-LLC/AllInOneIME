@@ -24,6 +24,10 @@ private final class StandInDictation: @preconcurrency Dictating {
     func cancel() {}
 }
 
+private final class LosingClient: FakeTextClient {
+    override func insertText(_ string: Any!, replacementRange: NSRange) {}
+}
+
 extension SelfTest {
     static var voiceModeOnly: Bool { CommandLine.arguments.contains("--voice-mode-only") }
 
@@ -55,6 +59,7 @@ extension SelfTest {
         testPlacing(mode, client, in: directory)
         testPassword(mode, controller, client, in: directory)
         testKeeping(mode, controller, client, in: directory)
+        testLosing(mode, controller, client, in: directory)
         tryVoiceMode(false)
         check(mode.panel == nil && !hasVoiceModeItem(controller), "turning the trial off takes both away")
         controller.deactivateServer(client)
@@ -151,13 +156,33 @@ extension SelfTest {
         _ = pump(timeout: 0.6) { false }
         picture("4-kept", in: directory)
         mode.putKept()
-        check(client.inserted.count == before + 1 && mode.mode.phase == .placed, "Put in Field puts it there")
+        check(pump(timeout: 2) { mode.mode.phase == .placed } && client.inserted.count == before + 1, "Put in Field puts it there")
         controller.deactivateServer(client)
         record(mode, nil, in: directory)
         mode.press()
         check(pump(timeout: 25) { mode.mode.phase == .kept } && client.inserted.count == before + 1, "without a field it is kept too")
         mode.discard()
         check(mode.mode.phase == .ready && mode.mode.text.isEmpty, "× forgets it")
+    }
+
+    private static func testLosing(_ mode: VoiceModeController, _ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL) {
+        let (losing, override) = (LosingClient(), controller.clientOverride)
+        losing.bundleIDOverride = client.bundleIDOverride
+        controller.clientOverride = losing
+        controller.activateServer(losing)
+        defer {
+            controller.deactivateServer(losing)
+            controller.clientOverride = override
+        }
+        for (readable, why) in [(true, "a field that takes nothing"), (false, "a field that can't be read back")] {
+            losing.knowsRanges = readable
+            record(mode, nil, in: directory)
+            mode.press()
+            _ = pump(timeout: 25) { mode.mode.phase == .kept || mode.mode.phase == .placed }
+            _ = pump(timeout: 1.5) { false }
+            check(mode.mode.phase != .placed && !mode.mode.text.isEmpty, "\(why): it isn't said to be in, and the text stays (\(mode.mode.phase))")
+            mode.discard()
+        }
     }
 
     private static func record(_ mode: VoiceModeController, _ name: String?, in directory: URL) {
