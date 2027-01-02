@@ -749,9 +749,9 @@ enum SelfTest {
         let typing = controller.panelModel()
         check(controller.composer.refineLine == "shorter" && typing.inputText == "修改 › shorter▏" && controller.composer.phase == .choosing,
               "letters start the refine line, the results stay (\(typing.inputText ?? "no line"))")
-        check(typing.footer.hasPrefix("⇧⏎ 修改 · ⏎ 上屏"), "the footer says ⇧⏎ refines, ⏎ inserts (\(typing.footer))")
+        check(typing.footer.hasPrefix("⏎ 修改 · ⌫ 删字"), "the footer says ⏎ refines (\(typing.footer))")
         readmeSnapshot("refine-typing", controller, client, in: snapshotDirectory)
-        check(shiftEnter(controller, client) && controller.composer.isRefining, "⇧⏎ runs the refine")
+        check(enter(controller, client) && controller.composer.isRefining, "⏎ runs the refine")
         if finishConversion(controller, "refine: shorter") {
             let after = versions()
             check(after.count >= 2 && average(after) < average(before),
@@ -2912,7 +2912,7 @@ enum SelfTest {
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         let english = controller.panelModel()
         let styleNames = english.rows.dropFirst().map { $0.comment.components(separatedBy: " · ")[0] }
-        check(english.footer == "Type, ⇧⏎ refine · Space / ⏎ insert · digits pick · 0 original · ⌘C copy · Esc back"
+        check(english.footer == "Type, ⏎ refine · Space / ⏎ insert · digits pick · 0 original · ⌘C copy · Esc back"
               && english.rows.first?.comment == "original" && !styleNames.joined().containsHan,
               "English results panel: \(english.footer) | \(english.rows.map(\.comment))")
         snapshot("9-english-ui", in: snapshotDirectory)
