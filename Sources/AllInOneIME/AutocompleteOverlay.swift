@@ -391,3 +391,9 @@ extension AllInOneIMEInputController {
         DispatchQueue.global(qos: .userInitiated).async { read(isSecure(app) ?? isSecureInPage(app)) }
     }
 }
+
+struct FocusedFieldReaders {
+    var isSecure: @Sendable (String?) -> Bool? = { FocusedField.isSecure(in: $0) }
+    var isSecureInPage: @Sendable (String?) -> Bool? = { FrontContextReader.isPasswordInPage(of: $0) }
+    var frame: @Sendable (CGFloat) -> NSRect? = { FocusedField.frame(top: $0) }
+}

@@ -122,7 +122,7 @@ final class VoiceModeController: ObservableObject {
 
     private func keepPageAwake() {
         let app = field?.client.bundleIdentifier()
-        let keep = AllInOneIMEInputController.focusedFieldReaders.keepPageAwake
+        let keep = PageReaders.shared.keepAwake
         Task { await keep(app) { self.mode.isRecording || self.isPlacing } }
     }
 
@@ -164,10 +164,10 @@ extension VoiceModeController {
     private func askWhereTextGoes(_ field: Field, _ told: @escaping @MainActor (PageField) -> Void) {
         let harness = field.controller.passwordField?()
         guard harness != true else { return told(.password) }
-        let (readers, app) = (AllInOneIMEInputController.focusedFieldReaders, field.client.bundleIdentifier())
+        let (isSecure, page, app) = (AllInOneIMEInputController.focusedFieldReaders.isSecure, PageReaders.shared.field, field.client.bundleIdentifier())
         DispatchQueue.global(qos: .userInitiated).async {
-            let isPassword = harness ?? (readers.isSecure(app) == true)
-            let place = readers.pageField(app) ?? (isPassword ? .password : .text)
+            let isPassword = harness ?? (isSecure(app) == true)
+            let place = page(app) ?? (isPassword ? .password : .text)
             DispatchQueue.main.async { MainActor.assumeIsolated { told(place) } }
         }
     }

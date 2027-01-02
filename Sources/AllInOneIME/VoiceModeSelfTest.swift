@@ -61,10 +61,10 @@ extension SelfTest {
         controller.ensureEngine()
         let password = controller.passwordField
         let touched = mode.touched
-        let readers = AllInOneIMEInputController.focusedFieldReaders
+        let readers = PageReaders.shared
         defer {
             (controller.passwordField, mode.touched) = (password, touched)
-            AllInOneIMEInputController.focusedFieldReaders = readers
+            PageReaders.shared = readers
         }
         readPage(field: nil, holds: nil)
         (controller.passwordField, mode.touched) = ({ false }, { _ in false })
@@ -210,9 +210,9 @@ extension SelfTest {
     }
 
     private static func readPage(field: PageField?, holds: Bool?) {
-        AllInOneIMEInputController.focusedFieldReaders.pageField = { _ in field }
-        AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in holds }
-        AllInOneIMEInputController.focusedFieldReaders.keepPageAwake = { _, _ in }
+        PageReaders.shared.field = { _ in field }
+        PageReaders.shared.holds = { _, _ in holds }
+        PageReaders.shared.keepAwake = { _, _ in }
     }
 
     private struct PageCase {
@@ -255,8 +255,8 @@ extension SelfTest {
         defer { readPage(field: nil, holds: nil) }
         func readPageAwake(field: PageField) {
             readPage(field: field, holds: true)
-            AllInOneIMEInputController.focusedFieldReaders.keepPageAwake = { await page.keepAwake(while: $1) }
-            AllInOneIMEInputController.focusedFieldReaders.pageHolds = { _, _ in
+            PageReaders.shared.keepAwake = { await page.keepAwake(while: $1) }
+            PageReaders.shared.holds = { _, _ in
                 page.read()
                 return true
             }
