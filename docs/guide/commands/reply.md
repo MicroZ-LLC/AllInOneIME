@@ -14,6 +14,7 @@ Someone wrote to you and you want a good reply quickly, in their language.
 2. The panel names what it will read, such as “Slack: conversation, 12 messages”. You can add how to reply, such as `@reply politely decline`.
 3. Press `⏎` to get three replies.
 4. Press a digit to insert one. `⌘R` writes three more.
+5. To change them, type how, such as `shorter` or `say I'll be late`, and press `⏎`.
 
 ![Three replies to the conversation in front](picture:manual/02-reply)
 

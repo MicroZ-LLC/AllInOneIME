@@ -25,8 +25,8 @@ then press ⏎:
 Type what you want to say after it (`@reply politely decline`, `@reply 委婉拒绝`), or nothing for a sensible answer. The
 replies are in the other party's language unless you ask for another, and in the app's tone: casual in chat apps and
 formal in mail apps, where each reply is a whole email body. The text around the cursor goes along too (not in a password field, nor in a field the Mac can't tell is none, for instance without Accessibility: see [Privacy](privacy.md)). ⌫ with nothing typed after `@reply` removes what was pasted. ⏎ or
-a digit inserts a reply; ⌘R writes three more (Esc brings these back), and typing an instruction refines them as for any
-AI result. With nothing to reply to and nothing typed, it says what it
+a digit inserts a reply; ⌘R writes three more (Esc brings these back), and typing an instruction (`shorter`, `say
+I'll be late`) and ⏎ rewrites them by it; ⏎ inserts again once nothing is typed. With nothing to reply to and nothing typed, it says what it
 needs. Hiding sensitive information covers the screenshot's text too; during secure input the clipboard isn't read
 and nothing is sent. A custom command you had named `reply` is now `@myreply`.
 
