@@ -15,13 +15,15 @@ struct ObsidianFix1Tests {
     }
 
     @Test func anAwakeTreeThatTellsNoElementIsNotWaitedFor() throws {
-        let report = try Self.run("awake-no-element")
-        let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
-        #expect(report["settled"] == "true" && (1...5).contains(reads), "the selection read asked the app \(reads) times: \(report)")
-        #expect(report["manualSets"] == "1", "\(report)")
-        var quickest = Double(report["settledAfter"] ?? "") ?? 9
-        for _ in 0..<7 where quickest >= 0.3 { quickest = min(quickest, Double(try Self.run("awake-no-element")["settledAfter"] ?? "") ?? 9) }
-        #expect(quickest < 0.3, "the selection read waited in each of eight tries, \(quickest) s at least: \(report)")
+        var quickest = TimeInterval.infinity
+        for _ in 0..<8 where quickest >= 0.3 {
+            let report = try Self.run("awake-no-element")
+            let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
+            #expect(report["settled"] == "true" && (1...5).contains(reads), "the selection read asked the app \(reads) times: \(report)")
+            #expect(report["manualSets"] == "1", "\(report)")
+            quickest = min(quickest, try #require(report["settledAfter"].flatMap(Double.init), "\(report)"))
+        }
+        #expect(quickest < 0.3, "the selection read waited in each of eight tries, \(quickest) s at least")
     }
 
     @Test func weChatIsNeitherWokenNorMarkedAfterAnUntoldSelection() throws {
