@@ -23,8 +23,10 @@ struct AgentMailBoxes: Sendable {
         return mail.pane
     }
 
-    mutating func wasAsked(in field: FieldIdentity, with text: AgentMailText) {
-        for index in mails.indices where mails[index].field == field { mails[index].asked = text }
+    mutating func wasAsked(in field: FieldIdentity, with text: AgentMailText) -> AgentMailText? {
+        guard let index = mails.firstIndex(where: { $0.field == field }) else { return nil }
+        defer { mails[index].asked = text }
+        return mails[index].asked
     }
 
     mutating func keep(only fields: [FieldIdentity]) { mails.removeAll { !fields.contains($0.field) } }

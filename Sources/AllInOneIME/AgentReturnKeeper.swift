@@ -49,11 +49,12 @@ final class AgentReturnKeeper {
         (typed.pane, unseen.pane) = (pane, .unknown)
         returns.asked(token, at: unseen, now: readers.now())
         asked[token] = Asked(field: field, pane: pane)
+        let earlier = fields.filter { $0.value == field }.map(\.key)
         fields[token] = field
         boxes.wasTypedIn(field, at: typed)
         lastReturn = ProcessInfo.processInfo.systemUptime
         watch()
-        Task { place.isMail ? await lookAtMail(field, at: typed) : await look() }
+        Task { place.isMail ? await lookAtMail(field, at: typed, after: earlier) : await look() }
         return { id in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.began(id, asked: token, at: place, in: field) }
@@ -71,7 +72,7 @@ final class AgentReturnKeeper {
         Task { await look() }
     }
 
-    private func lookAtMail(_ field: FieldIdentity, at place: AgentPlace) async {
+    private func lookAtMail(_ field: FieldIdentity, at place: AgentPlace, after earlier: [String]) async {
         guard let text = await readers.settledText(of: field, in: place.app) else {
             log.notice("a task was asked in a field of a mail app that isn't told well enough: its result is only told")
             for (token, task) in asked where task.field == field {
@@ -80,7 +81,13 @@ final class AgentReturnKeeper {
             }
             return
         }
-        mails.wasAsked(in: field, with: text)
+        if let before = mails.wasAsked(in: field, with: text), before != text {
+            for id in earlier {
+                returns.onlyTell(id)
+                shown[id] = nil
+                for token in asked.keys where token == id || asked[token]?.id == id { asked[token]?.isElsewhere = true }
+            }
+        }
         await look()
         returns.sawInFront(AgentField(app: place.app, place: place.place, pane: place.pane, text: "", inFront: true))
     }
@@ -359,9 +366,10 @@ final class AgentReturnKeeper {
 
     private func forgetOthers() {
         let givenUp = Set(returns.takeGivenUp().map(\.id))
-        for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) {
+        for (id, field) in fields where !returns.ids.contains(id) || returns.isPut(id) {
             shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : shown[id]?.putIn
             if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
+            if mails.holds(field) { returns.letGo(id) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }
         mails.keep(only: Array(fields.values))

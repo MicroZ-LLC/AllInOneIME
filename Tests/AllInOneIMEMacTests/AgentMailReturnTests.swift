@@ -38,6 +38,13 @@ struct AgentMailReturnTests {
         #expect(report["settled"] == "in" && report["puts"] == "1" && report["other"] == "Dear Carl", "\(report)")
     }
 
+    @Test func askedAgainFurtherDownTheFirstResultIsToldAndTheSecondGoesIn() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-again")
+        #expect(report["firstListed"] == "none" && report["firstOutcome"] == "notKept", "it would go in where the second was asked: \(report)")
+        #expect(report["settled"] == "in" && report["puts"] == "1" && report["watching"] == "false", "\(report)")
+        #expect(report["text"] == "|Numbers:Hi Bob,|here they are.||Best,|Ann|On Monday Bob wrote:", "\(report)")
+    }
+
     @Test func aSubjectLineIsNoPlaceForAResult() throws {
         let report = try ControllerOffMainChild.run("agent-mail-subject")
         #expect(report["outcome"] == "notKept" && report["puts"] == "0" && report["listed"] == "none", "\(report)")
@@ -110,6 +117,20 @@ enum AgentMailHarness {
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0.replacingOccurrences(of: "\n", with: "\\n") } ?? "in" } }
         }
 
+        private static func askAgain(at place: AgentPlace, after first: (@Sendable (String) -> Void)?) {
+            first?("first")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            mails.set("M", "\nNumbers:" + mail.dropFirst(), caret: 9..<9)
+            let began = keeper.keep(place, typedIn: TypedIn(identity: FieldIdentity(element: "M" as CFString)))
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            began?("task")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            AgentReturnRound.say("firstListed", keeper.shown["first"].map { "\($0.stage)" } ?? "none")
+            AgentReturnRound.wait {
+                AgentReturnRound.say("firstOutcome", await keeper.ended("first", reply: "A sum", succeeded: true))
+            }
+        }
+
         static func run(_ way: String) {
             let say = AgentReturnRound.say
             setUp()
@@ -125,7 +146,7 @@ enum AgentMailHarness {
                 mails.set("M", mail, caret: 1..<1)
             }
             RunLoop.main.run(until: Date().addingTimeInterval(1))
-            began?("task")
+            if way == "agent-mail-again" { askAgain(at: place, after: began) } else { began?("task") }
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             say("listedAtFirst", keeper.shown["task"].map { "\($0.stage)" } ?? "none")
             switch way {

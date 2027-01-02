@@ -222,8 +222,10 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   In Outlook it goes into the email you were writing, at the cursor, also while you are in another app; the signature and the
   quoted text stay as they are. It goes in only while that email is open with the text and the cursor as you left them, and
   only into its body, not the subject. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
-  own window and in the main window. `⌘Z` takes the result out again, and may take the last words you typed before it along;
-  `⇧⌘Z` brings them back. Outlook on the web gets a notification only.
+  own window and in the main window. An email you write in the main window is closed as soon as you open another there: the
+  result is then only told, so write in the email's own window if you want to read others meanwhile. `⌘Z` takes the result out
+  again together with the last words you typed before it; `⇧⌘Z` brings back your words, not the result (it stays in `@tasks`).
+  Outlook on the web gets a notification only.
 - **Going back to where a background `@agent` task was asked** (a click on it in the menu bar panel, or `⏎` in `@tasks`) works
   from every app, as far as the app lets the input method see. The app comes to the front, then through Accessibility the same
   window, its tab and the text field, when they are still there. In Slack the conversation or thread opens, with the caret in
