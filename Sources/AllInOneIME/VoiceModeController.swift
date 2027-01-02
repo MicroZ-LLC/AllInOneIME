@@ -11,6 +11,7 @@ final class VoiceModeController: ObservableObject {
 
     @Published private(set) var mode = VoiceMode()
     @Published var isPointedAt = false
+    @Published private(set) var isPlacing = false
     var clip: (url: URL, speed: Double)?
     var standIn: (@MainActor (_ id: Int, _ hears: @escaping ModelDictation.Text, _ ends: @escaping ModelDictation.Finish) -> AnyObject)?
     var touched: @MainActor (_ within: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
@@ -65,21 +66,24 @@ final class VoiceModeController: ObservableObject {
     private func hide() {
         guard let panel else { return }
         perform(mode.discard())
-        (mode, isPointedAt) = (VoiceMode(), false)
+        (mode, isPointedAt, isPlacing) = (VoiceMode(), false, false)
         clock?.invalidate()
         clock = nil
         panel.orderOut(nil)
         self.panel = nil
     }
 
-    func press() { perform(mode.press(field: field?.name, now: now)) }
+    func press() {
+        guard !isPlacing else { return }
+        perform(mode.press(field: field?.name, now: now))
+    }
 
     func copy() { perform(mode.copy()) }
 
     func discard() { perform(mode.discard()) }
 
     func putKept() {
-        findField(byItself: false) { [self] name in
+        findField { [self] name in
             guard name != nil else { return NSSound.beep() }
             perform(mode.putKept())
         }
@@ -102,8 +106,10 @@ final class VoiceModeController: ObservableObject {
         runClock()
     }
 
+    private var isResting: Bool { [.ready, .kept, .unsure].contains(mode.phase) }
+
     private func runClock() {
-        guard clock == nil, mode.phase != .ready, mode.phase != .kept else { return }
+        guard clock == nil, !isResting else { return }
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated { VoiceModeController.shared.tick() }
         }
@@ -111,10 +117,40 @@ final class VoiceModeController: ObservableObject {
 
     private func tick() {
         perform(mode.tick(now: now, limit: LiveConfig.current.voiceLimit, nothingHeard: nothingHeard))
-        guard mode.phase == .ready || mode.phase == .kept else { return }
+        guard isResting else { return }
         clock?.invalidate()
         clock = nil
     }
+}
+
+@MainActor
+private struct TextArrival {
+    private static let looks: [Duration] = [.milliseconds(30), .milliseconds(70), .milliseconds(150), .milliseconds(300), .milliseconds(450)]
+    private static let compared = 12
+    private let client: IMKTextInput
+    private let ending: String
+    private let caretBefore: Int
+
+    init(_ text: String, in client: IMKTextInput) {
+        (self.client, ending, caretBefore) = (client, Self.plain(String(text.suffix(Self.compared))), client.selectedRange().location)
+    }
+
+    func isSeen() async -> Bool {
+        for pause in Self.looks {
+            try? await Task.sleep(for: pause)
+            if isThere { return true }
+        }
+        return false
+    }
+
+    private var isThere: Bool {
+        let (caret, length) = (client.selectedRange().location, ending.utf16.count)
+        guard caret != NSNotFound, caret != caretBefore, caret >= length else { return false }
+        let before = client.attributedSubstring(from: NSRange(location: caret - length, length: length))?.string
+        return before.map(Self.plain) == ending
+    }
+
+    private static func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{A0}", with: " ") }
 }
 
 extension VoiceModeController {
@@ -131,9 +167,9 @@ extension VoiceModeController {
         return Field(controller: controller, client: client)
     }
 
-    private func findField(byItself: Bool, _ found: @escaping @MainActor (_ name: String?) -> Void) {
+    private func findField(_ found: @escaping @MainActor (_ name: String?) -> Void) {
         guard let asked = field else { return found(nil) }
-        let name = asked.name, mustTell = byItself && asked.controller.wakesTree(asked.client.bundleIdentifier())
+        let name = asked.name, mustTell = asked.controller.wakesTree(asked.client.bundleIdentifier())
         askForPassword(asked) { [self] isPassword in
             let takesText = isPassword.map { !$0 } ?? !mustTell
             found(takesText && field?.name == name ? name : nil)
@@ -151,10 +187,19 @@ extension VoiceModeController {
     }
 
     private func put(_ text: String) {
-        guard let field, field.controller.insertUnlessPassword(text, into: field.client) else { return }
+        guard !isPlacing, let field else { return }
+        let arrival = TextArrival(text, in: field.client)
+        guard field.controller.insertUnlessPassword(text, into: field.client) else { return }
         field.controller.received(.textPutInWithoutKey)
-        mode.placed(now: now)
-        log.notice("voice mode: put in (\(text.count, privacy: .public) chars)")
+        isPlacing = true
+        Task { @MainActor in
+            let arrived = await arrival.isSeen()
+            guard isPlacing else { return }
+            isPlacing = false
+            if arrived { mode.placed(now: now) } else { mode.notSeen(now: now) }
+            log.notice("voice mode: put in (\(text.count, privacy: .public) chars), seen in the field: \(arrived, privacy: .public)")
+            runClock()
+        }
     }
 
     @available(macOS 26.0, *)
@@ -196,7 +241,7 @@ extension VoiceModeController {
         dictation = nil
         switch result {
         case let .success(text):
-            findField(byItself: true) { [self] name in
+            findField { [self] name in
                 let stays = name != nil && !touched(now - stoppedAt)
                 perform(mode.finished(text, id: id, field: stays ? name : nil, now: now, nothingHeard: nothingHeard))
             }

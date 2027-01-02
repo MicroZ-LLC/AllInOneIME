@@ -156,7 +156,7 @@ extension SelfTest {
         _ = pump(timeout: 0.6) { false }
         picture("4-kept", in: directory)
         mode.putKept()
-        check(client.inserted.count == before + 1 && mode.mode.phase == .placed, "Put in Field puts it there")
+        check(pump(timeout: 2) { mode.mode.phase == .placed } && client.inserted.count == before + 1, "Put in Field puts it there")
         controller.deactivateServer(client)
         record(mode, nil, in: directory)
         mode.press()
