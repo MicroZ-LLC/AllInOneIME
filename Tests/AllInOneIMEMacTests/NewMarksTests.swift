@@ -191,7 +191,7 @@ struct NewMarksTests {
             }
 
             static func isMark(_ color: NSColor?) -> Bool {
-                guard let color = color?.usingColorSpace(.sRGB), color.alphaComponent > 0.9 else { return false }
+                guard let color, color.colorSpace.colorSpaceModel == .rgb, color.alphaComponent > 0.9 else { return false }
                 return [(0x0A, 0x6C, 0xFF), (0x5A, 0xA7, 0xFF)].contains { red, green, blue in
                     abs(color.redComponent - CGFloat(red) / 255) + abs(color.greenComponent - CGFloat(green) / 255)
                         + abs(color.blueComponent - CGFloat(blue) / 255) < 0.06

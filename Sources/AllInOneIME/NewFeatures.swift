@@ -98,7 +98,13 @@ enum NewMark {
 }
 
 struct NewDot: View {
-    var body: some View { Circle().fill(Color(nsColor: NewMark.color)).frame(width: 8, height: 8).accessibilityHidden(true) }
+    var ringed = false
+
+    var body: some View {
+        Circle().fill(Color(nsColor: NewMark.color)).frame(width: 8, height: 8)
+            .background(Circle().fill(.white).padding(-1.5).opacity(ringed ? 1 : 0))
+            .accessibilityHidden(true)
+    }
 }
 
 final class MenuBarNewDot: NSView {
@@ -113,8 +119,8 @@ final class MenuBarNewDot: NSView {
     }
 
     static func place(in mark: NSRect, flipped: Bool) -> NSRect {
-        let side = mark.width * 0.36
-        return NSRect(x: mark.maxX - side, y: flipped ? mark.minY : mark.maxY - side, width: side, height: side)
+        let side = mark.width * 0.36, right = side * 0.25, up = side * 0.5
+        return NSRect(x: mark.maxX - side + right, y: flipped ? mark.minY - up : mark.maxY - side + up, width: side, height: side)
     }
 
     static func cleared(_ mark: NSImage) -> NSImage {

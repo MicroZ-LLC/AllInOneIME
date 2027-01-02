@@ -259,7 +259,7 @@ struct SettingsSidebarRow: View {
                 Spacer(minLength: 4)
                 if let worst { dot(worst).padding(.trailing, 5) }
                 if updates > 0 { count.padding(.trailing, 5) }
-                if isNew { NewDot().padding(.trailing, 5) }
+                if isNew { NewDot(ringed: selected).padding(.trailing, 5) }
             }
         } icon: {
             icon
@@ -275,7 +275,7 @@ struct SettingsSidebarRow: View {
             .overlay(alignment: worst == nil ? .topTrailing : .bottomTrailing) {
                 if updates > 0 { count.offset(x: 8, y: worst == nil ? -5 : 4) }
             }
-            .overlay(alignment: .topLeading) { if isNew { NewDot().offset(x: -4, y: -3) } }
+            .overlay(alignment: .topLeading) { if isNew { NewDot(ringed: selected).offset(x: -4, y: -3) } }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
