@@ -28,6 +28,12 @@ struct NewMarksTests {
         try expect("DRAWN again icon=0 gear=0 panel=0 sidebar=0 compact=0 inputs=0", in: Self.drawn)
     }
 
+    @Test func thePanelsSettingsButtonSaysThereIsSomethingNew() throws {
+        try expect("SPOKEN off AllInOneIME 设置", in: Self.drawn)
+        try expect("SPOKEN on AllInOneIME 设置：新功能", in: Self.drawn)
+        try expect("SPOKEN again AllInOneIME 设置", in: Self.drawn)
+    }
+
     @Test func lookingAtItOnceIsEnough() throws {
         try expect("LOOKED before=1 open=true after=0")
         try expect("RESTARTED marked=0")
@@ -216,7 +222,8 @@ struct NewMarksTests {
                 pump(0.5)
                 let gearMarks = marks(gear.contentView, "gear-\(state)")
                 gear.close()
-                let panelMarks = marks(candidates(appearance), "panel-\(state)")
+                let list = candidates(appearance), panelMarks = marks(list, "panel-\(state)")
+                say("SPOKEN \(state) \((list.accessibilityChildren()?.last as? NSAccessibilityElement)?.accessibilityLabel() ?? "nothing")")
                 func settings(_ page: SettingsPage, compact: Bool, _ name: String) -> Int {
                     let window = SettingsWindow.makeWindow(model, page: page, sidebar: SettingsSidebarModel(defaults: nil, compact: compact))
                     window.appearance = appearance

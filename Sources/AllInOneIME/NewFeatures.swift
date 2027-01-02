@@ -37,6 +37,7 @@ final class NewFeatures: ObservableObject {
     private static func showOutsideSettings(_ hasNews: Bool) {
         MenuBarIcon.shared.setHasNews(hasNews)
         CandidateView.settingsPlaced = { $0.placeNewDot() }
+        CandidateView.settingsSpoken = NewMark.spoken(PanelAccessibility.settingsLabel, hasNews)
     }
 
     func follow(_ config: Config) {

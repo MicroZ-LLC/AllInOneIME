@@ -29,6 +29,6 @@ jobs:
           cp /tmp/new.swift Sources/AllInOneIME/StartWindow.swift
           git status --short
           worst=0
-          go AFTER '(NewMarks|StartWindow|StartGame|SettingsOffMain)'
+          go AFTER '(NewMarks|StartWindow|StartGame|SettingsOffMain|CandidatePanelAccessibility|PanelHeaderAccessibility|PanelSettingsButton)'
           make lint-local > /tmp/lint.txt 2>&1; l=$?; echo "LINT $l"; [ $l = 0 ] || { tail -25 /tmp/lint.txt; worst=$l; }
           exit $worst
