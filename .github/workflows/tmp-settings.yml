@@ -1,0 +1,30 @@
+# Temporary: what opening Settings spends its time on. Removed before any pull request.
+name: Settings opening trial
+on:
+  push:
+    branches: [claude/project-thread-29ryah]
+    paths: [.github/workflows/tmp-settings.yml]
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - run: make app SIGN_IDENTITY= > build.log 2>&1 || { tail -60 build.log; exit 1; }
+      - name: open it
+        run: |
+          app=build/AllInOneIME.app/Contents/MacOS/AllInOneIME
+          cp "$(swift build -c release --show-bin-path)/AllInOneIME" $app; install_name_tool -add_rpath "$PWD/ThirdParty/librime/dist/lib" $app 2>/dev/null || true
+          codesign --force --sign - build/AllInOneIME.app
+          for round in 1 2 3; do
+            sample AllInOneIME 8 1 -wait -file sample$round.txt > /dev/null 2>&1 & s=$!
+            sleep 2; $app --settings > run$round.txt 2>&1 & pid=$!
+            wait $s || true; kill -9 $pid 2>/dev/null || true; sleep 1
+          done
+          log show --last 3m --style compact --predicate 'process == "AllInOneIME" AND eventMessage BEGINSWITH "main thread"' | tail -40 | cut -c1-600
+          ls -l sample*.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: samples, path: "sample*.txt"}
