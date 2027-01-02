@@ -16,7 +16,9 @@ The job is bigger than a question: change code, look into a page, run something.
 4. Click the notification to go back to where you asked. The result shows beside the caret there; press `⏎` to put it in. The
    task in the menu bar panel does the same. To go on with the session, right-click the task there and open it in Terminal.
 5. Asked in a Slack message box, the result goes back into that box when it is empty, ready for you to send. Then no notification comes. If the box holds text, or you are in another chat, a notification tells you. Click it to go to that chat; the result goes in once the box is empty.
-   You get only the notification when the result is longer than 4,000 characters, when a day has passed since you asked, when the input method was restarted in between, or for what Claude replies after a question of its own that you answered in Terminal. A task that runs for more than a day isn't followed any more: look it up with `@tasks`.
+6. Asked in an email you are writing in Outlook for Mac, the result goes back into that email, where the cursor stood, above your signature and the quoted text. It stays a draft: you read it and send it. If you wrote on in that email meanwhile, moved the cursor or closed it, nothing goes in and a notification tells you.
+
+In both you get only the notification when the result is longer than 4,000 characters, when a day has passed since you asked, when the input method was restarted in between, or for what Claude replies after a question of its own that you answered in Terminal. A task that runs for more than a day isn't followed any more: look it up with `@tasks`.
 
 ## Example
 

@@ -215,10 +215,15 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
 - **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
   Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
   In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
-- **The result of a background `@agent` task** goes back into the message box it was asked in, in Slack only: Slack tells
+- **The result of a background `@agent` task** goes back where it was asked in two apps, Slack and Outlook for Mac. Slack tells
   Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
   thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
   notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
+  In Outlook it goes into the email you were writing, at the cursor, also while you are in another app; the signature and the
+  quoted text stay as they are. It goes in only while that email is open with the text and the cursor as you left them, and
+  only into its body, not the subject. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
+  own window and in the main window. `⌘Z` takes the result out again, and may take the last words you typed before it along;
+  `⇧⌘Z` brings them back. Outlook on the web gets a notification only.
 - **Going back to where a background `@agent` task was asked** (a click on it in the menu bar panel, or `⏎` in `@tasks`) works
   from every app, as far as the app lets the input method see. The app comes to the front, then through Accessibility the same
   window, its tab and the text field, when they are still there. In Slack the conversation or thread opens, with the caret in
@@ -234,8 +239,8 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   still had that permission opens too, without the caret being set (by code).
 - **The result beside the caret** once you are back at a finished task's place: in every app where AllInOneIME types, when a
   text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
-  you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box by itself or
-  still waits for that box. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
+  you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box or Outlook email
+  by itself or still waits for it. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
   when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
   goes in before you press a key.
   `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
