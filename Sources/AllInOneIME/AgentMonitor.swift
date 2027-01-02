@@ -10,7 +10,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private static let key = "agentWatch"
     private static let resultsKey = "agentResultsOnTheirWay"
     private static let putInKey = "agentResultsPutIn"
-    private nonisolated static let goesBackKey = "agentGoesBack"
+    nonisolated static let goesBackKey = "agentGoesBack"
     private let host: AgentMonitorHost
     private let keeper: AgentReturnKeeper
     private let spots: AgentSpots?
@@ -394,26 +394,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func store(_ tasks: AgentWatch, _ key: String) {
         if let data = try? JSONEncoder().encode(tasks) { host.store(data, key) }
-    }
-
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                            withCompletionHandler completionHandler: @escaping () -> Void) {
-        let info = response.notification.request.content.userInfo
-        let (id, result) = (info["agent"] as? String, info[ScriptTasks.resultKey] as? String)
-        let goesBack = info[Self.goesBackKey] as? Bool == true
-        let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
-        let version = info[SystemUpdateNotices.versionKey] as? String
-        DispatchQueue.main.async {
-            if let id { MainActor.assumeIsolated { AgentMonitor.shared.follow(id, goesBack: goesBack) } }
-            if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
-            if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update, version: version) } }
-            completionHandler()
-        }
-    }
-
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound])
     }
 }
 

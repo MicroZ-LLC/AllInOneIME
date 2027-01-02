@@ -1,5 +1,6 @@
 enum AboutOffMainReviewChild {
     static let ways = #"""
+    import UserNotifications
 
     extension P2 {
         final class SourceLooks: @unchecked Sendable {
@@ -70,6 +71,42 @@ enum AboutOffMainReviewChild {
             say("shownAtOnce", SettingsWindow.shared.isVisible)
         }
 
+        final class Click: UNNotificationResponse, @unchecked Sendable {
+            final class Shown: UNNotification, @unchecked Sendable {
+                override var request: UNNotificationRequest {
+                    let content = UNMutableNotificationContent()
+                    content.userInfo = [ScriptTasks.resultKey: "gone.txt"]
+                    return UNNotificationRequest(identifier: "click", content: content, trigger: nil)
+                }
+            }
+
+            override var notification: UNNotification { Self.decoded(Shown.self) ?? super.notification }
+            override var actionIdentifier: String { UNNotificationDefaultActionIdentifier }
+
+            static func decoded<Told: NSObject & NSCoding>(_ told: Told.Type) -> Told? {
+                let empty = NSKeyedArchiver(requiringSecureCoding: false)
+                return (try? NSKeyedUnarchiver(forReadingFrom: empty.encodedData)).flatMap { Told(coder: $0) }
+            }
+        }
+
+        static func reopenAfterClick() {
+            _ = NSApplication.shared
+            SettingsModel.looksUpKeys = false
+            var config = Config.default
+            config.uiLanguage = "en"
+            write(config, to: home.appendingPathComponent("config.json"))
+            UpdateController.shared.firstShown = .nothing
+            guard let click = Click.decoded(Click.self) else { return say("clicked", "no click") }
+            var handled = false
+            let center = unsafeBitCast(NSObject(), to: UNUserNotificationCenter.self)
+            AgentMonitor.shared.userNotificationCenter(center, didReceive: click) { handled = true }
+            say("clicked", pump(5) { handled })
+            _ = IMEAppDelegate.shared.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+            say("shownByClick", SettingsWindow.shared.isVisible)
+            _ = IMEAppDelegate.shared.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+            say("shownNext", SettingsWindow.shared.isVisible)
+        }
+
         static func addedWhenBack(active: Bool) {
             _ = NSApplication.shared
             let looks = SourceLooks([false, true])
@@ -91,6 +128,7 @@ enum AboutOffMainReviewChild {
             case "reopen-undecided-step": reopenBeforeFirstShown(moved: true)
             case "reopen-undecided-nothing": reopenBeforeFirstShown(moved: false)
             case "reopen-decided": reopenOnceDecided()
+            case "reopen-after-click": reopenAfterClick()
             case "added-while-away": addedWhenBack(active: false)
             case "added-while-back": addedWhenBack(active: true)
             default: return false

@@ -23,6 +23,12 @@ struct AboutOffMainReviewTests {
         #expect(report["shownAtOnce"] == "true", "a reopen after the launch was decided showed nothing: \(report)")
     }
 
+    @Test func aClickOnANotificationThatLeadsElsewhereDoesNotOpenSettings() throws {
+        let report = try Review076SecondPassChild.run("reopen-after-click")
+        #expect(report["clicked"] == "true" && report["shownByClick"] == "false", "the click opened Settings: \(report)")
+        #expect(report["shownNext"] == "true", "Settings can't be opened right after a click on a notification: \(report)")
+    }
+
     @Test func aLookAnsweredAfterTheUserLeftDoesNotBringSettingsBack() throws {
         let report = try Review076SecondPassChild.run("added-while-away")
         #expect(report["notAdded"] == "true" && report["added"] == "true" && report["looks"] == "2", "\(report)")
