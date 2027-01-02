@@ -27,6 +27,9 @@ struct TranslateAsYouTypeRow: View {
             titled(.translateAsYouType)
         }
         .settingsRow(.translateAsYouType, shown: model.spot)
-        .onChange(of: model.config.translateAsYouType) { model.save() }
+        .onChange(of: model.config.translateAsYouType) {
+            model.save()
+            NewFeatures.shared.settle(.translateAsYouType)
+        }
     }
 }

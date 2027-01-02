@@ -77,6 +77,7 @@ extension AllInOneIMEInputController {
         let allowed = config.allowsAI(in: app)
         perform(composer.setTranslateMode(allowed ? session : nil), client: nil)
         MenuBarIcon.shared.setTranslating(true)
+        NewFeatures.shared.settle(.translateAsYouType)
         showOnNotice(session, allowed: allowed)
     }
 

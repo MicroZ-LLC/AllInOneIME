@@ -126,7 +126,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
     MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
-    MainActor.assumeIsolated { InputSourceStatus.shared.start(); UpdateController.shared.start(); VoiceModeController.shared.start() }
+    MainActor.assumeIsolated { InputSourceStatus.shared.start(); UpdateController.shared.start(); VoiceModeController.shared.start(); NewFeatures.configParsed() }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
     }
@@ -141,7 +141,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     let retryEnglishWords = LiveConfig.parsedAnew
     LiveConfig.parsedAnew = {
         retryEnglishWords()
-        for follow: () -> Void in [WeekStatsShared.keepOwnCommands, UpdateController.configParsed] { follow() }
+        for follow: () -> Void in [WeekStatsShared.keepOwnCommands, UpdateController.configParsed, NewFeatures.configParsed] { follow() }
         sharedConverter.questionSessionsFollow(LiveConfig.current)
     }
     WeekStatsShared.keepOwnCommands()

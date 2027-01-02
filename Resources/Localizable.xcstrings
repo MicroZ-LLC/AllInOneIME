@@ -5547,6 +5547,53 @@
         }
       }
     },
+    "After an update, new features have a blue mark. It goes away once you've looked at the feature or used it." : {
+      "comment" : "更新后，新功能旁边有蓝色记号。看过或用过就没了。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einem Update sind neue Funktionen blau markiert. Die Markierung verschwindet, sobald du die Funktion angesehen oder benutzt hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras una actualización, las funciones nuevas llevan una marca azul. Desaparece cuando has visto la función o la has usado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après une mise à jour, les nouveautés portent un repère bleu. Il disparaît une fois la fonctionnalité consultée ou utilisée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート後、新機能に青い印が付きます。機能の説明を見るか、使うと消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 후 새 기능에 파란색 표시가 붙습니다. 기능을 살펴보거나 사용하면 사라집니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após uma atualização, os recursos novos têm uma marca azul. Ela some depois que você vê ou usa o recurso."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新後，新功能旁邊有藍色記號。看過或用過就沒了。"
+          }
+        }
+      }
+    },
     "After the languages, a press of Caps Lock away: rows of this language's keywords and snippets" : {
       "comment" : "在输入语言后面，按大写锁定键切到它：列出这种编程语言的关键字和代码片段",
       "localizations" : {
@@ -8604,6 +8651,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "說話中英夾雜也聽得準"
+          }
+        }
+      }
+    },
+    "Blue marks on new features" : {
+      "comment" : "新功能标蓝点",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blaue Markierung für neue Funktionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcas azules en las funciones nuevas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repères bleus sur les nouveautés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新機能に青い印"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 기능에 파란색 표시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcas azuis nos recursos novos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能標藍點"
           }
         }
       }
@@ -22523,6 +22617,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增"
+          }
+        }
+      }
+    },
+    "New feature" : {
+      "comment" : "新功能",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Funktion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva función"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle fonctionnalité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新機能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 기능"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo recurso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能"
           }
         }
       }
