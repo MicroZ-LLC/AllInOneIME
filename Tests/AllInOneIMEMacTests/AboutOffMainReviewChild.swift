@@ -1,5 +1,6 @@
 enum AboutOffMainReviewChild {
     static let ways = #"""
+    import UserNotifications
 
     extension P2 {
         final class SourceLooks: @unchecked Sendable {
