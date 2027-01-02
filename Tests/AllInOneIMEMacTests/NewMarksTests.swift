@@ -178,7 +178,7 @@ struct NewMarksTests {
             }
 
             static func marks(_ view: NSView?, _ name: String) -> Int {
-                guard let view, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return -1 }
+                guard let view, let rep = sharp(view.bounds.size) else { return -1 }
                 view.cacheDisplay(in: view.bounds, to: rep)
                 if let folder = ProcessInfo.processInfo.environment["NEW_MARKS_PICTURES"] {
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
@@ -188,6 +188,13 @@ struct NewMarksTests {
                 }
                 say("PIXELS \(name) \(blue)")
                 return blue > 8 ? 1 : 0
+            }
+
+            static func sharp(_ size: NSSize) -> NSBitmapImageRep? {
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8,
+                                           samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+                rep?.size = size
+                return rep
             }
 
             static func isMark(_ color: NSColor?) -> Bool {
