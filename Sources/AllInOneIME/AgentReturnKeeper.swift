@@ -6,7 +6,7 @@ import AppKit
 final class AgentReturnKeeper {
     static let shared = AgentReturnKeeper()
 
-    enum Outcome { case settled, waiting, notKept }
+    enum Outcome { case settled, soon, waiting, notKept }
 
     var readers = AgentFieldReaders()
     var interval: TimeInterval = 2
@@ -89,7 +89,6 @@ final class AgentReturnKeeper {
             }
         }
         await look()
-        returns.sawInFront(AgentField(app: place.app, place: place.place, pane: place.pane, text: "", inFront: true))
     }
 
     private func giveUpMails(in app: String, seen: [Seen]) {
@@ -147,7 +146,7 @@ final class AgentReturnKeeper {
         guard returns.ids.contains(id), !returns.isPut(id) else { return .settled }
         shown[id] = shown[id]?.waiting
         log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
-        return .waiting
+        return shown[id]?.isMail == true && returns.isReady(id) ? .soon : .waiting
     }
 
     private static let looksAtOnce = 3
@@ -411,7 +410,8 @@ final class AgentReturnKeeper {
     }
 
     private func lookIfInFront() {
-        guard looking == nil, let app = readers.frontmost(), returns.apps.contains(app) else { return }
+        let front = readers.frontmost()
+        guard looking == nil, returns.apps.contains(where: { $0 == front || AgentPlace.isMail($0) && returns.isWaiting(in: $0) }) else { return }
         Task { await look() }
     }
 }

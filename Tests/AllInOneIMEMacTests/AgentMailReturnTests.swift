@@ -34,7 +34,13 @@ struct AgentMailReturnTests {
 
     @Test func aResultWaitsWhileTheUserTypesInAnotherMail() throws {
         let report = try ControllerOffMainChild.run("agent-mail-other")
-        #expect(report["outcome"] == "waiting" && report["whileTyping"] == "0", "\(report)")
+        #expect(report["outcome"] == "soon" && report["whileTyping"] == "0", "\(report)")
+        #expect(report["settled"] == "in" && report["puts"] == "1" && report["other"] == "Dear Carl", "\(report)")
+    }
+
+    @Test func aResultHeldBackByTypingGoesInOnceTheUserIsInAnotherApp() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-other-left")
+        #expect(report["outcome"] == "soon" && report["whileTyping"] == "0", "\(report)")
         #expect(report["settled"] == "in" && report["puts"] == "1" && report["other"] == "Dear Carl", "\(report)")
     }
 
@@ -155,17 +161,19 @@ enum AgentMailHarness {
             case "agent-mail-selected": mails.set("M", mail, caret: 1..<8)
             case "agent-mail-closed": mails.remove("M")
             case "agent-mail-emptied": mails.set("M", "", caret: 0..<0)
-            case "agent-mail-other":
+            case "agent-mail-other", "agent-mail-other-left":
                 mails.set("N", "Dear Carl", caret: 9..<9)
                 mails.focus("N")
                 used.withLock { $0 = true }
+                keeper.typed(0)
             default: front = "com.apple.Safari"
             }
             AgentReturnRound.wait {
                 say("outcome", await keeper.ended("task", reply: "Hi Bob,\nhere they are.", succeeded: true))
             }
-            if way == "agent-mail-other" {
+            if way.hasPrefix("agent-mail-other") {
                 say("whileTyping", mails.puts)
+                if way == "agent-mail-other-left" { front = "com.apple.Safari" }
                 used.withLock { $0 = false }
                 AgentReturnRound.wait { await keeper.look() }
                 say("other", mails.text("N"))
