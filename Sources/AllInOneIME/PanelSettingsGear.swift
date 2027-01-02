@@ -48,12 +48,14 @@ struct PanelSettingsGear: View {
     let look: GearLook
     let open: @MainActor () -> Void
     @Binding var hovering: Bool
+    @ObservedObject var news = NewFeatures.shared
 
     var body: some View {
         Button(PanelAccessibility.settingsLabel) { panel.click { open() } }
             .buttonStyle(GearStyle(ring: look.seesThrough, moves: look.moves, open: hovering))
             .onHover { hovering = $0 }
-            .accessibilityLabel(PanelAccessibility.settingsLabel)
+            .overlay(alignment: .topTrailing) { if !news.marked.isEmpty { NewDot().offset(x: -1, y: 1).allowsHitTesting(false) } }
+            .accessibilityLabel(NewMark.spoken(PanelAccessibility.settingsLabel, !news.marked.isEmpty))
             .help(PanelAccessibility.settingsLabel)
             .padding(.leading, look.seesThrough && hovering ? SettingsRing.side - SettingsRingView.openWidth(CandidateView.settingsWord) : 0)
     }

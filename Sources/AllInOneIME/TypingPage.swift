@@ -35,7 +35,7 @@ extension SettingsView {
 
     @ViewBuilder private var blocks: some View {
         let config = model.config
-        SettingsLinkBlock(symbol: "globe", title: SettingsSpot.inputLanguages.title, value: inputNames) { leave(to: .inputs) }
+        InputLanguagesBlock(value: inputNames) { leave(to: .inputs) }
         if let input = config.inputs.first(where: { Self.hasOptions($0, config) }) {
             SettingsLinkBlock(symbol: "textformat", title: InputLinkRow.title(input, config), value: InputLinkRow.value(input, config)) {
                 openLanguage(input)
@@ -59,6 +59,16 @@ extension SettingsView {
             }
         }
         .joined(separator: " · ")
+    }
+}
+
+struct InputLanguagesBlock: View {
+    let value: String
+    let open: () -> Void
+    @ObservedObject var news = NewFeatures.shared
+
+    var body: some View {
+        SettingsLinkBlock(symbol: "globe", title: SettingsSpot.inputLanguages.title, value: value, isNew: news.leads(to: .inputs), open: open)
     }
 }
 

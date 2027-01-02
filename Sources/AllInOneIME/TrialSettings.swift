@@ -46,6 +46,7 @@ extension SettingsModel {
     func setTrial(_ trial: Trial, on: Bool) {
         config.setTrial(trial, on: on)
         save()
+        if trial == .newMarks, persists { NewFeatures.shared.follow(config) }
         if trial == .voiceMode { ExtensionSourceController.postChanged() }
     }
 }
@@ -58,6 +59,7 @@ extension Trial {
         case .reselect: tr("选中打错的字重新选", "Pick again for selected Chinese")
         case .voiceModel: tr("说话中英混着也听得准", "Better at mixed Chinese and English")
         case .voiceMode: tr("语音模式", "Voice Mode")
+        case .newMarks: tr("新功能标蓝点", "Blue marks on new features")
         case .startGame: tr("新手引导小游戏", "Getting started as a game")
         }
     }
@@ -79,6 +81,9 @@ extension Trial {
         case .voiceMode:
             tr("屏幕底部常驻一个入口。点一下开始说，再点一下，字进光标所在的输入框。",
                "Stays at the bottom of the screen. Click to talk and click again: the text goes where the cursor is.")
+        case .newMarks:
+            tr("更新后，新功能旁边有蓝色记号。看过或用过就没了。",
+               "After an update, new features have a blue mark. It goes away once you've looked at the feature or used it.")
         case .startGame:
             tr("把“开始使用”变成几个小关，动手试一试。", "Turns Get Started into a few small levels to try by hand.")
         }

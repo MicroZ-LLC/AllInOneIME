@@ -7,6 +7,7 @@ struct FeatureHelp: Equatable {
     var line: String
     var note: String?
     var demo: FeatureDemo?
+    var feature: NewFeature?
 }
 
 extension SettingsSpot {
@@ -33,8 +34,9 @@ extension SettingsSpot {
     }
 
     var help: FeatureHelp? {
-        guard let demo else { return note.map { FeatureHelp(title: title, line: $0) } }
-        return FeatureHelp(title: title, line: demo.line, note: demoNote, demo: demo)
+        let feature = NewFeature.allCases.first { $0.spot == self }
+        guard let demo else { return note.map { FeatureHelp(title: title, line: $0, feature: feature) } }
+        return FeatureHelp(title: title, line: demo.line, note: demoNote, demo: demo, feature: feature)
     }
 
     private var demoNote: String? {
@@ -52,12 +54,17 @@ struct HelpMark: View {
     let help: FeatureHelp
     var clock: Clock = { $0.time(after: $1) }
     @StateObject var hover = HoverOpening()
+    @ObservedObject var news = NewFeatures.shared
 
     static let size: CGFloat = 24
 
+    private var isNew: Bool { help.feature.map { news.marked.contains($0) } ?? false }
+
+    private var ink: Color { hover.open ? .settingsAccent : isNew ? Color(nsColor: NewMark.color) : .quietText }
+
     var body: some View {
         Button { hover.show() } label: {
-            Image(systemName: "info.circle").font(.system(size: 13)).foregroundStyle(hover.open ? Color.settingsAccent : Color.quietText)
+            Image(systemName: isNew ? "info.circle.fill" : "info.circle").font(.system(size: 13)).foregroundStyle(ink)
                 .frame(width: Self.size, height: Self.size)
                 .background(Circle().fill(Color.primary.opacity(hover.open ? 0.1 : 0)))
                 .contentShape(Rectangle())
@@ -69,7 +76,8 @@ struct HelpMark: View {
             HelpBubble(help: help, clock: clock, hover: hover).onHover { hover.pointer(over: .popover, $0) }
         }
         .onDisappear { hover.leave() }
-        .accessibilityLabel(tr("\(help.title)是做什么的", "What \(help.title) does"))
+        .onChange(of: hover.open) { _, open in if open, let feature = help.feature { news.settle(feature) } }
+        .accessibilityLabel(NewMark.spoken(tr("\(help.title)是做什么的", "What \(help.title) does"), isNew))
         .accessibilityHint(help.line)
     }
 }

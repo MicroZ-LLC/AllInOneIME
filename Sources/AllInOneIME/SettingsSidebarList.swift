@@ -8,6 +8,7 @@ struct SettingsSidebarList: View {
     let updates: Int
     let full: Bool
     let pick: (SettingsPage) -> Void
+    @ObservedObject var news = NewFeatures.shared
 
     var body: some View {
         List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { pick(new) } })) {
@@ -24,7 +25,8 @@ struct SettingsSidebarList: View {
 
     @ViewBuilder private func row(_ item: SettingsPage) -> some View {
         let row = SettingsSidebarRow(page: item, worst: Self.worst(issues) { $0.sidebarPage == item },
-                                     updates: item == .commands ? updates : 0, full: full, selected: item == page.sidebarPage)
+                                     updates: item == .commands ? updates : 0, full: full, selected: item == page.sidebarPage,
+                                     isNew: news.leads(toSidebar: item))
         if item == SettingsPage.sidebar.first {
             row.background(SettingsSidebarPill(page: page))
         } else {
