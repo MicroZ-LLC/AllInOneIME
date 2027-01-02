@@ -406,13 +406,28 @@ class Prompt(unittest.TestCase):
         self.assertEqual(len(lowered), 1, lowered)
         self.assertRegex(lowered[0], r"source (isn't|is not) (here|there)")
 
-    def test_an_app_that_does_not_follow_the_core_yet_is_a_problem_only_when_the_description_hides_it(self):
+    def core_passage(self):
         text = " ".join(PATH.with_name("prompt.md").read_text(encoding="utf-8").split()).lower()
-        passage = text[text.index("for a pull request to the core, the mac app"):text.index("the pr's title and description")]
-        for words in (r"neither [^.]*\bdeclaration\b[^.]* nor [^.]*\bbehaviour\b[^.]*\bdescription states\b[^.]* problem",
-                      r"behaviour\b[^.]*\bdescription doesn't mention\b[^.]*\bapp relies on\b[^.]* is one"):
+        start = text.index("for a pull request to the core, first judge")
+        return text[start:text.index("the pr's title and description", start)]
+
+    def test_a_change_to_the_core_is_judged_by_itself_before_the_app_is_read(self):
+        alone, then, _ = self.core_passage().partition("then read the app")
+        self.assertTrue(then)
+        for words in (r"first judge the change by itself, as if the app (weren't|were not) there",
+                      r"wrong that way stays as serious as it is, whatever the description says"):
             with self.subTest(words=words):
-                self.assertRegex(passage, words)
+                self.assertRegex(alone, words)
+
+    def test_an_app_that_does_not_follow_the_core_yet_is_a_problem_only_when_the_description_hides_it(self):
+        app = self.core_passage().partition("then read the app")[2]
+        for words in (r"(isn't|is not) a problem for a [^.]*\bchanged declaration\b",
+                      r"behaviour that the description states and the app relies on, name the places in one finding of "
+                      r"low severity",
+                      r"behaviour that the description doesn't mention, and that the app relies on, is a problem like "
+                      r"any other"):
+            with self.subTest(words=words):
+                self.assertRegex(app, words)
 
 
 def git(folder, *args):
@@ -787,7 +802,7 @@ class TwoRepositories(TemporaryCheckout):
 
     def setUp(self):
         super().setUp()
-        os.environ["LC_ALL"] = "C"
+        os.environ.update(LC_ALL="C", GITHUB_ACTIONS="true")  # a CI run, wherever the tests run
         patch = mock.patch.object(self.module, "GITHUB", self.github.as_uri())
         patch.start()
         self.addCleanup(patch.stop)
@@ -986,6 +1001,30 @@ class OtherRepository(TwoRepositories):
                 self.leave(kind)
                 self.assert_missing(self.call(repo, base_ref, head))
                 self.assertEqual(tree(self.outside), {"README.md": b"MINE\n"})
+
+    def outside_ci(self, value):
+        os.environ.pop("GITHUB_ACTIONS", None)
+        if value is not None:
+            os.environ["GITHUB_ACTIONS"] = value
+
+    def test_outside_ci_what_is_at_that_path_stays_as_it_is(self):
+        cases = [(None, kind, APP, "tip") for kind in self.LEFT]
+        cases += [(None, "a nested build", CORE, "tip"), (None, "a nested build", APP, "no core"),
+                  (None, "a nested build", REPO, "tip")]
+        cases += [(value, "a nested build", APP, "tip") for value in ("", "false", "1")]
+        for value, kind, repo, head in cases:
+            with self.subTest(GITHUB_ACTIONS=value, there=kind, repo=repo, head=head):
+                self.outside_ci(value)
+                self.leave(kind)
+                before = tree(self.root)
+                self.assertIn("isn't here", self.call(repo, "mainline", head))
+                self.assertEqual(tree(self.root), before)
+                self.assertEqual(tree(self.outside), {"README.md": b"MINE\n"})
+                self.assertFalse((self.folder / "nothing").exists())
+
+    def test_outside_ci_the_source_is_put_where_nothing_is(self):
+        self.outside_ci(None)
+        self.assert_there(self.call(APP, "mainline", "tip"), CORE, "tip")
 
 
 class OtherRepositoryInMain(TwoRepositories):

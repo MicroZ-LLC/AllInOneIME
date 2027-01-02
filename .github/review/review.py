@@ -121,6 +121,9 @@ def other_repository(repo: str, base_ref: str, head: str) -> str:
         if OTHER in sh("git", "-c", "core.quotePath=true", "ls-tree", "--name-only", head).lower().splitlines():
             print(f"{OTHER} is in the pull request: nothing is put there", file=sys.stderr)
             return missing
+        if os.path.lexists(folder) and os.environ.get("GITHUB_ACTIONS") != "true":  # someone's own checkout
+            print(f"{OTHER} is there already: nothing is put there", file=sys.stderr)
+            return missing
         if folder.is_symlink() or folder.is_file():  # left by an earlier run: the workflows' cleaning keeps any .build/
             folder.unlink()
         elif folder.exists():
