@@ -82,6 +82,14 @@ struct PanelWidgetsStateTests {
         #expect(report["close.esc"] == "true", "\(report["output"] ?? "")")
     }
 
+    @Test func escClosesThePanelJustOpenedFromTheMenuBar() throws {
+        let report = try report()
+        #expect(report["esc.closes"] == "true", "Esc right after the click on the icon leaves the panel open: \(report["output"] ?? "")")
+        #expect(report["esc.searchField"] == "true", "Esc in the search field doesn't reach the field: \(report["output"] ?? "")")
+        #expect(report["esc.clearsTheSearchFirst"] == "true", "a search left from before isn't cleared first: \(report["output"] ?? "")")
+        #expect(report["esc.letGo"] == "true", "Esc stays taken from the other apps once the panel is closed: \(report["output"] ?? "")")
+    }
+
     @Test func noWidgetReadsTheStatsStore() throws {
         let folder = PanelWidgetsStateChild.repository.appendingPathComponent("Sources/AllInOneIME")
         for name in ["PanelWidgets.swift", "PanelWidgetLists.swift", "PanelWidgetExtras.swift", "PanelParts.swift"] {
@@ -146,6 +154,47 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
         && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
+}
+
+final class HeldEscape: EscapeKey {
+    var pressed: (@MainActor () -> Void)?
+    func take(_ pressed: @escaping @MainActor () -> Void) { self.pressed = pressed }
+    func letGo() { pressed = nil }
+}
+
+@MainActor func escClosesWithoutAClickFirst(below icon: CGRect) {
+    let escape = HeldEscape(), panel = FloatingPanel(sources: standIns().sources)
+    panel.checksOcclusion = false
+    panel.prepareWindow = { window in
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.escapeKey = escape
+    }
+    panel.show(below: icon)
+    let taken = escape.pressed != nil
+    panel.window?.becomeKey()
+    let leftToTheSearchField = escape.pressed == nil
+    panel.window?.resignKey()
+    let takenAgain = escape.pressed != nil
+    escape.pressed?()
+    print("esc: \(taken) \(leftToTheSearchField) \(takenAgain) \(panel.droppedDown) \(escape.pressed == nil)")
+    say("esc.closes", taken && takenAgain && !panel.droppedDown)
+    say("esc.searchField", leftToTheSearchField)
+    panel.show(below: icon)
+    panel.closeDropDown()
+    say("esc.letGo", escape.pressed == nil)
+    panel.taskQuery = "x"
+    panel.show(below: icon)
+    let loading = panel.tasks == .loading
+    escape.pressed?()
+    let clearedWhileLoading = !loading || (panel.taskQuery.isEmpty && panel.droppedDown)
+    panel.taskQuery = "x"
+    let listed = pump(5) { if case let .list(rows) = panel.tasks { !rows.isEmpty } else { false } }
+    escape.pressed?()
+    let clearedFirst = panel.taskQuery.isEmpty && panel.droppedDown
+    escape.pressed?()
+    print("esc.search: \(loading) \(clearedWhileLoading) \(listed) \(clearedFirst) \(panel.droppedDown)")
+    say("esc.clearsTheSearchFirst", clearedWhileLoading && listed && clearedFirst && !panel.droppedDown)
 }
 
 @MainActor func enhanced(_ on: Bool) {
@@ -492,6 +541,7 @@ MainActor.assumeIsolated {
     clicked.toggleDropDown(below: icon)
     clicked.window?.cancelOperation(nil)
     say("close.esc", !clicked.droppedDown)
+    escClosesWithoutAClickFirst(below: icon)
     say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)
 }

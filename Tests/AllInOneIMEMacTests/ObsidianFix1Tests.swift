@@ -15,10 +15,15 @@ struct ObsidianFix1Tests {
     }
 
     @Test func anAwakeTreeThatTellsNoElementIsNotWaitedFor() throws {
-        let report = try Self.run("awake-no-element")
-        let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
-        #expect(report["settled"] == "true" && reads < 6, "the selection read asked the app \(reads) times: \(report)")
-        #expect(report["manualSets"] == "1", "\(report)")
+        var quickest = TimeInterval.infinity
+        for _ in 0..<8 where quickest >= 0.3 {
+            let report = try Self.run("awake-no-element")
+            let reads = try #require(report["focusReadsAfterTheKey"].flatMap(Int.init), "\(report)")
+            #expect(report["settled"] == "true" && (1...5).contains(reads), "the selection read asked the app \(reads) times: \(report)")
+            #expect(report["manualSets"] == "1", "\(report)")
+            quickest = min(quickest, try #require(report["settledAfter"].flatMap(Double.init), "\(report)"))
+        }
+        #expect(quickest < 0.3, "the selection read waited in each of eight tries, \(quickest) s at least")
     }
 
     @Test func weChatIsNeitherWokenNorMarkedAfterAnUntoldSelection() throws {
@@ -263,9 +268,10 @@ extension Obs {
         pump(arrivalLimit) { calls().contains { $0.count == 5 && $0[0] == "set" && $0[2] == "AXManualAccessibility" } }
         pump(FocusedField.wakeTime + 0.1)
         let focusReads = { calls().filter { $0.count == 5 && $0[0] == "copy" && $0[2] == "AXFocusedUIElement" }.count }
-        let before = focusReads()
+        let before = focusReads(), start = ProcessInfo.processInfo.systemUptime
         trigger()
         say("settled", pump(arrivalLimit) { !controller.composer.selectionPending })
+        say("settledAfter", String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start))
         say("focusReadsAfterTheKey", focusReads() - before)
         sayCalls()
         controller.chromiumApp = { $0 == electron || $0 == weChat }

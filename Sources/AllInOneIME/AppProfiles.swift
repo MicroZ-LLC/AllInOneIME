@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -10,6 +11,12 @@ enum RecentApps {
     static let limit = 12
 
     static var apps: [String] { defaults.stringArray(forKey: key) ?? [] }
+
+    static func listed() async -> [String] { await onlyApps(in: apps) }
+
+    private nonisolated static func onlyApps(in ids: [String]) async -> [String] {
+        ids.filter { ListedApp.isApp(at: NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)) }
+    }
 
     static func record(_ app: String) {
         guard AppProfile.isBundleID(app), !app.hasPrefix("com.allinoneime."), apps.first != app else { return }
@@ -105,9 +112,10 @@ struct AddAppMenu: View {
     @ObservedObject var model: SettingsModel
     let has: (AppProfile) -> Bool
     let add: (String) -> Void
+    @State private var listed: [String] = []
 
     var body: some View {
-        let recent = RecentApps.apps.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
+        let recent = listed.filter { app in !(model.config.profile(for: app).map(has) ?? false) }
         Menu(tr("添加 App…", "Add App…")) {
             if !recent.isEmpty {
                 Section(tr("最近打过字的", "Typed in lately")) {
@@ -123,6 +131,7 @@ struct AddAppMenu: View {
             Button(tr("从「应用程序」里选…", "Choose from Applications…")) { chooseApp() }
         }
         .fixedSize().accessibilityLabel(tr("添加 App…", "Add App…"))
+        .task(id: RecentApps.apps) { listed = await RecentApps.listed() }
     }
 
     private func chooseApp() {

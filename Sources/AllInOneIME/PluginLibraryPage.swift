@@ -54,6 +54,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             if let now, !contents.shelf.tiles.contains(now) { (query, filter) = ("", .all) }
         }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
+        .onAppear { model.loadLibrary() }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
         .confirmationDialog(tr("移除这个插件？", "Remove this plugin?"),
@@ -238,7 +239,7 @@ struct PluginLibraryPage<Extensions: View>: View {
         if let section = CommandTiles.section(for: model.spot, in: shelf) {
             CommandTiles.reveal(section, in: shelf, proxy)
         } else if let tile = model.commandsPlace.picked(searching: searching) {
-            CommandTiles.reveal(tile, proxy)
+            CommandTiles.reveal(tile, in: shelf, proxy)
         }
     }
 
@@ -253,7 +254,7 @@ struct PluginLibraryPage<Extensions: View>: View {
         let grid = PluginShelfGrid(sections: shelf.sections.map { $0.tiles.map(\.id) }, columns: columns)
         guard let move = moves[key], let id = grid.moved(from: tile?.id, move), let next = shelf.tiles.first(where: { $0.id == id }) else { return }
         choose(next)
-        CommandTiles.reveal(next, proxy)
+        CommandTiles.reveal(next, in: shelf, proxy)
     }
 
     private func act(on tile: CommandShelf.Tile?, _ contents: CommandsContents) {

@@ -36,7 +36,7 @@ struct SettingsRedesignAcceptanceTests {
     static let voice = Words("Voice typing", "语音输入"), clipboard = Words("Clipboard history", "剪贴板历史")
     static let layout = Words("Candidate layout", "候选排列")
     static let hideSensitive = Words("Hide sensitive information before sending", "发送前隐藏敏感信息")
-    static let translate = Words("Translate as You Type (hold Shift 1 second)", "边打边译（长按 Shift 1 秒）")
+    static let translate = Words("Translate as You Type (hold Shift 2 seconds)", "边打边译（长按 Shift 2 秒）")
     static let modelAndConnection = Words("Model and Connection", "模型和连接")
 
     static func more(_ title: Words) -> Words { Words("More settings for \(title.english)", "\(title.chinese)的更多设置") }
