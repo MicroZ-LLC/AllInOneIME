@@ -1,0 +1,27 @@
+# Temporary: one timing test on the head and the baseline, in turns. Removed before any pull request.
+name: Trials together
+on:
+  push:
+    branches: [claude/project-thread-qd195n]
+concurrency:
+  group: trials-together
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  turns:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with: {path: head, persist-credentials: false}
+      - uses: actions/checkout@v5
+        with: {path: base, ref: 2d63aa0eb8b24735055e3bcb652d5bcf7f47a88a, persist-credentials: false}
+      - run: |
+          for v in head base; do (cd $v && make deps > /tmp/$v-deps.txt 2>&1 && swift build --build-tests > /tmp/$v-build.txt 2>&1) || { tail -40 /tmp/$v-*.txt; exit 1; }; done
+      - run: |
+          set +e
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_REQUIRE_RIME_DATA=1
+          one() { (cd $1; export ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core"; Scripts/test-tmpdir.sh swift test --skip-build --no-parallel --filter "[/.]bothOfTwoSameLettersComeInTheirPlacesWhenTheFirstIsRefusedLate\\(" > /tmp/$1$2.txt 2>&1); echo "$1 $2 $(grep -cE '^✔ Test bothOf' /tmp/$1$2.txt) $(uptime | sed 's/.*averages*: //')"; grep -E "^✘ Test bothOf.*recorded" /tmp/$1$2.txt | cut -c1-900; }
+          for n in $(seq 12); do if [ $((n % 2)) = 1 ]; then one head $n; one base $n; else one base $n; one head $n; fi; done
+          exit 0
