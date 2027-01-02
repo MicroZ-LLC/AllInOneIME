@@ -136,8 +136,10 @@ not used again. Settings → Privacy → Learned… lists it; Forget lets it try
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
 
-Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. The new
-kinds are not tested on screen yet.
+Answers in violet (`3+5=`, `300 EUR`) show in the same apps, and Tab adds them after what you typed in all of them. Tried on
+screen in signed test builds, on 2026-12-29 and 2026-12-30: `300 EUR`, `300 USD to TWD`, `15% of 230`, `9am to 5pm`, and
+`my email is ` in TextEdit. The other new kinds, an answer after a space for the rest, and apps that tell their text late
+are only covered by the unit tests so far.
 
 Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
 
