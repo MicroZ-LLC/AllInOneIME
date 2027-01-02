@@ -220,6 +220,6 @@ struct VoiceModeExtras: View {
     }
 
     private func cross(_ says: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel(says).help(says)
+        Button(action: action) { Image(systemName: "xmark") }.accessibilityLabel(says).help(says)
     }
 }

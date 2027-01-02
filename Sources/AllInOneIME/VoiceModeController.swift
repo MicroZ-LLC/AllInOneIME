@@ -7,6 +7,7 @@ import InputMethodKit
 final class VoiceModeController: ObservableObject {
     static let shared = VoiceModeController()
     static let closedKey = "voiceModeClosed"
+    private static let lastSyllable = 0.2
 
     @Published private(set) var mode = VoiceMode()
     @Published var isPointedAt = false
@@ -90,7 +91,7 @@ final class VoiceModeController: ObservableObject {
             case let .start(id): listen(id)
             case let .stop(id):
                 stoppedAt = now
-                if #available(macOS 26.0, *), let session = current(id) { session.stop() }
+                stopAfterLastSyllable(id)
             case let .cancel(id): cancel(id)
             case let .put(text): put(text)
             case let .copy(text):
@@ -159,6 +160,12 @@ extension VoiceModeController {
     @available(macOS 26.0, *)
     private func current(_ id: Int) -> (any Dictating)? {
         (dictation as? any Dictating).flatMap { $0.id == id ? $0 : nil }
+    }
+
+    private func stopAfterLastSyllable(_ id: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastSyllable) { [self] in
+            if #available(macOS 26.0, *), let session = current(id) { session.stop() }
+        }
     }
 
     private func cancel(_ id: Int) {
