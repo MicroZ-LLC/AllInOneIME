@@ -1,0 +1,52 @@
+# Temporary: all of this change's Mac tests, in parts, on GitHub's Mac. Removed before the pull request is ready.
+name: Typing speed tests
+on:
+  push:
+    branches: [claude/project-thread-k9gzhr]
+concurrency:
+  group: typing-speed
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    env:
+      AWS_CONFIG_FILE: /nonexistent/aws-config
+      AWS_SHARED_CREDENTIALS_FILE: /nonexistent/aws-credentials
+      SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES: "0"
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
+      ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+      ALLINONEIME_REQUIRE_RIME_DATA: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: make deps
+      - run: swift build --build-tests 2>&1 | tail -3
+      - name: The tests of this part
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -o pipefail
+          export ALLINONEIME_CORE_DIR="$(Scripts/core-dir.sh)"
+          swift test list --skip-build 2>/dev/null | sed -nE 's/^[A-Za-z]+\.([A-Za-z0-9_]+)\/.*/\1/p' | sort -u > suites.txt
+          awk -v p="$PART" 'NR % 4 == p' suites.txt > part.txt
+          echo "$(wc -l < suites.txt) suites, $(wc -l < part.txt) here"
+          filter="\\.($(paste -sd'|' - < part.txt))/"
+          Scripts/test-tmpdir.sh swift test --skip-build --filter "$filter" > after.log 2>&1 || true
+          grep "Test run with" after.log || { tail -50 after.log; exit 1; }
+          grep -E '✘ Test [^ ]+ .*(failed after)' after.log | sed -E 's/.*✘ Test "?([A-Za-z0-9_]+).*/\1/' | sort -u > failed.txt
+          echo "failed at first: $(paste -sd' ' - < failed.txt)"
+          [ -s failed.txt ] || exit 0
+          again="/($(paste -sd'|' - < failed.txt))\\("
+          run() { Scripts/test-tmpdir.sh swift test --no-parallel --filter "$again" > "$1" 2>&1 || true; grep -E "Test run with|✘ Test .*failed after" "$1" | sed "s/^/$2: /"; }
+          run again.log "after, alone"
+          git checkout origin/release-0.8.1 -- Sources/AllInOneIMEMac/FieldAnchor.swift
+          run before.log "before, alone"
