@@ -198,10 +198,12 @@ enum FocusedField {
     static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),
                          process: pid_t? = nil) -> FieldIdentity? {
         guard role.0 == .success, let told = role.1 as? String, textRoles.contains(told) else { return nil }
+        let isOneLine = told != kAXTextAreaRole as String
         switch subrole.0 {
         case .success:
-            return FieldIdentity(element: element, secure: subrole.1 as? String == kAXSecureTextFieldSubrole as String, process: process)
-        case .noValue, .attributeUnsupported: return FieldIdentity(element: element, secure: false, process: process)
+            return FieldIdentity(element: element, secure: subrole.1 as? String == kAXSecureTextFieldSubrole as String, process: process,
+                                 isOneLine: isOneLine)
+        case .noValue, .attributeUnsupported: return FieldIdentity(element: element, secure: false, process: process, isOneLine: isOneLine)
         default: return nil
         }
     }

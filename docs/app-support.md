@@ -222,7 +222,7 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   In Outlook it goes into the email you were writing, at the cursor, also while you are in another app; the signature and the
   quoted text stay as they are. It goes in only while that email is open with the text and the cursor as you left them, and
   only into its body, not the subject. While you type elsewhere in Outlook it waits for a pause; when it can't go in for a
-  minute, a notification tells you the result instead. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
+  minute, a notification tells you the result instead, as it does for a task asked in the subject line. Nothing is sent. Putting text in from behind was tried in Outlook 16.118, in an email's
   own window and in the main window. An email you write in the main window is closed as soon as you open another there: the
   result is then only told, so write in the email's own window if you want to read others meanwhile. `⌘Z` takes the result out
   again together with the last words you typed before it; `⇧⌘Z` brings back your words, not the result (it stays in `@tasks`).
@@ -243,7 +243,8 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
 - **The result beside the caret** once you are back at a finished task's place: in every app where AllInOneIME types, when a
   text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
   you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box or Outlook email
-  by itself or still waits for it. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
+  by itself or still waits for it. When the input method could tell the Slack chat you asked in, it shows only there. In Outlook it
+  shows only in the email you asked in, while that is still open; otherwise `@tasks` has the result (`⌘C` copies it). Elsewhere, as
   when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
   goes in before you press a key.
   `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that

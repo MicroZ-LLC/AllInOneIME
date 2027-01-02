@@ -41,7 +41,7 @@ enum AgentSpotAccess {
     }
 
     static func isInItsChat(_ spot: AgentSpot) -> Bool {
-        spot.pane == .unknown || (0..<triesToTellChat).contains { _ in hasFocus(spot) }
+        (spot.pane == .unknown && !AgentPlace.isMail(spot.app)) || (0..<triesToTellChat).contains { _ in hasFocus(spot) }
     }
 
     static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable (_ isInField: Bool) -> Void) async -> Reached {

@@ -43,7 +43,7 @@ final class AgentReturnKeeper {
     }
 
     func keep(_ place: AgentPlace, typedIn box: TypedIn?) -> (@Sendable (String) -> Void)? {
-        guard let box, let field = box.identity else { return nil }
+        guard let box, let field = box.identity, !(place.isMail && field.isOneLine) else { return nil }
         let pane = place.isMail ? mails.pane(of: field, in: place.app) : box.pane
         guard pane != .unknown else { return nil }
         let token = UUID().uuidString

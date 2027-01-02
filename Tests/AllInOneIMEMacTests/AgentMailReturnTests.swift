@@ -74,6 +74,18 @@ struct AgentMailReturnTests {
         let report = try ControllerOffMainChild.run("agent-mail-subject")
         #expect(report["outcome"] == "notKept" && report["puts"] == "0" && report["listed"] == "none", "\(report)")
     }
+
+    @Test func aTaskAskedInASubjectLineIsNotSaidToComeBack() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-one-line")
+        #expect(report["line"] == "true" && report["lines"] == "false", "\(report)")
+        #expect(report["kept"] == "false", "said to come back to the email, where it can't: \(report)")
+    }
+
+    @Test func aResultIsNotOfferedInAnotherMail() throws {
+        let report = try ControllerOffMainChild.run("agent-mail-elsewhere")
+        #expect(report["inAnotherMail"] == "false", "its Return would put it into a mail it wasn't asked in: \(report)")
+        #expect(report["inAnotherNote"] == "true", "\(report)")
+    }
 }
 
 enum AgentMailHarness {
@@ -193,14 +205,32 @@ enum AgentMailHarness {
             }
         }
 
+        private static func askInALine(at place: AgentPlace) {
+            func field(_ role: String) -> FieldIdentity? {
+                FocusedField.identity(of: "S" as CFString, role: (.success, role as CFString), subrole: (.noValue, nil))
+            }
+            let line = field(kAXTextFieldRole)
+            AgentReturnRound.say("line", line?.isOneLine == true)
+            AgentReturnRound.say("lines", field(kAXTextAreaRole)?.isOneLine == true)
+            AgentReturnRound.say("kept", keeper.keep(place, typedIn: TypedIn(identity: line)) != nil)
+        }
+
+        private static func sayWhereItIsOffered() {
+            let field = FieldIdentity(element: "M" as CFString)
+            AgentReturnRound.say("inAnotherMail", AgentSpotAccess.isInItsChat(AgentSpot(app: outlook, field: field)))
+            AgentReturnRound.say("inAnotherNote", AgentSpotAccess.isInItsChat(AgentSpot(app: "com.apple.Notes", field: field)))
+        }
+
         static func run(_ way: String) {
             let say = AgentReturnRound.say
             setUp()
+            if way == "agent-mail-elsewhere" { return sayWhereItIsOffered() }
             let name = way == "agent-mail-subject" ? "S" : "M"
             mails.set(name, way == "agent-mail-command-still-shown" ? "\n@agent answer Bob\n\nBest,\nAnn\nOn Monday Bob wrote:" : mail, caret: 1..<1)
             if way == "agent-mail-and-slack" { askInSlack() }
             mails.focus(name)
             guard let place = AgentPlace(app: outlook, place: place) else { return say("place", "none") }
+            if way == "agent-mail-one-line" { return askInALine(at: place) }
             let began = keeper.keep(place, typedIn: TypedIn(identity: FieldIdentity(element: name as CFString)))
             say("kept", began != nil)
             if way == "agent-mail-quick" { front = "com.apple.Safari" }
