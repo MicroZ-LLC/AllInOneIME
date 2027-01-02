@@ -112,6 +112,7 @@ struct SettingsBlock<Control: View, Content: View>: View {
     let symbol: String
     let title: String
     var help: FeatureHelp?
+    var isNew = false
     @ViewBuilder let control: Control
     @ViewBuilder let content: Content
 
@@ -122,6 +123,7 @@ struct SettingsBlock<Control: View, Content: View>: View {
                 Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                     .minimumScaleFactor(0.75).allowsTightening(true).layoutPriority(1)
                 if let help { HelpMark(help: help).padding(.leading, -4) }
+                if isNew { NewDot() }
                 Spacer(minLength: 4)
                 control
             }
@@ -139,11 +141,12 @@ struct SettingsLinkBlock: View {
     let symbol: String
     let title: String
     let value: String
+    var isNew = false
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            SettingsBlock(symbol: symbol, title: title) {} content: {
+            SettingsBlock(symbol: symbol, title: title, isNew: isNew) {} content: {
                 Text(value).font(.system(size: 16, weight: .medium)).lineLimit(1)
                     .minimumScaleFactor(0.75).allowsTightening(true)
                 Spacer(minLength: 4)
@@ -152,7 +155,7 @@ struct SettingsLinkBlock: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title + tr("：", ": ") + value)
+        .accessibilityLabel(NewMark.spoken(title + tr("：", ": ") + value, isNew))
     }
 }
 
