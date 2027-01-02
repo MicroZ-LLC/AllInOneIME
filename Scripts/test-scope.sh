@@ -33,7 +33,7 @@ while IFS= read -r path || [ -n "$path" ]; do
     Sources/AllInOneIMEInstaller/* | Sources/*/Update*.swift \
         | Sources/AllInOneIME/main.swift | Sources/AllInOneIMEMac/AppBundles.swift | Sources/AllInOneIMESettings/* \
         | .github/workflows/quality.yml \
-        | Scripts/test-update.sh | Scripts/build-update-manifest.swift | Scripts/installed-input-method.sh \
+        | Scripts/test-update.sh | Scripts/build-update-manifest.swift | Scripts/pack-update.sh | Scripts/installed-input-method.sh \
         | Scripts/strip-rpaths.sh | Scripts/split-symbols.sh | Scripts/code-hashes.py | Scripts/check-weak-links.sh | Scripts/sign-identity.sh | Scripts/profile-entitlements.sh \
         | Scripts/check-bundle-licenses.sh | Scripts/rime-ice-files.sha256 \
         | Makefile | Package.swift | Package.resolved \

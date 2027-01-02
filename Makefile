@@ -623,6 +623,9 @@ UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
 UPDATE_SHARE ?=
 UPDATE_BETA ?=
+# The smaller archives for one kind of chip, when they are there (Scripts/pack-update.sh): versions that know them take
+# the one for their Mac, the earlier ones the zip.
+UPDATE_PACKED = $(foreach arch,arm64 x86_64,$(if $(wildcard $(UPDATE_ZIP:.zip=-$(arch).tar.xz)),--packed $(arch) "$(UPDATE_ZIP:.zip=-$(arch).tar.xz)" "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP:.zip=-$(arch).tar.xz))"))
 
 # The updater end to end against a temporary install and a test server on 127.0.0.1 (Scripts/test-update.sh):
 # never the installed app, nothing registered. Offline: the apps are signed ad hoc (no signing identity, so no
@@ -643,7 +646,7 @@ update-manifest:
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
 		--notes "https://github.com/$(RELEASE_REPOSITORY)/releases/tag/v$(VERSION)" \
-		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(filter 1,$(UPDATE_BETA)),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(filter 1,$(UPDATE_BETA)),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)") $(UPDATE_PACKED)
 
 update-promote:
 	@for file in update-beta.json update-beta.json.sig; do \

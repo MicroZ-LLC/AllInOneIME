@@ -57,7 +57,7 @@ func option(_ name: String) -> String? {
     return arguments[index + 1]
 }
 
-let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] [--beta | --share 1-100] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT\n"
+let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] [--beta | --share 1-100] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT [--packed ARCH FILE URL]...\n"
     + "       build-update-manifest.swift --create-key"
 guard let outPath = option("--out"), let zipPath = option("--zip"), let url = option("--url"), let notes = option("--notes"),
       let summaryEn = option("--summary-en"), let summaryZh = option("--summary-zh") else {
@@ -77,27 +77,36 @@ let beta = arguments.contains("--beta")
 guard !beta || share == nil else { fail("--beta goes to every Mac that gets beta updates: no --share with it (UPDATE_SHARE)") }
 let name = beta ? "update-beta.json" : "update-v2.json"
 let testKeyFile = option("--test-key")
-let local = url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost")
 let sources = ["https://github.com/MicroZ-LLC/AllInOneIME/releases/download/",
                "https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/", "https://allinoneime.com/"]
-guard sources.contains(where: url.hasPrefix) || (testKeyFile != nil && local) else {
-    fail("\(url): not a release asset of MicroZ-LLC/AllInOneIME or AllInOneIME-releases (the app downloads from nowhere else)")
+func isLocal(_ url: String) -> Bool { url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost") }
+func checkAddress(_ url: String) {
+    guard sources.contains(where: url.hasPrefix) || (testKeyFile != nil && isLocal(url)) else {
+        fail("\(url): not a release asset of MicroZ-LLC/AllInOneIME or AllInOneIME-releases (the app downloads from nowhere else)")
+    }
 }
+checkAddress(url)
 
 let zip = URL(fileURLWithPath: zipPath)
 guard let archive = FileManager.default.contents(atPath: zip.path), !archive.isEmpty else { fail("\(zipPath): no such archive") }
-let sha256 = SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined()
+func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 let work = FileManager.default.temporaryDirectory.appendingPathComponent("update-manifest-\(UUID().uuidString)")
 defer { try? FileManager.default.removeItem(at: work) }
-let ditto = Process()
-ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-ditto.arguments = ["-x", "-k", zip.path, work.path]
-try! ditto.run()
-ditto.waitUntilExit()
-guard ditto.terminationStatus == 0 else { fail("\(zipPath): can't unpack it") }
-func info(_ app: String) -> [String: Any] {
-    guard let info = NSDictionary(contentsOf: work.appendingPathComponent("\(app)/Contents/Info.plist")) as? [String: Any] else {
-        fail("\(zipPath) has no \(app)")
+func run(_ tool: String, _ arguments: [String]) -> (ok: Bool, output: String) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: tool)
+    process.arguments = arguments
+    let output = Pipe()
+    process.standardOutput = output
+    do { try process.run() } catch { return (false, "") }
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return (process.terminationStatus == 0, String(decoding: data, as: UTF8.self))
+}
+guard run("/usr/bin/ditto", ["-x", "-k", zip.path, work.path]).ok else { fail("\(zipPath): can't unpack it") }
+func info(_ app: String, in folder: URL = work, of archive: String = zipPath) -> [String: Any] {
+    guard let info = NSDictionary(contentsOf: folder.appendingPathComponent("\(app)/Contents/Info.plist")) as? [String: Any] else {
+        fail("\(archive) has no \(app)")
     }
     return info
 }
@@ -109,7 +118,42 @@ guard ime["CFBundleIdentifier"] as? String == "com.allinoneime.inputmethod.AllIn
       let minimumSystem = ime["LSMinimumSystemVersion"] as? String else {
     fail("\(zipPath): the apps' bundle IDs or versions don't match")
 }
-if !local, !url.contains(version) { fail("\(url) doesn't name version \(version)") }
+func checkNamesVersion(_ url: String) {
+    if !isLocal(url), !url.contains(version) { fail("\(url) doesn't name version \(version)") }
+}
+checkNamesVersion(url)
+
+let executables = ["AllInOneIME.app": "AllInOneIME", "AllInOneIME Settings.app": "AllInOneIMESettings"]
+func packedEntry(_ architecture: String, _ path: String, _ url: String) -> [String: Any] {
+    guard ["arm64", "x86_64"].contains(architecture) else { fail("--packed \(architecture): not arm64 or x86_64") }
+    checkAddress(url)
+    checkNamesVersion(url)
+    guard let data = FileManager.default.contents(atPath: path), data.starts(with: [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00]) else {
+        fail("\(path): no such .tar.xz")
+    }
+    let folder = work.appendingPathComponent("packed-\(architecture)", isDirectory: true)
+    try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    guard run("/usr/bin/tar", ["-xJf", path, "-C", folder.path]).ok else { fail("\(path): can't unpack it") }
+    for (app, whole) in [("AllInOneIME.app", ime), ("AllInOneIME Settings.app", settings)] {
+        let packed = info(app, in: folder, of: path)
+        for key in ["CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVersion"]
+        where packed[key] as? String != whole[key] as? String {
+            fail("\(path): \(app)'s \(key) isn't the zip's")
+        }
+        let bundle = folder.appendingPathComponent(app)
+        let binary = bundle.appendingPathComponent("Contents/MacOS/\(executables[app]!)")
+        guard run("/usr/bin/lipo", ["-archs", binary.path]).output.split(whereSeparator: \.isWhitespace).contains(Substring(architecture)) else {
+            fail("\(path): \(app) doesn't run on \(architecture)")
+        }
+        guard run("/usr/bin/codesign", ["--verify", "--strict", "--deep", bundle.path]).ok else { fail("\(path): \(app)'s signature is broken") }
+    }
+    return ["url": url, "sha256": sha256(data), "size": data.count]
+}
+var packed: [String: Any] = [:]
+for index in arguments.indices where arguments[index] == "--packed" {
+    guard arguments.indices.contains(index + 3) else { fail("--packed takes ARCH FILE URL") }
+    packed[arguments[index + 1]] = packedEntry(arguments[index + 1], arguments[index + 2], arguments[index + 3])
+}
 
 let privateKey: Curve25519.Signing.PrivateKey
 if let testKeyFile {
@@ -133,10 +177,11 @@ if let testKeyFile {
 var manifest: [String: Any] = [
     "schema": 1, "generated": ISO8601DateFormatter().string(from: Date()),
     "version": version, "build": build, "minimumSystemVersion": minimumSystem,
-    "url": url, "sha256": sha256, "size": archive.count,
+    "url": url, "sha256": sha256(archive), "size": archive.count,
     "notesURL": notes, "summary": ["en": summaryEn, "zh": summaryZh],
 ]
 if let share { manifest["share"] = share }
+if !packed.isEmpty { manifest["packed"] = packed }
 var data = try! JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
 data.append(0x0A)
 let signature = try! privateKey.signature(for: data)
@@ -145,4 +190,4 @@ let out = URL(fileURLWithPath: outPath, isDirectory: true)
 try! FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 try! data.write(to: out.appendingPathComponent(name))
 try! Data((signature.base64EncodedString() + "\n").utf8).write(to: out.appendingPathComponent(name + ".sig"))
-print("✓ \(out.path)/\(name): AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256), signed into \(name).sig\(share.map { ", share \($0)%" } ?? "")")
+print("✓ \(out.path)/\(name): AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256(archive)), signed into \(name).sig\(share.map { ", share \($0)%" } ?? "")")

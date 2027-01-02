@@ -74,6 +74,10 @@
   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）（版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、
   更新说明的地址和摘要），再用登录钥匙串里的密钥（`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。
   两个文件都提交到官网仓库，先不要推送。
+- 可选，按芯片分的更小的更新包：把更新压缩包解开到一个文件夹，运行 `Scripts/pack-update.sh thin <文件夹> arm64`，按发布时的方式给里面两个
+  App 重新签名（去掉另一种芯片的代码后，原来的签名就失效了），再运行
+  `Scripts/pack-update.sh pack <文件夹> build/AllInOneIME-<版本>-update-arm64.tar.xz`；`x86_64` 也一样。`make update-manifest` 会把 `build/`
+  里找到的写进去，它们也要放进 release。认得它们的版本会下载自己芯片的那个，更早的版本下载原来的 zip，所以 zip 一直要有。
 - 想先发 beta，就在同一条命令里加 `UPDATE_BETA=1`：写出的是 `update-beta.json` 和它的 `.sig`，只有打开了「接收 beta 更新」的 Mac 会读；
   GitHub 的 release 不要设成 “Latest”，下载链接指向的是它。用着没问题了，`make update-promote` 把这两个文件原样盖到 `update-v2.json` 和它的
   `.sig` 上：同一个包推给所有人，再把它的 GitHub release 设成 “Latest”。beta 有问题就发下一个，版本号要更高。

@@ -3,7 +3,7 @@ name: Optimize trial
 on:
   push:
     branches: [claude/project-thread-29ryah]
-    paths: [Sources/**, Tests/**, Makefile]
+    paths: [.tmp-optimize-again]
 concurrency:
   group: optimize-trial
   cancel-in-progress: true

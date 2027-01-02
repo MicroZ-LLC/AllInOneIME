@@ -99,6 +99,11 @@ commit (`git checkout <it>`):
   build and minimum macOS read from the apps, the asset's address, size and SHA-256, the release notes' address and the
   summary) and signs it into `update-v2.json.sig` with the key from the login keychain (`allinoneime-releases-signing`;
   macOS may ask to allow access). Commit both there, and don't push them yet.
+- Optional, smaller updates for one kind of chip: unpack the update zip into a folder, run
+  `Scripts/pack-update.sh thin <folder> arm64`, sign both apps in it again as the release's were (thinning breaks their
+  signatures), then `Scripts/pack-update.sh pack <folder> build/AllInOneIME-<version>-update-arm64.tar.xz`; the same with
+  `x86_64`. `make update-manifest` lists the ones it finds in `build/`, and they are uploaded to the release too. The
+  versions that read them take the one for their Mac; earlier ones take the zip, which is always there.
 - For a beta first, the same with `UPDATE_BETA=1`: it writes `update-beta.json` and its `.sig`, which only the Macs with
   "Get beta updates" on read, and leave the GitHub release out of "Latest", which the download links follow. Once it has held
   up, `make update-promote` copies those two files over `update-v2.json` and its `.sig`: the same build, for everyone, and

@@ -56,6 +56,29 @@ struct UpdateInstallTests {
         #expect(throws: (any Error).self) { try Updater.unpack(bad, into: work, manifest: manifest) }
     }
 
+    @Test func aPackedArchiveIsUnpackedAndCheckedLikeTheZip() throws {
+        let work = TestScratch.temporary("update-packed-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let source = work.appendingPathComponent("src", isDirectory: true)
+        try FakeApp.make(source.appendingPathComponent(Updater.inputMethodName), id: Updater.bundleID, version: "0.7.0", build: "9", sign: true)
+        try FakeApp.make(source.appendingPathComponent(Updater.settingsAppName), id: Updater.settingsBundleID, version: "0.7.0",
+                         build: "9", sign: true)
+        let archive = work.appendingPathComponent("update.zip")
+        try FakeApp.run("/usr/bin/tar", ["-cJf", archive.path, "-C", source.path, Updater.inputMethodName, Updater.settingsAppName])
+        func unpack(_ name: String, version: String) throws -> UpdatePayload {
+            let into = work.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: into, withIntermediateDirectories: true)
+            return try Updater.unpack(archive, into: into, manifest: try Self.manifest(version: version, build: "9"), team: nil)
+        }
+        let payload = try unpack("good", version: "0.7.0")
+        #expect(FileManager.default.fileExists(atPath: payload.inputMethod.path))
+        #expect(FileManager.default.fileExists(atPath: payload.settingsApp.path))
+        #expect(throws: UpdateError.invalidApp("AllInOneIME.app is version 0.7.0, not 0.7.1")) { try unpack("other", version: "0.7.1") }
+        let whole = try Data(contentsOf: archive)
+        try whole.prefix(whole.count / 2).write(to: archive)
+        #expect(throws: (any Error).self) { try unpack("cut", version: "0.7.0") }
+    }
+
     @Test func theSwapKeepsThePreviousAppsUntilCommitted() throws {
         let root = TestScratch.temporary("swap-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

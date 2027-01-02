@@ -149,8 +149,18 @@ for app in "AllInOneIME.app" "AllInOneIME Settings.app"; do
     codesign --force --sign - "$root/new/$app" 2>/dev/null
 done
 ditto -c -k --norsrc --noextattr --noacl "$root/new" "$server/AllInOneIME-9.9.1-update.zip"
+# This update also comes as the smaller archive for this Mac's chip alone, which is the one taken.
+arch=$(uname -m)
+"$repo/Scripts/pack-update.sh" thin "$root/new" "$arch"
+for dylib in "$root/new/AllInOneIME.app/Contents/Frameworks/rime-plugins"/*.dylib "$root/new/AllInOneIME.app/Contents/Frameworks/librime.1.dylib" \
+    "$root/new/AllInOneIME.app" "$root/new/AllInOneIME Settings.app"; do
+    codesign --force --sign - "$dylib" 2>/dev/null
+done
+packed="AllInOneIME-9.9.1-update-$arch.tar.xz"
+"$repo/Scripts/pack-update.sh" pack "$root/new" "$server/$packed"
 rm -rf "$root/new"
 swift "$repo/Scripts/build-update-manifest.swift" --test-key "$root/test.key" --out "$server" \
+    --packed "$arch" "$server/$packed" "http://127.0.0.1:$port/$packed" \
     --zip "$server/AllInOneIME-9.9.1-update.zip" --url "http://127.0.0.1:$port/AllInOneIME-9.9.1-update.zip" \
     --notes "https://github.com/MicroZ-LLC/AllInOneIME/releases" --summary-en "Test update." --summary-zh "测试更新。" > /dev/null
 rm -rf "$here" "$root/Applications/AllInOneIME Settings.app" "$root/Updates.noindex/result.json"
@@ -173,6 +183,8 @@ if grep -q '"ok" : true' "$root/Updates.noindex/result.json" 2>/dev/null \
     && [ "$(ls "$root/Input Methods")" = "AllInOneIME.app" ] \
     && [ -z "$(ls -A "$root/Updates.noindex" | grep update-)" ]; then
     pass "updated $old → 9.9.1 in AllInOneIME.app: the folder it was in is kept"
+    grep -q "GET /$packed " "$root/server.log" && ! grep -q "GET /AllInOneIME-9.9.1-update.zip " "$root/server.log" \
+        && pass "the archive for this chip is the one downloaded" || { cat "$root/server.log"; fail "the archive for this chip is downloaded"; }
 else
     echo "$out"; cat "$root/update.log"; fail "the update in AllInOneIME.app"
 fi

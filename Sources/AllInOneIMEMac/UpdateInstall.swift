@@ -21,15 +21,17 @@ extension Updater {
 
     public static func unpack(_ archive: URL, into folder: URL, manifest: UpdateManifest,
                               team: String? = CodeSignature.ownTeamID) throws -> UpdatePayload {
-        let ditto: ProcessOutput.Result
+        let (tool, arguments) = PackedUpdate.isPacked(archive)
+            ? ("/usr/bin/tar", ["-xJf", archive.path, "-C", folder.path])
+            : ("/usr/bin/ditto", ["-x", "-k", "--noqtn", archive.path, folder.path])
+        let unpacked: ProcessOutput.Result
         do {
-            ditto = try ProcessOutput.run(URL(fileURLWithPath: "/usr/bin/ditto"), ["-x", "-k", "--noqtn", archive.path, folder.path],
-                                          timeout: 300)
+            unpacked = try ProcessOutput.run(URL(fileURLWithPath: tool), arguments, timeout: 300)
         } catch {
             throw UpdateError.unpack(error.localizedDescription)
         }
-        guard ditto.status == 0 else {
-            throw UpdateError.unpack(String(decoding: ditto.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        guard unpacked.status == 0 else {
+            throw UpdateError.unpack(String(decoding: unpacked.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
         let payload = UpdatePayload(inputMethod: folder.appendingPathComponent(inputMethodName, isDirectory: true),
                                     settingsApp: folder.appendingPathComponent(settingsAppName, isDirectory: true))

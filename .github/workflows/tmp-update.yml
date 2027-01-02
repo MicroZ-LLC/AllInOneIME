@@ -1,0 +1,27 @@
+# Temporary: the updater's test with the archive for one chip. Removed before any pull request.
+name: Update trial
+on:
+  push:
+    branches: [claude/project-thread-29ryah]
+    paths: [.github/workflows/tmp-update.yml]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - run: swift package resolve --force-resolved-versions && make deps > deps.log 2>&1 || { tail -40 deps.log; exit 1; }
+      - name: update-test
+        env: {AWS_CONFIG_FILE: /nonexistent/a, AWS_SHARED_CREDENTIALS_FILE: /nonexistent/b}
+        run: make update-test > update.log 2>&1; s=$?; grep -E '^(✓|✗)|error|UPDATE TEST' update.log; [ $s = 0 ] || tail -60 update.log; exit $s
+      - name: unit tests
+        if: always()
+        run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --no-parallel --filter 'UpdateInstall|BetaChannel|UpdateNotice|AutomaticUpdater' 2>&1 | grep -E '^(✘|✔) |error:|Test run with' | cut -c1-400; exit ${PIPESTATUS[0]}
+      - name: lint
+        if: always()
+        run: make swiftlint ratchet no-comments changelog-check
