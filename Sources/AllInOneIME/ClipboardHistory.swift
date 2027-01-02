@@ -65,23 +65,24 @@ enum ClipboardHistoryShared {
     static var services: ClipboardHistoryServices {
         guard !isolated else { return ClipboardHistoryServices() }
         return ClipboardHistoryServices(
-            state: { MainActor.assumeIsolated { access == .allowed ? .recording : .notAllowed } },
+            state: { MainActor.assumeIsolated { StartGameStage.practice != nil || access == .allowed ? .recording : .notAllowed } },
             items: {
                 MainActor.assumeIsolated {
+                    if let practice = StartGameStage.practice { return practice }
                     tick(quick: true)
                     return recorder.store.items
                 }
             },
             canPassPasteKey: { AXIsProcessTrusted() },
             firstShowing: {
-                guard !UserDefaults.standard.bool(forKey: noteShownKey) else { return false }
+                guard MainActor.assumeIsolated({ StartGameStage.practice == nil }), !UserDefaults.standard.bool(forKey: noteShownKey) else { return false }
                 UserDefaults.standard.set(true, forKey: noteShownKey)
                 return true
             },
             openPermission: { MainActor.assumeIsolated { openPrivacyPage() } },
             imageData: { id in MainActor.assumeIsolated { recorder.store.imageData(id) } },
             imageFile: { id in MainActor.assumeIsolated { recorder.store.imageFile(id) } },
-            clipboardIsNewest: { MainActor.assumeIsolated { recorder.clipboardIsNewest } })
+            clipboardIsNewest: { MainActor.assumeIsolated { StartGameStage.practice == nil && recorder.clipboardIsNewest } })
     }
 
     static func keptImage(thumbnail path: String) -> (image: ClipboardHistoryImage, file: URL)? {

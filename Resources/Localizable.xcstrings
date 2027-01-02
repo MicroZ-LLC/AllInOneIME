@@ -4043,6 +4043,100 @@
         }
       }
     },
+    "18 Park Road, 3rd floor" : {
+      "comment" : "中山路 18 号 3 楼",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkstraße 18, 3. Stock"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calle del Parque 18, 3.º"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "18 rue du Parc, 3e étage"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中央通り 18 番地 3 階"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공원로 18, 3층"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rua do Parque, 18, 3º andar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中山路 18 號 3 樓"
+          }
+        }
+      }
+    },
+    "⌃V brings back what you copied earlier. It's kept on this Mac only." : {
+      "comment" : "以后按 ⌃V，就能找回之前复制的。只存在这台 Mac 上。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit ⌃V holst du zurück, was du zuvor kopiert hast. Es bleibt nur auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃V recupera lo que copiaste antes. Se guarda solo en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃V retrouve ce que vous avez copié plus tôt. C'est gardé uniquement sur ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃V で、前にコピーしたものを取り出せます。保存先はこの Mac だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃V를 누르면 전에 복사한 내용을 다시 꺼낼 수 있어요. 이 Mac에만 저장돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃V traz de volta o que você copiou antes. Fica guardado só neste Mac."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後按 ⌃V，就能找回之前拷貝的。只存在這台 Mac 上。"
+          }
+        }
+      }
+    },
     "A checked server gives the AI chat its read-only tools only (search, read), never one that sends or changes anything. The servers come from %@'s own settings." : {
       "comment" : "勾上的服务器，AI 对话只能用它的只读工具（搜索、读取），发送、修改的工具一律不给。服务器取自 %@ 自己的设置。",
       "localizations" : {
@@ -4368,6 +4462,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平時就是一般的輸入法：%@。別的事，在行首打 @，再打你想做的事。"
+          }
+        }
+      }
+    },
+    "A rough reply, made presentable by the AI. It uses one AI request." : {
+      "comment" : "随手写的一句，让 AI 改得体面些。会用掉一次 AI。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine schnelle Antwort, von der KI in Form gebracht. Das verbraucht eine KI-Anfrage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una respuesta rápida que la IA deja presentable. Usa una petición de IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une réponse vite écrite, que l'IA rend présentable. Cela utilise une requête IA."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走り書きの返事を AI が整えます。AI を 1 回使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대충 쓴 답장을 AI가 다듬어 줘요. AI 요청을 한 번 써요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma resposta rápida que a IA deixa apresentável. Usa um pedido de IA."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隨手寫的一句，讓 AI 改得體面些。會用掉一次 AI。"
           }
         }
       }
@@ -8561,6 +8702,53 @@
         }
       }
     },
+    "Before you send something: select it, press %@, type improve." : {
+      "comment" : "以后发之前想改一改，选中它，按 %@，打 improve。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor du etwas sendest: auswählen, %@ drücken, improve tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de enviar algo: selecciónalo, pulsa %@ y escribe improve."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant d'envoyer un texte : sélectionnez-le, appuyez sur %@, tapez improve."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送る前に直したいときは、選択して %@ を押し、improve と入力します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기 전에 다듬고 싶으면 선택하고 %@ 누른 뒤 improve를 입력하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de enviar algo: selecione, pressione %@ e digite improve."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後傳送前想改一改，選取它，按 %@，打 improve。"
+          }
+        }
+      }
+    },
     "Better at mixed Chinese and English" : {
       "comment" : "说话中英混着也听得准",
       "localizations" : {
@@ -8651,6 +8839,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分支"
+          }
+        }
+      }
+    },
+    "Bring back something you copied" : {
+      "comment" : "找回复制过的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiertes zurückholen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupera algo que copiaste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrouver une copie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしたものを取り出す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사한 내용 다시 꺼내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traga de volta algo que copiou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找回拷貝過的"
           }
         }
       }
@@ -9039,6 +9274,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用 bc 計算"
+          }
+        }
+      }
+    },
+    "Can I have the plan by Friday?" : {
+      "comment" : "周五能把方案给我吗？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekomme ich den Plan bis Freitag?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Me puedes pasar el plan para el viernes?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je peux avoir le plan pour vendredi ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜までに企画案をもらえますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금요일까지 계획안을 받을 수 있을까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você me manda o plano até sexta?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "週五能把方案給我嗎？"
           }
         }
       }
@@ -14008,6 +14290,53 @@
         }
       }
     },
+    "Dinner was 486 for three of us. How much each?" : {
+      "comment" : "昨晚三个人吃了 486，一人多少？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Essen hat für uns drei 486 gekostet. Wie viel pro Person?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cena costó 486 para los tres. ¿Cuánto es cada uno?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dîner a coûté 486 pour nous trois. Combien chacun ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨日の夕食、3 人で 486 だったよ。1 人いくら？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어제 저녁 셋이서 486 나왔어. 한 사람당 얼마야?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jantar deu 486 para nós três. Quanto fica para cada um?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚三個人吃了 486，一人多少？"
+          }
+        }
+      }
+    },
     "Discard this" : {
       "comment" : "不要这段",
       "localizations" : {
@@ -14051,6 +14380,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不要這段"
+          }
+        }
+      }
+    },
+    "Do a sum" : {
+      "comment" : "算账",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwas ausrechnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire un calcul"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計算する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계산하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma conta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "算帳"
           }
         }
       }
@@ -16317,6 +16693,53 @@
         }
       }
     },
+    "Find an emoji" : {
+      "comment" : "找表情",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Emoji finden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encuentra un emoji"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver un emoji"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絵文字を探す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이모티콘 찾기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontre um emoji"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找表情"
+          }
+        }
+      }
+    },
     "Find Raycast scripts automatically" : {
       "comment" : "自动查找 Raycast 脚本",
       "localizations" : {
@@ -16552,6 +16975,53 @@
         }
       }
     },
+    "For an emoji or an arrow: %@, then its name." : {
+      "comment" : "以后要表情或箭头，按 %@，打它的名字。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für ein Emoji oder einen Pfeil: %@, dann der Name."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para un emoji o una flecha: %@ y luego su nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour un emoji ou une flèche : %@, puis son nom."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絵文字や矢印は、%@ を押して名前を入力します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이모티콘이나 화살표는 %@ 누른 뒤 이름을 입력하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para um emoji ou uma seta: %@ e depois o nome."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後要表情或箭頭，按 %@，打它的名字。"
+          }
+        }
+      }
+    },
     "Forget" : {
       "comment" : "忘掉",
       "localizations" : {
@@ -16689,6 +17159,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部忘掉"
+          }
+        }
+      }
+    },
+    "Forgot to switch? Select the letters, press %@, then ⏎." : {
+      "comment" : "以后忘了切中文，选中字母，按 %@，再按 ⏎。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalten vergessen? Buchstaben auswählen, %@ drücken, dann ⏎."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidaste cambiar? Selecciona las letras, pulsa %@ y luego ⏎."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez oublié de changer ? Sélectionnez les lettres, appuyez sur %@, puis ⏎."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替えを忘れたら、文字を選択して %@ を押し、⏎ を押します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전환을 잊었나요? 글자를 선택하고 %@ 누른 뒤 ⏎를 누르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esqueceu de trocar? Selecione as letras, pressione %@ e depois ⏎."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後忘了切中文，選取字母，按 %@，再按 ⏎。"
           }
         }
       }
@@ -16975,6 +17492,53 @@
         }
       }
     },
+    "Getting started as a game" : {
+      "comment" : "新手引导小游戏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstieg als Spiel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeros pasos como juego"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prise en main en jeu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はじめかたをゲームに"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게임으로 시작하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiros passos em forma de jogo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新手引導小遊戲"
+          }
+        }
+      }
+    },
     "Git address" : {
       "comment" : "Git 地址",
       "localizations" : {
@@ -17253,6 +17817,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "存到提醒事項，時間直接寫在裡面"
+          }
+        }
+      }
+    },
+    "Got it, sending it now!" : {
+      "comment" : "收到，转你了！",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles klar, ich überweise es gleich!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Vale, te lo mando ahora!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bien reçu, je t'envoie ça !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "了解、今送るね！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알겠어, 지금 보낼게!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certo, já vou mandar!"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到，轉你了！"
+          }
+        }
+      }
+    },
+    "Great, noted." : {
+      "comment" : "好，记下了。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Super, notiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genial, anotado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parfait, c'est noté."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありがとう、メモしたよ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좋아, 적어 뒀어."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ótimo, anotado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好，記下了。"
           }
         }
       }
@@ -22527,6 +23185,53 @@
         }
       }
     },
+    "Next" : {
+      "comment" : "下一步",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avançar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        }
+      }
+    },
     "No access to Reminders" : {
       "comment" : "没有读取提醒事项的权限",
       "localizations" : {
@@ -22668,6 +23373,53 @@
         }
       }
     },
+    "No calculator needed: work it out right in the field." : {
+      "comment" : "不用开计算器，在输入框里直接算。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Rechner nötig: Rechne direkt im Textfeld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin calculadora: haz la cuenta en el propio campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas besoin de calculatrice : calculez directement dans le champ."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計算機はいりません。入力欄でそのまま計算します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계산기 없이 입력란에서 바로 계산하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem calculadora: faça a conta no próprio campo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用開計算機，在輸入框裡直接算。"
+          }
+        }
+      }
+    },
     "No coding packs yet: picking a language for Code downloads its pack, or download one from the library below." : {
       "comment" : "还没有编程语言包：给代码输入选一种语言就会下载，也可以从下面的语言库里下载。",
       "localizations" : {
@@ -22805,6 +23557,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不用記命令。打完它會列出能幫你做的事，↑↓ 選一個，Return 執行。在下面試一次。"
+          }
+        }
+      }
+    },
+    "No emoji picker needed: type its name." : {
+      "comment" : "不用翻表情面板，打名字就有。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Emoji-Übersicht nötig: Tippe den Namen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin buscar en el panel de emojis: escribe su nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas besoin du panneau d'emojis : tapez son nom."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絵文字パネルはいりません。名前を入力するだけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이모티콘 창을 열 필요 없이 이름을 입력하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem abrir o painel de emojis: digite o nome."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用翻表情面板，打名字就有。"
           }
         }
       }
@@ -25441,6 +26240,53 @@
         }
       }
     },
+    "ok u get it fri" : {
+      "comment" : "行 周五给你",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ok kriegst du fr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ok te lo paso el vie"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ok tu l'as vendredi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜に送る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ㅇㅋ 금욜에 줄게"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ok te mando sexta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行 週五給你"
+          }
+        }
+      }
+    },
     "Ollama on this Mac" : {
       "comment" : "本机 Ollama",
       "localizations" : {
@@ -27133,6 +27979,53 @@
         }
       }
     },
+    "Order no. 20261" : {
+      "comment" : "订单号 20261",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellnr. 20261"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedido n.º 20261"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commande n° 20261"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注文番号 20261"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주문 번호 20261"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedido nº 20261"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂單號 20261"
+          }
+        }
+      }
+    },
     "Packs come from the language library, each checked against its signed index; it's fetched only when you ask (%@)." : {
       "comment" : "语言包来自语言库，下载后逐个核对签名的索引；只有你点了才会联网（%@）。",
       "localizations" : {
@@ -27564,6 +28457,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "百分號"
+          }
+        }
+      }
+    },
+    "Perfect, thank you." : {
+      "comment" : "好的，辛苦了。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfekt, danke."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfecto, gracias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parfait, merci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "助かります、ありがとう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좋습니다, 감사합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfeito, obrigado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好的，辛苦了。"
           }
         }
       }
@@ -28179,6 +29119,53 @@
         }
       }
     },
+    "Play It" : {
+      "comment" : "玩一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jugar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jouer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やってみる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jogar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玩一次"
+          }
+        }
+      }
+    },
     "pluginLibrary.available" : {
       "comment" : "可以安装",
       "localizations" : {
@@ -28587,6 +29574,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加號"
+          }
+        }
+      }
+    },
+    "Polish a sentence" : {
+      "comment" : "润色一句话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Satz verbessern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pule una frase"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Améliorer une phrase"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文を整える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문장 다듬기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhore uma frase"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潤飾一句話"
           }
         }
       }
@@ -29057,6 +30091,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框按 %@，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+          }
+        }
+      }
+    },
+    "Press It for Me" : {
+      "comment" : "替我按",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für mich drücken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Púlsalo por mí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyer pour moi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代わりに押す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대신 눌러 주기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione por mim"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替我按"
           }
         }
       }
@@ -32028,6 +33109,53 @@
         }
       }
     },
+    "Right answer! Now try it with the keys above." : {
+      "comment" : "答案对了！再用上面的键试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtige Antwort! Versuch es jetzt mit den Tasten oben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Respuesta correcta! Ahora prueba con las teclas de arriba."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonne réponse ! Essayez maintenant avec les touches ci-dessus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正解です！今度は上のキーでやってみましょう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정답이에요! 이번에는 위의 키로 해 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resposta certa! Agora tente com as teclas acima."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "答案對了！再用上面的鍵試一次。"
+          }
+        }
+      }
+    },
     "right parenthesis" : {
       "comment" : "右括号",
       "localizations" : {
@@ -33199,6 +34327,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "十分鐘後樓下見。"
+          }
+        }
+      }
+    },
+    "See you Saturday!" : {
+      "comment" : "行，周六见！",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis Samstag!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Nos vemos el sábado!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À samedi !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "じゃあ土曜日に！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "토요일에 봐!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até sábado!"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行，週六見！"
           }
         }
       }
@@ -35260,6 +36435,100 @@
         }
       }
     },
+    "Skip All" : {
+      "comment" : "全部跳过",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle überspringen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar todo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout passer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてスキップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 건너뛰기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pular tudo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部跳過"
+          }
+        }
+      }
+    },
+    "Skip This One" : {
+      "comment" : "跳过这关",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese überspringen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar este"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer celui-ci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これをスキップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 것 건너뛰기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pular este"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳過這關"
+          }
+        }
+      }
+    },
     "Skipped %@ identical copies" : {
       "comment" : "跳过了 %@ 个完全相同的副本",
       "localizations" : {
@@ -37240,6 +38509,53 @@
         }
       }
     },
+    "That's not the one. Try again." : {
+      "comment" : "放进去的不是这个。再试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist es nicht. Versuch es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese no es. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas le bon. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それではありません。もう一度どうぞ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그게 아니에요. 다시 해 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é esse. Tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放進去的不是這個。再試一次。"
+          }
+        }
+      }
+    },
     "The %@ coding pack didn't download" : {
       "comment" : "%@ 编程语言包没有下载成功",
       "localizations" : {
@@ -38787,6 +40103,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新的輸入法無法啟動，因此沒有安裝（原本安裝的保持不變）。請從 Releases 重新下載。"
+          }
+        }
+      }
+    },
+    "The new place is ready! Celebrate on Saturday?" : {
+      "comment" : "新家弄好啦，周六庆祝一下？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neue Wohnung ist fertig! Feiern wir am Samstag?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡La casa nueva está lista! ¿Lo celebramos el sábado?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nouvel appart est prêt ! On fête ça samedi ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新居が片づいたよ！土曜日にお祝いしない？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새집 정리 끝났어! 토요일에 축하할까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A casa nova está pronta! Vamos comemorar no sábado?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新家弄好啦，週六慶祝一下？"
           }
         }
       }
@@ -41376,6 +42739,53 @@
         }
       }
     },
+    "Turn letters into Chinese" : {
+      "comment" : "字母变中文",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buchstaben in Chinesisch umwandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte letras en chino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer des lettres en chinois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を中国語に変える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "글자를 중국어로 바꾸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforme letras em chinês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字母變中文"
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "comment" : "关闭",
       "localizations" : {
@@ -41560,6 +42970,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開或關閉 VoiceOver"
+          }
+        }
+      }
+    },
+    "Turns Get Started into a few small levels to try by hand." : {
+      "comment" : "把“开始使用”变成几个小关，动手试一试。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macht aus der Einführung ein paar kleine Aufgaben zum Ausprobieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte los primeros pasos en unos pocos niveles para probar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforme la prise en main en quelques petits niveaux à essayer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「はじめに」を、手を動かして試せる小さなステージにします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작하기를 직접 해 보는 작은 단계 몇 개로 바꿔요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforma os primeiros passos em alguns níveis pequenos para testar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把「開始使用」變成幾個小關，動手試一試。"
           }
         }
       }
@@ -43591,6 +45048,53 @@
         }
       }
     },
+    "What time should I come on Saturday?" : {
+      "comment" : "那我周六几点过来？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wann soll ich am Samstag kommen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿A qué hora voy el sábado?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je viens à quelle heure samedi ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "土曜日は何時に行けばいい？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "토요일 몇 시에 갈까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que horas eu chego no sábado?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那我週六幾點過來？"
+          }
+        }
+      }
+    },
     "What was learned from how you type, such as the input an app starts in or the rows you picked, kept on this Mac only." : {
       "comment" : "从你的用法里学到的，比如 App 用哪种输入开始、你选过的建议行，只存在这台 Mac 上。",
       "localizations" : {
@@ -43920,6 +45424,53 @@
         }
       }
     },
+    "What's your new address again?" : {
+      "comment" : "你新家地址再发我一下？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie war noch mal deine neue Adresse?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuál era tu nueva dirección?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est quoi déjà, ta nouvelle adresse ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい住所、もう一度教えて？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 주소 다시 알려 줄래?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qual é mesmo o seu endereço novo?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你新家地址再發我一下？"
+          }
+        }
+      }
+    },
     "When what you type matches a shortcut in System Settings > Keyboard > Text Replacements, its full text is a candidate" : {
       "comment" : "输入的字母和“系统设置 > 键盘 > 文本替换”里的缩写一致时，把全文作为候选词",
       "localizations" : {
@@ -44057,6 +45608,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擦完用滑鼠按住上面的鎖 3 秒"
+          }
+        }
+      }
+    },
+    "Whenever you need a sum: %@, the sum, then ⏎." : {
+      "comment" : "以后要算数，按 %@，打算式，再按 ⏎。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du etwas ausrechnen willst: %@, die Rechnung, dann ⏎."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando necesites una cuenta: %@, la cuenta y luego ⏎."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour tout calcul : %@, le calcul, puis ⏎."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計算したいときは、%@ を押して式を入力し、⏎ を押します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계산할 때는 %@ 누르고 식을 입력한 뒤 ⏎를 누르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando precisar de uma conta: %@, a conta e depois ⏎."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後要算數，按 %@，打算式，再按 ⏎。"
           }
         }
       }
@@ -44433,6 +46031,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "也可以自己做一個指令。"
+          }
+        }
+      }
+    },
+    "You copied the address, then an order number. Press ⌃V and go down to the address." : {
+      "comment" : "你复制过地址，后来又复制了订单号。按 ⌃V，用 ↓ 选到地址。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast die Adresse kopiert, danach eine Bestellnummer. Drücke ⌃V und geh nach unten zur Adresse."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiaste la dirección y después un número de pedido. Pulsa ⌃V y baja hasta la dirección."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez copié l'adresse, puis un numéro de commande. Appuyez sur ⌃V et descendez jusqu'à l'adresse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住所をコピーしたあと、注文番号もコピーしました。⌃V を押し、↓ で住所を選びます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주소를 복사한 뒤 주문 번호도 복사했어요. ⌃V를 누르고 아래로 내려가 주소를 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você copiou o endereço e depois um número de pedido. Pressione ⌃V e desça até o endereço."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你拷貝過地址，後來又拷貝了訂單號。按 ⌃V，用 ↓ 選到地址。"
+          }
+        }
+      }
+    },
+    "You did it!" : {
+      "comment" : "过关！",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschafft!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Lo lograste!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réussi !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリア！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "성공!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você conseguiu!"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過關！"
+          }
+        }
+      }
+    },
+    "You meant 下午三点 but forgot to switch to Chinese. Select the letters, then press %@." : {
+      "comment" : "想打“下午三点”，忘了切中文。选中这串字母，再按 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wolltest 下午三点 schreiben, hast aber nicht auf Chinesisch umgeschaltet. Wähle die Buchstaben aus und drücke %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Querías escribir 下午三点, pero olvidaste cambiar al chino. Selecciona las letras y pulsa %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous vouliez écrire 下午三点 sans être passé au chinois. Sélectionnez les lettres, puis appuyez sur %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「下午三点」と打つつもりが、中国語への切り替えを忘れました。文字を選択して %@ を押します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午三点을 입력하려 했는데 중국어로 바꾸는 걸 잊었어요. 글자를 선택하고 %@ 누르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você queria escrever 下午三点, mas esqueceu de mudar para o chinês. Selecione as letras e pressione %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想打「下午三點」，忘了切中文。選取這串字母，再按 %@。"
           }
         }
       }

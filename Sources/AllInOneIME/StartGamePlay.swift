@@ -1,0 +1,108 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import AppKit
+
+struct StartGameKeys: Equatable {
+    struct Seen: Equatable {
+        var way = StartGame.Way.typed
+        var draft = ""
+    }
+
+    var before = Seen(), after = Seen()
+
+    func way(for level: StartGame.Level?) -> StartGame.Way {
+        level.map { [before.way, after.way].contains($0.way) ? $0.way : before.way } ?? before.way
+    }
+}
+
+extension StartModel {
+    var playsGame: Bool { step >= 3 && game?.level != nil }
+    var shownStepCount: Int { game == nil ? Self.stepCount : Self.stepCount + 1 }
+    var shownStep: Int { game == nil || step < 3 ? step : playsGame ? 3 : step + 1 }
+
+    func beginGame(_ config: Config) {
+        game = StartGame(address: StartGame.sampleAddress, sentence: StartGame.sampleSentence, typesPinyin: Self.turnsLettersIntoChinese(config))
+        StartGameStage.model = self
+    }
+
+    func offerImproving() {
+        if step == 3 || playsGame { game?.aiIsReady() }
+    }
+
+    func goOn(_ config: Config, skipping: Bool = false) {
+        game?.typesPinyin(Self.turnsLettersIntoChinese(config))
+        if skipping { game?.skip() } else { game?.next() }
+        gameKeys = StartGameKeys()
+    }
+
+    private static func turnsLettersIntoChinese(_ config: Config) -> Bool {
+        config.typedChinese != nil && config.typedPinyin == .full && LanguagePackManager.shared.isInstalled(.chinesePinyin)
+    }
+}
+
+@MainActor
+enum StartGameStage {
+    static let settles: TimeInterval = 0.2
+    static weak var model: StartModel?
+    static var isFront: () -> Bool = { StartWindow.isKey }
+
+    private static var playing: StartModel? {
+        guard let model, model.playsGame, isFront() else { return nil }
+        return model
+    }
+
+    static var practice: [ClipboardHistoryItem]? {
+        guard playing?.game?.level == .clipboard else { return nil }
+        let now = Date()
+        return [StartGame.sampleOrder, StartGame.sampleAddress, StartGame.sampleLink].enumerated().map { place, text in
+            ClipboardHistoryItem(text: text, copiedAt: now.addingTimeInterval(-60 * Double(place + 1)))
+        }
+    }
+
+    static func keyComes(to controller: AllInOneIMEInputController) {
+        guard let playing else { return }
+        playing.gameKeys.before = seen(controller)
+    }
+
+    static func keyWent(to controller: AllInOneIMEInputController) {
+        guard let playing else { return }
+        playing.gameKeys.after = seen(controller)
+        DispatchQueue.main.asyncAfter(deadline: .now() + settles) { [weak controller] in
+            guard let controller, let playing = Self.playing else { return }
+            playing.gameKeys.after = seen(controller)
+        }
+    }
+
+    private static func seen(_ controller: AllInOneIMEInputController) -> StartGameKeys.Seen {
+        let composer = controller.composer, trigger = composer.commandTrigger
+        if controller.session.clipboardShown { return .init(way: .clipboardHistory) }
+        if composer.isLevelTwo { return .init(way: .answer) }
+        guard composer.isComposing, !trigger.isEmpty, composer.draft.hasPrefix(trigger) else { return .init() }
+        let word = composer.oneAt.map { $0.letters ?? $0.text } ?? String(composer.draft.dropFirst(trigger.count))
+        return .init(way: composer.selection == nil ? .magicKey : .selection, draft: word)
+    }
+}
+
+@MainActor
+enum StartGameHand {
+    static let pause: Duration = .milliseconds(900)
+
+    static func press(_ keys: [StartGame.Key], prefix: String, chord: KeyShortcut?, while goesOn: @MainActor () -> Bool) async {
+        for key in keys {
+            guard goesOn(), StartWindow.isKey, AXIsProcessTrusted() else { return }
+            StartView.post(strokes(key, prefix: prefix, chord: chord))
+            try? await Task.sleep(for: pause)
+        }
+    }
+
+    static func strokes(_ key: StartGame.Key, prefix: String, chord: KeyShortcut?) -> [StartModel.Stroke] {
+        switch key {
+        case .magicKey: StartModel.strokes(for: prefix, cancelFirst: false, chord: chord)
+        case let .text(text): StartModel.strokes(for: text, cancelFirst: false)
+        case .history: [.init(keyCode: 0x09, shift: false, characters: "", held: .control)]
+        case .selectAll: [.init(keyCode: 0x00, shift: false, characters: "", held: .command)]
+        case .down: [.init(keyCode: VirtualKey.down, shift: false, characters: "")]
+        case .enter: [.init(keyCode: VirtualKey.returnKey, shift: false, characters: "")]
+        }
+    }
+}

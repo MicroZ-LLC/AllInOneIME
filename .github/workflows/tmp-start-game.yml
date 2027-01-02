@@ -1,0 +1,51 @@
+# Temporary: this branch's build. Removed before any pull request.
+name: Start game build
+on:
+  push:
+    branches: [claude/project-thread-hfzipa]
+concurrency:
+  group: start-game
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make app deps SIGN_IDENTITY= > build.txt 2>&1 || { grep -A4 error: build.txt | head -80; exit 1; }
+      - if: success() || failure()
+        run: |
+          build/AllInOneIME.app/Contents/MacOS/AllInOneIME --selftest out --rime-data "$PWD/ThirdParty/rime-data" --start-game-only > said.txt 2>&1 & run=$!
+          for second in $(seq 120); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null || true; status=0; wait $run || status=$?; grep -E '✓|✗|✔|—|–|SELFTEST' said.txt | tail -40; echo "LEFT WITH $status"; exit $status
+      - if: success() || failure()
+        run: |
+          mkdir -p shots; A=build/AllInOneIME.app/Contents/MacOS/AllInOneIME
+          for n in 1 2 3 4; do $A --settings-image shots zh start=$n --game || true; $A --settings-image shots start=$n --game dark || true; done; ls shots
+      - if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
+      - if: success() || failure()
+        run: make core-resolved lint-local LINT_BASE=406f562d2ee71ec50f0f5b3e9035701bb944c223 > /tmp/lint.txt 2>&1 || { echo LINT FAILED; grep -vE '^\.|not published' /tmp/lint.txt | tail -50; exit 1; }
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make deps
+      - run: |
+          export AWS_CONFIG_FILE=/nonexistent/a AWS_SHARED_CREDENTIALS_FILE=/nonexistent/b SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0 ALLINONEIME_LOGIN_SHELL_TIMEOUT=60 ALLINONEIME_CORE_DIR="$PWD/.build/checkouts/AllInOneIME-Core" ALLINONEIME_REQUIRE_RIME_DATA=1
+          Scripts/test-tmpdir.sh swift test --filter 'Start|Issue198|ReviewUI076|Review076P2|MagicKeyNamed|HangSuspects|Clipboard|Trial|ScriptMakerPage|StringCatalog|KeyCopies|KeyEcho' > /tmp/some.txt 2>&1 & run=$!
+          for second in $(seq 6000); do kill -0 $run 2>/dev/null || break; sleep 1; done
+          kill -9 $run 2>/dev/null && echo "TOO LATE"; status=0; wait $run || status=$?
+          grep -E '^✘|error:|Test run with' /tmp/some.txt | cut -c1-400 | head -80; echo "TESTS LEFT WITH $status"; exit $status
