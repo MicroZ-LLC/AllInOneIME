@@ -34,7 +34,10 @@ struct NewMarksTests {
 
     @Test func aFreshInstallMarksNothing() throws { try expect("FRESH marked=0") }
 
-    @Test func aMarkGoesByItselfAfterTwoWeeks() throws { try expect("DAYS 13=1 14=0") }
+    @Test func aMarkGoesByItselfAfterTwoWeeks() throws {
+        try expect("DAYS 13=1 14=0")
+        try expect("ENDING before=1 after=0")
+    }
 
     @Test func itsPagesPublishOnTheMainThread() throws {
         let lines = try lines()
@@ -114,6 +117,15 @@ struct NewMarksTests {
                 day = 14
                 later.follow(tries)
                 say("DAYS 13=\(thirteen) 14=\(later.marked.count)")
+
+                let ending = store(seen: true)
+                let began = Date().addingTimeInterval(1.5 - NewFeatureMarks.lifetime)
+                ending.set([NewFeature.translateAsYouType.rawValue: began], forKey: NewFeatures.key)
+                let last = NewFeatures(defaults: ending, tell: { _ in })
+                last.follow(tries)
+                let before = last.marked.count
+                pump(3)
+                say("ENDING before=\(before) after=\(last.marked.count)")
             }
 
             static func looking() {

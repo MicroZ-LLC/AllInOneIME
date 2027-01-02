@@ -21,7 +21,7 @@ final class NewFeatures: ObservableObject {
     private let now: () -> Date
     private let tell: @MainActor (Bool) -> Void
     private var isOn = false
-    private var newDay: NSObjectProtocol?
+    private var ending: DispatchWorkItem?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
          tell: @escaping @MainActor (Bool) -> Void = { MenuBarIcon.shared.setHasNews($0) }) {
@@ -36,7 +36,6 @@ final class NewFeatures: ObservableObject {
         let tries = config.tries(.newMarks)
         guard tries || isOn else { return }
         isOn = tries
-        watchDays()
         refresh()
     }
 
@@ -58,6 +57,7 @@ final class NewFeatures: ObservableObject {
 
     private func refresh() {
         show(isOn ? current() : [])
+        refreshWhenTheNextMarkEnds()
     }
 
     private func current() -> Set<NewFeature> {
@@ -74,15 +74,14 @@ final class NewFeatures: ObservableObject {
         tell(!features.isEmpty)
     }
 
-    private func watchDays() {
-        if isOn, newDay == nil {
-            newDay = NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
-        } else if !isOn, let watching = newDay {
-            NotificationCenter.default.removeObserver(watching)
-            newDay = nil
-        }
+    private func refreshWhenTheNextMarkEnds() {
+        ending?.cancel()
+        ending = nil
+        let end = marked.compactMap { kept.began[$0.rawValue] }.min()?.addingTimeInterval(NewFeatureMarks.lifetime)
+        guard let end else { return }
+        let refreshing = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.refresh() } }
+        ending = refreshing
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + max(1, end.timeIntervalSince(now())), execute: refreshing)
     }
 }
 
